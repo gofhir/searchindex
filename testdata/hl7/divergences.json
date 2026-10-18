@@ -1,0 +1,25 @@
+[
+  {
+    "messageId": "Unexpected internal condition - unsupported code system could be supported? (url = {0})",
+    "pattern": "^Unexpected internal condition - unsupported code system could be supported\\? \\(url = \\{0\\}\\)$",
+    "reason": "validator_cli reports an error whose message keeps its unformatted placeholder ({0}), for a Coding with a version on a CodeSystem it knows (repro). The message does not say which rule it applies, so the issue neither confirms nor rules out the instance: it marks the judgement incomplete (ADR-004), it does not make the instance valid.",
+    "repro": "repro/unformatted-message.json",
+    "issue": "draft: docs/plans/001c-validez-hl7.md, anexo A",
+    "fhirVersions": [
+      "4.0.1",
+      "4.3.0",
+      "5.0.0"
+    ]
+  },
+  {
+    "messageId": "http://hl7.org/fhir/StructureDefinition/Range#rng-2",
+    "pattern": "^Constraint failed: rng-2: 'If present, low SHALL have a lower value than high'(?: \\(defined in http://hl7\\.org/fhir/StructureDefinition/Range\\))?Cannot invoke \"[a-z0-9.]+\\.Base\\.isPrimitive\\(\\)\" because the return value of \"java\\.util\\.List\\.get\\(int\\)\" is null \\(log: .*\\)$",
+    "reason": "validator_cli throws a NullPointerException while evaluating rng-2 (low <= high) on a Range whose low and high have the same value and units it cannot compare (repro). FHIRPath defines comparison of incomparable quantities as empty (fhirpath.html, Comparison), so the invariant's outcome is unknown: the issue marks the judgement incomplete (ADR-004). The ordinary rng-2 failure, without the exception, is not covered by this pattern.",
+    "repro": "repro/range-npe.json",
+    "issue": "draft: docs/plans/001c-validez-hl7.md, anexo A",
+    "fhirVersions": [
+      "4.0.1",
+      "4.3.0"
+    ]
+  }
+]

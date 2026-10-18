@@ -73,13 +73,37 @@ muts = {
  "Y13-coding-version-only-silenced": [("adr001.go", '	if !hasSystem && !hasCode && display == "" {\n\t\treturn empty', '	if !hasSystem && !hasCode && display == "" {\n\t\tif text == "" && kind == typeCoding {\n\t\t\treturn produced\n\t\t}\n\t\treturn empty')],
  "Z1-Y1plusX6": [("internal/gen/build.go", 'b.edge, withText = EdgeConceptNoText, false', 'b.edge = EdgeConceptNoText'), ("adr001.go", 'if result == empty && text != "" {', 'if result == empty {')],
  "Z2-Y3plusX8": [("internal/gen/build.go", '		r[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, true)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)', '		if b.edge == EdgeReferenceAll {\n\t\t\tr[keyType] = target\n\t\t\tb.leaf(loc+"."+keyType, typeURI, target, true)\n\t\t}\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)'), ("adr001.go", 'r.Kind != KindContained && r.Kind != KindUnknown {', 'r.Kind != KindContained && r.Kind != KindUnknown && r.Kind != KindURN {')],
+ "H1-read-accepts-unknown-severity": [("internal/hl7/hl7.go", 'return nil, nil, fmt.Errorf("%s: %s: unknown issue severity %q", path, file, i.Severity)', 'continue')],
+ "H2-read-accepts-other-entry": [("internal/hl7/hl7.go", 'if e.Resource.ResourceType != "OperationOutcome" {', 'if false {')],
+ "H3-exception-keeps-verdict": [("internal/hl7/judge.go", '	case exception != "":', '	case false:')],
+ "H4-divergence-suppresses-error": [("internal/hl7/judge.go", '	case unexplained > 0:', '	case unexplained > 0 && !j.Incomplete:')],
+ "H5-unanchored-pattern": [("internal/hl7/judge.go", 'case !strings.HasPrefix(d.Pattern, "^") || !strings.HasSuffix(d.Pattern, "$"):', 'case (!strings.HasPrefix(d.Pattern, "^") || !strings.HasSuffix(d.Pattern, "$")) && false:')],
+ "H6-header-not-compared": [("internal/hl7/stale.go", 'if h.Jar != want.Jar || h.Env != want.Env || h.FHIRVersion != want.FHIRVersion || h.Policy != want.Policy {', 'if h.Policy != want.Policy {')],
+ "H7-prune-ignored": [("internal/hl7/stale.go", 'out = append(out, k+" (no longer generated)")', '_ = k')],
+ "H8-unpinned-package-accepted": [("internal/hl7/env.go", 'return fmt.Errorf("validator_cli loaded %s, which is not pinned", id)', 'continue')],
+ "H9-sha-not-verified": [("internal/hl7/env.go", '		if sum != p.SHA256 {', '		if sum != p.SHA256 && false {')],
+ "H10-versions-disagree-accepted": [("internal/hl7/core.go", '} else if len(m.VersionList) > 0 && !slices.Equal(vs, m.VersionList) {', '} else if len(m.VersionList) > 0 && !slices.Equal(vs, m.VersionList) && false {')],
+ "H11-lines-skip-missing-outcome": [("internal/hl7/stale.go", 'if exc == "" && !o.Covered[f] {', 'if exc == "" && !o.Covered[f] && false {')],
+ "H12-divergence-identity-merged": [("internal/hl7/stale.go", 'id = divergencePrefix + id', '_ = id')],
+ "H13-verdict-file-unsorted-accepted": [("internal/hl7/verdicts.go", 'case l.Key <= prev:', 'case l.Key <= prev && false:')],
+ "H14-read-accepts-issueless-outcome": [("internal/hl7/hl7.go", '		if len(oo.Issue) == 0 {', '		if len(oo.Issue) == 0 && false {')],
+ "H15-read-accepts-issue-without-code": [("internal/hl7/hl7.go", '			if i.Code == "" {', '			if i.Code == "" && false {')],
+ "H16-policy-not-compared": [("internal/hl7/stale.go", ' || h.Policy != want.Policy {', ' {')],
+ "H17-batch-env-not-checked": [("internal/hl7/stale.go", '		if got := o.FilePackages[f]; got != summary {', '		if got := o.FilePackages[f]; got != summary && false {')],
+ "H18-home-not-rebuilt": [("internal/hl7/env.go", '	if err := os.RemoveAll(filepath.Join(home, ".fhir", "packages")); err != nil {', '	if err := os.RemoveAll(filepath.Join(home, ".fhir", "no-such-dir")); err != nil {')],
+ "H19-class-not-checked-against-errors": [("internal/hl7/verdicts.go", '		if err := consistent(l); err != nil {', '		if err := consistent(l); err != nil && false {')],
+ "H20-infra-exception-swallowed": [("internal/hl7/hl7.go", '				p.fatal = strings.TrimSpace(m[1])\n\t\t\t}\n\t\t}', '				p.fatal = strings.TrimSpace(m[1])\n\t\t\t\tcontinue\n\t\t\t}\n\t\t}')],
+ "H21-header-without-policy-accepted": [("internal/hl7/verdicts.go", '||\n\t\t\t\tw.Header.FHIRVersion == "" || w.Header.Policy == "" {', ' {')],
+ "H22-cache-replays-entry-without-packages": [("internal/hl7/cache.go", '	if ok && e.Packages == "" {', '	if ok && e.Packages == "" && false {')],
+ "H23-policy-hash-ignores-message-id": [("internal/hl7/stale.go", 'fmt.Fprintf(h, "%s\\x00%s\\x00%v\\n", d.MessageID, d.Pattern, d.FHIRVersions)', 'fmt.Fprintf(h, "%s\\x00%v\\n", d.Pattern, d.FHIRVersions)')],
+ "H24-stale-accepts-empty-policy": [("internal/hl7/stale.go", ' || h.Policy != want.Policy {', ' || (h.Policy != "" && h.Policy != want.Policy) {')],
  "W1-urn-type-not-resource-plus-X8": [("internal/gen/build.go", '		r[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, true)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)', '		if b.edge == EdgeReferenceURNType {\n\t\t\ttarget = "http://example.org/gen/" + pathHash(loc)\n\t\t}\n\t\tr[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, b.edge != EdgeReferenceURNType)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)'), ("adr001.go", 'r.Kind != KindContained && r.Kind != KindUnknown {', 'r.Kind != KindContained && r.Kind != KindUnknown && r.Kind != KindURN {')],
  "W2-urn-type-not-resource": [("internal/gen/build.go", '		r[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, true)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)', '		if b.edge == EdgeReferenceURNType {\n\t\t\ttarget = "http://example.org/gen/" + pathHash(loc)\n\t\t}\n\t\tr[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, b.edge != EdgeReferenceURNType)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)')],
  "W3-singleton-path-adds-entry": [("extractor.go", '		res.warn(sp, "evaluation error: "+err.Error())\n\t\treturn', '		res.warn(sp, "evaluation error: "+err.Error())\n\t\tres.Index.addToken(sp.Code, Token{Code: "x"})\n\t\treturn')],
  "W4-edgeat-parent": [("internal/gen/build.go", '		defer func() { b.edge, b.edgeAt = "", "" }()\n\t\tb.edgeAt = loc\n\t\tb.edgeIndex++', '		defer func() { b.edge, b.edgeAt = "", "" }()\n\t\tb.edgeAt = loc[:strings.LastIndex(loc, ".")]\n\t\tb.edgeIndex++')],
 }
 
-ORACLES = "TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm"
+ORACLES = "TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm|TestJudgeFixture|TestLoadDivergencesRejects|TestForVersion|TestIdentity|TestParseCoreManifest|TestCoreOfOfficialPackages|TestReadIsStrict|TestReadKeepsRawLocation|TestVerdictsRoundTrip|TestReadVerdictsRejects|TestParsePinnedPackages|TestEnvHash|TestBuildHome|TestCheckSummary|TestStale|TestLines|TestParseLog|TestHL7Verdicts|TestPolicyHash|TestCache"
 
 
 def failed(out):
@@ -92,7 +116,7 @@ def main():
     rows, undetected = [], []
     # Línea base: sin mutar, los oráculos corren y pasan; si no, todo FAIL
     # contaría como detección (ronda 2 del review del 001b-2).
-    base = subprocess.run(["go", "test", "-count=1", "-v", "-run", ORACLES, ".", "./internal/gen"], cwd=R,
+    base = subprocess.run(["go", "test", "-tags", "hl7", "-count=1", "-v", "-run", ORACLES, ".", "./internal/gen", "./internal/hl7"], cwd=R,
                           capture_output=True, text=True, env=dict(env, SEARCHINDEX_SKIP_GOLDEN="1"))
     lines = base.stdout.splitlines()
     if base.returncode != 0 or not any(l.startswith("--- PASS") for l in lines) or any(l.startswith("--- SKIP") for l in lines):
@@ -119,11 +143,12 @@ def main():
             continue
         vet = subprocess.run(["go", "vet", "./..."], cwd=repo, capture_output=True, text=True)
         if vet.returncode != 0:
-            rows.append((name, "-", "**DOES NOT COMPILE** (fix the mutation)", ""))
+            why = " ".join((vet.stderr or vet.stdout).strip().splitlines()[:2])[:200].replace("|", "/")
+            rows.append((name, "-", f"**DOES NOT COMPILE** (fix the mutation): {why}", ""))
             undetected.append(name)
             continue
         unit = failed(subprocess.run(["go", "test", "-count=1", "./..."], cwd=repo, capture_output=True, text=True).stdout)
-        out = subprocess.run(["go", "test", "-count=1", "-v", "-run", ORACLES, ".", "./internal/gen"], cwd=repo,
+        out = subprocess.run(["go", "test", "-tags", "hl7", "-count=1", "-v", "-run", ORACLES, ".", "./internal/gen", "./internal/hl7"], cwd=repo,
                              capture_output=True, text=True, env=dict(env, SEARCHINDEX_SKIP_GOLDEN="1")).stdout
         # El repo sin mutar pasa todos los oráculos, así que cualquier --- FAIL
         # de un oráculo que corrió es una detección; un skip no corre.

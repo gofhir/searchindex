@@ -1,0 +1,164 @@
+{
+  "divergences": [
+    {
+      "messageId": "",
+      "pattern": "^Unexpected internal condition - unsupported code system could be supported\\? \\(url = \\{0\\}\\)$",
+      "reason": "fixture",
+      "repro": "fixture",
+      "fhirVersions": [
+        "4.0.1"
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "name": "no issues",
+      "errors": [],
+      "want": {
+        "class": "valid",
+        "incomplete": false
+      }
+    },
+    {
+      "name": "only warnings",
+      "errors": [
+        {
+          "location": "Patient.gender",
+          "severity": "warning",
+          "text": "w"
+        }
+      ],
+      "want": {
+        "class": "valid",
+        "incomplete": false
+      }
+    },
+    {
+      "name": "one real error",
+      "errors": [
+        {
+          "location": "Patient.id",
+          "messageId": "Resource_RES_ID_Malformed_Chars",
+          "severity": "error",
+          "text": "Invalid Resource id"
+        }
+      ],
+      "want": {
+        "class": "invalid",
+        "incomplete": false
+      }
+    },
+    {
+      "name": "fatal counts as error",
+      "errors": [
+        {
+          "location": "Patient",
+          "severity": "fatal",
+          "text": "x"
+        }
+      ],
+      "want": {
+        "class": "invalid",
+        "incomplete": false
+      }
+    },
+    {
+      "name": "only a divergence",
+      "errors": [
+        {
+          "location": "Patient.meta.tag[0]",
+          "severity": "error",
+          "text": "Unexpected internal condition - unsupported code system could be supported? (url = {0})"
+        }
+      ],
+      "want": {
+        "class": "valid",
+        "incomplete": true
+      }
+    },
+    {
+      "name": "divergence plus real error stays invalid",
+      "errors": [
+        {
+          "location": "Patient.meta.tag[0]",
+          "severity": "error",
+          "text": "Unexpected internal condition - unsupported code system could be supported? (url = {0})"
+        },
+        {
+          "location": "Patient.id",
+          "messageId": "Resource_RES_ID_Malformed_Chars",
+          "severity": "error",
+          "text": "Invalid Resource id"
+        }
+      ],
+      "want": {
+        "class": "invalid",
+        "incomplete": true
+      }
+    },
+    {
+      "name": "pattern is anchored: a longer text is a real error",
+      "errors": [
+        {
+          "location": "Patient.meta.tag[0]",
+          "severity": "error",
+          "text": "Unexpected internal condition - unsupported code system could be supported? (url = {0}) and more"
+        }
+      ],
+      "want": {
+        "class": "invalid",
+        "incomplete": false
+      }
+    },
+    {
+      "name": "message id must match when declared empty",
+      "errors": [
+        {
+          "location": "Patient.meta.tag[0]",
+          "messageId": "SOMETHING",
+          "severity": "error",
+          "text": "Unexpected internal condition - unsupported code system could be supported? (url = {0})"
+        }
+      ],
+      "want": {
+        "class": "invalid",
+        "incomplete": false
+      }
+    },
+    {
+      "name": "exception without errors has no verdict",
+      "errors": [],
+      "exception": "java.lang.NullPointerException",
+      "want": {
+        "class": "no-verdict",
+        "incomplete": false
+      }
+    },
+    {
+      "name": "exception with errors has no verdict",
+      "errors": [
+        {
+          "location": "Patient.id",
+          "severity": "error",
+          "text": "x"
+        }
+      ],
+      "exception": "fatal: java.lang.Error",
+      "want": {
+        "class": "no-verdict",
+        "incomplete": false
+      }
+    },
+    {
+      "name": "unknown severity is rejected",
+      "errors": [
+        {
+          "location": "Patient.id",
+          "severity": "severe",
+          "text": "x"
+        }
+      ],
+      "wantErr": true
+    }
+  ]
+}

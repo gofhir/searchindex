@@ -25,6 +25,8 @@ Este repo se rige por `~/projects/personal/health-platform/workspace/NUCLEO.md`.
 | `make golden` | Regenera `testdata/golden/` (dorado de los ejemplos oficiales). Revisar siempre el diff |
 | `make evidence` | Escribe `docs/evidence/<fecha>.md`, con el commit, los comandos y su resumen. Los registros de incremento enlazan este reporte, no copian cifras |
 | `make check-server-diff` | Prueba diferencial contra el `Extractor` de `gofhir/server`. Usa la copia local de `go-fhir-server` en un worktree temporal y sin rama; no la modifica |
+| `make check-hl7` | Sin Java: verifica que cada recurso generado tenga su veredicto de HL7 en `testdata/hl7/`, juzgado en el ambiente fijado: el jar de `scripts/validator.sha256`, los packages de `scripts/hl7-packages.sha256` y las divergencias de `testdata/hl7/divergences.json` (ADR-004). Lo corre CI |
+| `make hl7` | Con Java: actualiza esos veredictos con `validator_cli` (`-no-http-access`), poda lo que ya no se genera y revalida los repro de las divergencias. Unos 11 minutos desde cero; con la caché de `.cache/hl7/`, cerca de un minuto |
 
 ## Estructura
 

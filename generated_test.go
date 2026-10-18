@@ -424,85 +424,80 @@ func TestGeneratedResources(t *testing.T) {
 					failures = append(failures, fmt.Sprintf(f, args...))
 				}
 			}
-			for _, rt := range g.ResourceTypes() {
-				ins, err := g.Instances(rt, hintsFor(defs, rt))
+			for _, gi := range generatedInstances(t, dir, v) {
+				rt, in := gi.resourceType, gi.Instance
+				st.instances++
+				raw := in.JSON()
+				extracted, err := e.Extract(rt, raw, nil)
+				if err != nil {
+					fail("%s: %v", in.Name, err)
+					continue
+				}
+				// Metamórfico: las claves en orden inverso dan el mismo Index.
+				if doc, err := decodeNumbers(raw); err == nil {
+					if re, err := json.Marshal(reorder(doc)); err == nil {
+						if again, err := e.Extract(rt, re, nil); err != nil || !reflect.DeepEqual(again.Index, extracted.Index) {
+							fail("%s: reordering keys changed the Index (err=%v)", in.Name, err)
+						}
+					}
+				}
+				warned := map[string][]string{}
+				for _, w := range extracted.Warnings {
+					warned[w.Param] = append(warned[w.Param], w.Reason)
+				}
+				lv := newLeaves(in.Nodes)
+				doc, err := fhirpath.NewDocument(raw)
 				if err != nil {
 					t.Fatal(err)
 				}
-				for _, in := range ins {
-					st.instances++
-					raw := in.JSON()
-					extracted, err := e.Extract(rt, raw, nil)
-					if err != nil {
-						fail("%s: %v", in.Name, err)
+				expectWarn := map[string]int{} // advertencias esperadas por parámetro
+				evalErr := map[string]bool{}   // R5 «as» sobre listas
+				for _, sp := range defs.SearchParameters(rt) {
+					switch sp.Type {
+					case "token", "string", "uri", "reference":
+					default:
 						continue
 					}
-					// Metamórfico: las claves en orden inverso dan el mismo Index.
-					if doc, err := decodeNumbers(raw); err == nil {
-						if re, err := json.Marshal(reorder(doc)); err == nil {
-							if again, err := e.Extract(rt, re, nil); err != nil || !reflect.DeepEqual(again.Index, extracted.Index) {
-								fail("%s: reordering keys changed the Index (err=%v)", in.Name, err)
-							}
-						}
+					if sp.Expression == "" {
+						continue
 					}
-					warned := map[string][]string{}
-					for _, w := range extracted.Warnings {
-						warned[w.Param] = append(warned[w.Param], w.Reason)
+					empties, asErr := checkExpected(&st, fail, e, in, lv, doc, cache, v, res, sp, extracted.Index)
+					expectWarn[sp.Code] += empties
+					st.tableWarnings += empties
+					if asErr {
+						evalErr[sp.Code] = true
 					}
-					lv := newLeaves(in.Nodes)
-					doc, err := fhirpath.NewDocument(raw)
-					if err != nil {
-						t.Fatal(err)
-					}
-					expectWarn := map[string]int{} // advertencias esperadas por parámetro
-					evalErr := map[string]bool{}   // R5 «as» sobre listas
-					for _, sp := range defs.SearchParameters(rt) {
-						switch sp.Type {
-						case "token", "string", "uri", "reference":
+				}
+				// Exactamente una advertencia por valor vacío de la tabla, y una
+				// por la de R5 «as» sobre listas (FHIRPath N1; plan 001b H11).
+				for code, reasons := range warned {
+					empty, singleton := 0, 0
+					for _, r := range reasons {
+						switch {
+						case evalErr[code] && strings.HasPrefix(r, "evaluation error: SingletonExpectedError"):
+							singleton++
+							st.expectedWarnings++
+						case strings.HasSuffix(r, "produced no entries") || strings.HasPrefix(r, "the model did not resolve"):
+							empty++
 						default:
-							continue
-						}
-						if sp.Expression == "" {
-							continue
-						}
-						empties, asErr := checkExpected(&st, fail, e, in, lv, doc, cache, v, res, sp, extracted.Index)
-						expectWarn[sp.Code] += empties
-						st.tableWarnings += empties
-						if asErr {
-							evalErr[sp.Code] = true
+							fail("%s %s: unexpected warning %q", in.Name, code, r)
 						}
 					}
-					// Exactamente una advertencia por valor vacío de la tabla, y una
-					// por la de R5 «as» sobre listas (FHIRPath N1; plan 001b H11).
-					for code, reasons := range warned {
-						empty, singleton := 0, 0
-						for _, r := range reasons {
-							switch {
-							case evalErr[code] && strings.HasPrefix(r, "evaluation error: SingletonExpectedError"):
-								singleton++
-								st.expectedWarnings++
-							case strings.HasSuffix(r, "produced no entries") || strings.HasPrefix(r, "the model did not resolve"):
-								empty++
-							default:
-								fail("%s %s: unexpected warning %q", in.Name, code, r)
-							}
-						}
-						if empty != expectWarn[code] {
-							fail("%s %s: %d empty-value warnings, the oracle expects %d", in.Name, code, empty, expectWarn[code])
-						}
-						if evalErr[code] && singleton != 1 {
-							fail("%s %s: %d evaluation-error warnings, the oracle expects 1", in.Name, code, singleton)
-						}
+					if empty != expectWarn[code] {
+						fail("%s %s: %d empty-value warnings, the oracle expects %d", in.Name, code, empty, expectWarn[code])
 					}
-					for code := range evalErr {
-						if len(warned[code]) == 0 {
-							fail("%s %s: the oracle expects an evaluation-error warning and there is none", in.Name, code)
-						}
+					if evalErr[code] && singleton != 1 {
+						fail("%s %s: %d evaluation-error warnings, the oracle expects 1", in.Name, code, singleton)
 					}
-					for code, n := range expectWarn {
-						if n > 0 && len(warned[code]) == 0 {
-							fail("%s %s: the oracle expects %d warnings (empty values) and there is none", in.Name, code, n)
-						}
+				}
+				for code := range evalErr {
+					if len(warned[code]) == 0 {
+						fail("%s %s: the oracle expects an evaluation-error warning and there is none", in.Name, code)
+					}
+				}
+				for code, n := range expectWarn {
+					if n > 0 && len(warned[code]) == 0 {
+						fail("%s %s: the oracle expects %d warnings (empty values) and there is none", in.Name, code, n)
 					}
 				}
 			}
@@ -703,4 +698,42 @@ func checkGeneratedReach(t *testing.T, version string, defs interface {
 	if len(missing) > 0 {
 		t.Errorf("%s: %d parameters never produce values and have no reason in expected-gaps.json (generated):\n  %s", version, len(missing), strings.Join(missing, "\n  "))
 	}
+}
+
+// generatedInstance es una instancia de la población del oráculo: la misma
+// que TestGeneratedResources (gen con hintsFor), compartida con
+// TestHL7Verdicts (plan 001c §3.5).
+type generatedInstance struct {
+	resourceType string
+	gen.Instance
+}
+
+func (g generatedInstance) key() string { return g.resourceType + "/" + g.Name }
+
+func generatedInstances(t testing.TB, dir string, v version) []generatedInstance {
+	t.Helper()
+	defs, err := v.defs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := gen.Load(filepath.Join(dir, corePackages[v.name]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []generatedInstance
+	for _, rt := range g.ResourceTypes() {
+		ins, err := g.Instances(rt, hintsFor(defs, rt))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, in := range ins {
+			out = append(out, generatedInstance{rt, in})
+		}
+	}
+	return out
+}
+
+func contentHash(b []byte) string {
+	s := sha256.Sum256(b)
+	return hex.EncodeToString(s[:])
 }

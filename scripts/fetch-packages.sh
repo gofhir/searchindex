@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Descarga los packages FHIR oficiales listados en scripts/packages.sha256
-# (núcleo y ejemplos) a .cache/packages/ y verifica sus SHA-256. La URL de
+# (núcleo y ejemplos), o en la lista que se pase como argumento (p. ej.
+# scripts/hl7-packages.sha256, los que usa validator_cli), a .cache/packages/
+# y verifica sus SHA-256. La URL de
 # descarga es la que publica el registro packages.fhir.org en la metadata del
 # package (dist.tarball), como hace npm. Necesita curl, shasum y python3.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 dir=$here/.cache/packages
+list=${1:-$here/scripts/packages.sha256}
 mkdir -p "$dir"
 while read -r sum file; do
   [[ -z $file ]] && continue
@@ -23,5 +26,5 @@ while read -r sum file; do
     curl -sSfL --max-time 600 -o "$dir/$file.part" "$url"
     mv "$dir/$file.part" "$dir/$file"
   fi
-done < "$here/scripts/packages.sha256"
-(cd "$dir" && shasum -a 256 -c "$here/scripts/packages.sha256")
+done < "$list"
+(cd "$dir" && shasum -a 256 -c "$list")

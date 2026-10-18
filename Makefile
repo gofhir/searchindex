@@ -3,15 +3,16 @@
 check: fmt vet test
 
 # Lo que corre CI (.github/workflows/ci.yml): check más las validaciones sobre
-# los packages oficiales. La diferencial contra server (check-server-diff)
+# los packages oficiales y los veredictos de HL7 versionados. La diferencial contra server (check-server-diff)
 # necesita la copia local de go-fhir-server y no corre en CI.
-ci: check check-packages
+ci: check check-packages check-hl7
 
 fmt:
 	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "gofmt:"; echo "$$out"; exit 1; fi
 
 vet:
 	go vet ./...
+	go vet -tags hl7 ./...
 
 test:
 	go test ./...
@@ -24,6 +25,21 @@ check-packages:
 	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -run TestEmbeddedMatchesPackages -v ./definitions/
 	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -run 'TestOfficialExamples|TestGenerated' -v .
 	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -v ./internal/gen/
+
+# Veredictos de HL7 de los generados (plan 001c). check-hl7 no necesita
+# Java: verifica testdata/hl7 contra la población y el ambiente fijados. hl7
+# los actualiza con validator_cli (Java; unos 40 minutos desde cero, después
+# incremental por contenido) y poda lo que ya no se genera.
+.PHONY: check-hl7 hl7
+check-hl7:
+	scripts/fetch-packages.sh
+	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -v ./internal/hl7/ ./internal/verdict/
+	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -tags hl7 -count=1 -run TestHL7Verdicts -v .
+
+hl7:
+	scripts/fetch-packages.sh
+	scripts/fetch-hl7.sh
+	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages SEARCHINDEX_HL7_UPDATE=1 go test -tags hl7 -count=1 -timeout 4h -run TestHL7Verdicts -v .
 
 # Regenera los archivos dorados (testdata/golden) desde los ejemplos oficiales.
 # Revisar siempre el diff antes de aceptarlo.

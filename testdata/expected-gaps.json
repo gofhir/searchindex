@@ -2,13 +2,13 @@
   "examples": {
     "R4": {
       "http://hl7.org/fhir/SearchParameter/Consent-source-reference": "Consent.source is source[x] (Attachment | Identifier | Reference); the reference parameter also receives Attachment, which is not a reference (ADR-001). Definition defect: it lacks .ofType(Reference). The examples only carry sourceAttachment.",
-      "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "extension(url) without .value: the SearchParameter targets the whole extension, which yields no token (ADR-001). fhirpath v1.16.5 returns it as Object (gofhir/fhirpath#214)."
+      "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "extension(url) without .value: the SearchParameter targets the whole Extension, which is not a token type (ADR-001); reported in Unsupported. Definition defect: it lacks .value."
     },
     "R4B": {
       "http://hl7.org/fhir/SearchParameter/Consent-source-reference": "Same as R4: source[x] includes Attachment and the expression does not filter .ofType(Reference).",
       "http://hl7.org/fhir/SearchParameter/Ingredient-manufacturer": "Ingredient.manufacturer is a BackboneElement; the reference is Ingredient.manufacturer.manufacturer. R4B definition defect.",
-      "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "Same as R4: whole extension without .value, returned as Object by fhirpath v1.16.5 (gofhir/fhirpath#214).",
-      "http://hl7.org/fhir/SearchParameter/patient-extensions-Patient-mothersMaidenName": "extension(url) without .value: the whole extension yields no string; fhirpath v1.16.5 returns it as Object (gofhir/fhirpath#214)."
+      "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "Same as R4: the whole Extension is not a token type; reported in Unsupported. Definition defect: it lacks .value.",
+      "http://hl7.org/fhir/SearchParameter/patient-extensions-Patient-mothersMaidenName": "extension(url) without .value: the whole Extension has no string child in the model (value[x] is a choice), so each value is a warning without entries (plan 001, adversarial finding 1). Definition defect: it lacks .value."
     },
     "R5": {
       "http://hl7.org/fhir/SearchParameter/Resource-in": "_in (reference) has the expression Resource.id, an id: membership in a List, Group or CareTeam is not derived from the resource itself. Reported in Unsupported."
@@ -23,7 +23,7 @@
       "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-dna-variant": "The expression reads an extension (extension(url) or hasExtension); the generator does not generate extensions (plan 001b §2, out of scope: extensions need their context StructureDefinition).",
       "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-amino-acid-change": "The expression reads an extension (extension(url) or hasExtension); the generator does not generate extensions (plan 001b §2, out of scope: extensions need their context StructureDefinition).",
       "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-dnavariant": "The expression reads an extension (extension(url) or hasExtension); the generator does not generate extensions (plan 001b §2, out of scope: extensions need their context StructureDefinition).",
-      "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "Reads a whole extension (extension(url) without .value); the generator does not generate extensions, and the official examples that have it reach it as Object because of gofhir/fhirpath#214 (see the examples gap).",
+      "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "Reads a whole extension (extension(url) without .value); the generator does not generate extensions, and the official examples that have it reach it as an Extension, which is not a token type (see the examples gap).",
       "http://hl7.org/fhir/SearchParameter/patient-extensions-Patient-mothersMaidenName": "Reads an extension the generator does not generate; besides, the R4 core definition targets a wrong extension URL (…/patient-extensions-Patient-mothersMaidenName), so no resource can reach it (plan 001 §7).",
       "http://hl7.org/fhir/SearchParameter/questionnaireresponse-extensions-QuestionnaireResponse-item-subject": "The expression reads an extension (extension(url) or hasExtension); the generator does not generate extensions (plan 001b §2, out of scope: extensions need their context StructureDefinition)."
     },
@@ -35,8 +35,8 @@
       "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-dna-variant": "The expression reads an extension (extension(url) or hasExtension); the generator does not generate extensions (plan 001b §2, out of scope: extensions need their context StructureDefinition).",
       "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-amino-acid-change": "The expression reads an extension (extension(url) or hasExtension); the generator does not generate extensions (plan 001b §2, out of scope: extensions need their context StructureDefinition).",
       "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-dnavariant": "The expression reads an extension (extension(url) or hasExtension); the generator does not generate extensions (plan 001b §2, out of scope: extensions need their context StructureDefinition).",
-      "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "Reads a whole extension (extension(url) without .value); the generator does not generate extensions, and the official examples that have it reach it as Object because of gofhir/fhirpath#214 (see the examples gap).",
-      "http://hl7.org/fhir/SearchParameter/patient-extensions-Patient-mothersMaidenName": "Reads a whole extension (extension(url) without .value); the generator does not generate extensions, and the official examples reach it as Object because of gofhir/fhirpath#214 (see the examples gap).",
+      "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "Reads a whole extension (extension(url) without .value); the generator does not generate extensions, and the official examples that have it reach it as an Extension, which is not a token type (see the examples gap).",
+      "http://hl7.org/fhir/SearchParameter/patient-extensions-Patient-mothersMaidenName": "Reads a whole extension (extension(url) without .value); the generator does not generate extensions, and the official examples reach it as an Extension without string children (see the examples gap).",
       "http://hl7.org/fhir/SearchParameter/questionnaireresponse-extensions-QuestionnaireResponse-item-subject": "The expression reads an extension (extension(url) or hasExtension); the generator does not generate extensions (plan 001b §2, out of scope: extensions need their context StructureDefinition).",
       "http://hl7.org/fhir/SearchParameter/Ingredient-manufacturer": "Ingredient.manufacturer is a BackboneElement; the reference is Ingredient.manufacturer.manufacturer. R4B definition defect (same as the examples gap)."
     },

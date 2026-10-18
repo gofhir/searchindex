@@ -247,7 +247,7 @@ func (lv leaves) expected(paramType string, v types.Value, loc string, isResourc
 	}
 	typ := o.Type()
 	if typ == "Object" {
-		e.warning = true // tipo no resuelto (gofhir/fhirpath#214)
+		e.warning = true // tipo que el modelo no resolvió; desde fhirpath v1.16.6 (#214) no aparece en los datos
 		return e
 	}
 	switch paramType {

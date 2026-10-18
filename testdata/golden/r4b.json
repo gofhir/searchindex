@@ -7255,10 +7255,7 @@
       "code": "gene-identifier",
       "type": "token",
       "values": 0,
-      "resources": 0,
-      "warnings": {
-        "the model did not resolve the value type (Object)": 9
-      }
+      "resources": 0
     },
     "http://hl7.org/fhir/SearchParameter/patient-extensions-Patient-mothersMaidenName": {
       "code": "mothersMaidenName",
@@ -7266,7 +7263,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "the model did not resolve the value type (Object)": 4
+        "a value of type Extension produced no entries": 4
       }
     }
   },
@@ -8430,6 +8427,14 @@
       "ValueType": "",
       "Expression": "ChargeItem.factorOverride",
       "Reason": "parameter type not implemented yet"
+    },
+    {
+      "Param": "gene-identifier",
+      "URL": "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier",
+      "ParamType": "token",
+      "ValueType": "Extension",
+      "Expression": "Observation.extension('http://hl7.org/fhir/StructureDefinition/observation-geneticsGene')",
+      "Reason": "value type not supported for token (ADR-001)"
     },
     {
       "Param": "identified",

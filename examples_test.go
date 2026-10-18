@@ -143,6 +143,7 @@ func TestOfficialExamples(t *testing.T) {
 			}
 			e := newExtractor(t, v)
 			exs := readExamples(t, filepath.Join(dir, examplePackages[v.name]))
+			gaps := loadGaps(t)["examples"][v.name]
 			g := golden{Examples: len(exs), Params: map[string]*paramGolden{}}
 			for _, ex := range exs {
 				res, err := e.Extract(ex.resourceType, ex.raw, nil)
@@ -153,7 +154,10 @@ func TestOfficialExamples(t *testing.T) {
 				warns := map[string][]string{}
 				for _, w := range res.Warnings {
 					warns[w.Param] = append(warns[w.Param], warningKind(w.Reason))
-					if strings.HasSuffix(w.Reason, "produced no entries") && hasSearchableContent(paramTypeOf(defs, ex.resourceType, w.Param), w.Value) {
+					// Un parámetro con su motivo en expected-gaps.json no produce
+					// entradas a sabiendas (p. ej. una extensión entera sin .value).
+					if strings.HasSuffix(w.Reason, "produced no entries") && gaps[urlOf(defs, ex.resourceType, w.Param)] == "" &&
+						hasSearchableContent(paramTypeOf(defs, ex.resourceType, w.Param), w.Value) {
 						t.Errorf("%s %s: value has searchable content and produced no entries: %s", ex.name, w.Param, w.Value)
 					}
 				}
@@ -230,9 +234,9 @@ func checkGolden(t *testing.T, version string, g golden) {
 	}
 }
 
-// expected-gaps.json: por fuente (examples, generated) y versión, URL del
-// SearchParameter → motivo escrito a mano.
-func checkCoverage(t *testing.T, version string, g golden) {
+// loadGaps lee testdata/expected-gaps.json: por fuente (examples, generated)
+// y versión, URL del SearchParameter → motivo escrito a mano.
+func loadGaps(t testing.TB) map[string]map[string]map[string]string {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("testdata", "expected-gaps.json"))
 	if err != nil {
@@ -242,7 +246,14 @@ func checkCoverage(t *testing.T, version string, g golden) {
 	if err := json.Unmarshal(raw, &all); err != nil {
 		t.Fatal(err)
 	}
-	gaps := all["examples"]
+	return all
+}
+
+// checkCoverage: los parámetros sin valores tienen su motivo en
+// expected-gaps.json.
+func checkCoverage(t *testing.T, version string, g golden) {
+	t.Helper()
+	gaps := loadGaps(t)["examples"]
 	unsupported := map[string]bool{}
 	for _, u := range g.Unsupported {
 		unsupported[u.URL] = true
@@ -550,4 +561,16 @@ func TestOfficialExamplesSameAcrossR4AndR4B(t *testing.T) {
 	if compared == 0 {
 		t.Error("the comparison checked nothing")
 	}
+}
+
+// urlOf: la URL del SearchParameter de un recurso por su código.
+func urlOf(defs interface {
+	SearchParameters(string) []searchindex.SearchParameter
+}, resourceType, code string) string {
+	for _, sp := range defs.SearchParameters(resourceType) {
+		if sp.Code == code {
+			return sp.URL
+		}
+	}
+	return ""
 }

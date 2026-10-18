@@ -225,8 +225,8 @@ func TestDeterministic(t *testing.T) {
 func TestFHIRNamesOnlyInCatalog(t *testing.T) {
 	allowed := map[string]bool{
 		`""`: true, `"."`: true, `"["`: true, `"]"`: true, `"|"`: true, `"#"`: true, `"/"`: true,
-		`"[x]"`: true, `"[0]"`: true, `"[1]"`: true, `"gen-"`: true, `"gen "`: true, `" Ñandú"`: true, `" Ñandú text"`: true,
-		`"%s_x%d"`: true, `"%s_t%d"`: true, `"_lists"`: true, `"_forms"`: true,
+		`"[x]"`: true, `"[0]"`: true, `"[1]"`: true, `"[0]."`: true, `"gen-"`: true, `"gen "`: true, `" Ñandú"`: true, `" Ñandú text"`: true,
+		`"%s_x%d"`: true, `"%s_t%d"`: true, `"_lists"`: true, `"_forms"`: true, `"_edges"`: true, `" edge"`: true,
 		`"gen: unknown resource type %q"`: true, `"gen: no package"`: true, `"gen: %s: %w"`: true, `"%s: %w"`: true,
 		`".json"`: true, `"package"`: true,
 	}
@@ -340,11 +340,171 @@ func TestInstancesHaveAllVariants(t *testing.T) {
 			for _, in := range ins {
 				names[in.Name] = true
 			}
-			for _, want := range []string{rt, rt + "_lists", rt + "_forms"} {
+			for _, want := range []string{rt, rt + "_lists", rt + "_forms", rt + "_edges"} {
 				if !names[want] {
 					t.Fatalf("%s: %s has no instance %s", pkg, rt, want)
 				}
 			}
 		}
 	}
+}
+
+// TestListsVariantHasSecondCoding: en la variante de listas, cada
+// CodeableConcept con coding[0] lleva también coding[1]. Sin eso, perder el
+// segundo coding (mutación E2) no tiene cómo fallar (hallazgo R3-3 del 001b).
+func TestListsVariantHasSecondCoding(t *testing.T) {
+	dir := os.Getenv("SEARCHINDEX_PACKAGES")
+	if dir == "" {
+		t.Skip("SEARCHINDEX_PACKAGES not set (make check-packages)")
+	}
+	first := regexp.MustCompile(`^(.*\.` + keyCoding + `)\[0\]\.` + keyCode + `$`)
+	for _, pkg := range corePackages {
+		g, err := Load(filepath.Join(dir, pkg))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var pairs int
+		for _, rt := range g.ResourceTypes() {
+			ins, err := g.Instances(rt, Hints{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, in := range ins {
+				if !strings.HasSuffix(in.Name, "_lists") {
+					continue
+				}
+				locs := map[string]bool{}
+				for _, n := range in.Nodes {
+					locs[n.Location] = true
+				}
+				for _, n := range in.Nodes {
+					m := first.FindStringSubmatch(n.Location)
+					if m == nil {
+						continue
+					}
+					if !locs[m[1]+"[1]."+keyCode] {
+						t.Fatalf("%s %s: %s without %s[1]", pkg, in.Name, n.Location, m[1])
+					}
+					pairs++
+				}
+			}
+		}
+		if pairs == 0 {
+			t.Fatalf("%s: no CodeableConcept with two codings in the lists variant", pkg)
+		}
+	}
+}
+
+// TestEdgesHaveEveryForm: la variante _edges escribe, en cada versión, cada
+// clase de borde de la ADR-001 (hallazgo 4 de la revisión del 001b-2: un
+// contador global no ve que falte una clase).
+func TestEdgesHaveEveryForm(t *testing.T) {
+	dir := os.Getenv("SEARCHINDEX_PACKAGES")
+	if dir == "" {
+		t.Skip("SEARCHINDEX_PACKAGES not set (make check-packages)")
+	}
+	all := []string{EdgeIdentifierTypeTextOnly, EdgeIdentifierEmptyTypeCode, EdgeCodingSystemOnly, EdgeCodingNoCode,
+		EdgeCodingVersionOnly, EdgeConceptNoText, EdgeContactPointNoValue, EdgeReferenceAll, EdgeReferenceURNType}
+	for _, pkg := range corePackages {
+		g, err := Load(filepath.Join(dir, pkg))
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := map[string]int{}
+		for _, rt := range g.ResourceTypes() {
+			ins, err := g.Instances(rt, Hints{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, in := range ins {
+				for _, n := range in.Nodes {
+					if n.Edge == "" {
+						continue
+					}
+					// La forma se verifica en el JSON, no en la etiqueta (ronda 2
+					// del review del 001b-2: la etiqueta la pone gen aunque no
+					// escriba la forma).
+					v, _ := lookup(in.Resource, n.EdgeAt)
+					obj, _ := v.(map[string]any)
+					if obj == nil || !edgeForm[n.Edge](g, obj) {
+						t.Errorf("%s: %s at %s does not have the form %s: %v", pkg, in.Name, n.EdgeAt, n.Edge, v)
+						continue
+					}
+					seen[n.Edge]++
+				}
+			}
+		}
+		for _, c := range all {
+			if seen[c] == 0 {
+				t.Errorf("%s: the _edges variant never writes %s", pkg, c)
+			}
+		}
+	}
+}
+
+// edgeForm: el predicado de cada clase de borde sobre el elemento escrito.
+var edgeForm = map[string]func(*Generator, map[string]any) bool{
+	EdgeIdentifierTypeTextOnly: func(_ *Generator, o map[string]any) bool {
+		typ := child(o, keyType)
+		return !has(o, keySystem) && !has(o, keyValue) && has(typ, keyText) && !has(typ, keyCoding)
+	},
+	EdgeIdentifierEmptyTypeCode: func(_ *Generator, o map[string]any) bool {
+		typ := child(o, keyType)
+		c := firstCoding(typ)
+		return has(o, keySystem) && has(o, keyValue) && !has(typ, keyText) &&
+			c != nil && !has(c, keySystem) && !has(c, keyCode) && !has(c, keyDisplay)
+	},
+	EdgeCodingSystemOnly: func(_ *Generator, o map[string]any) bool {
+		c := codingOf(o)
+		return has(c, keySystem) && !has(c, keyCode) && !has(c, keyDisplay)
+	},
+	EdgeCodingNoCode: func(_ *Generator, o map[string]any) bool {
+		c := codingOf(o)
+		return has(c, keySystem) && has(c, keyDisplay) && !has(c, keyCode)
+	},
+	EdgeCodingVersionOnly: func(_ *Generator, o map[string]any) bool {
+		c := codingOf(o)
+		return len(c) == 1 && has(c, keyVersion)
+	},
+	EdgeConceptNoText: func(_ *Generator, o map[string]any) bool {
+		c := firstCoding(o)
+		return !has(o, keyText) && len(c) == 1 && has(c, keyVersion)
+	},
+	EdgeContactPointNoValue: func(_ *Generator, o map[string]any) bool { return len(o) > 0 && !has(o, keyValue) },
+	EdgeReferenceAll: func(g *Generator, o map[string]any) bool {
+		return has(o, keyReference) && isResourceType(g, o[keyType]) && has(child(o, keyIdentifier), keySystem) && has(child(o, keyIdentifier), keyValue)
+	},
+	EdgeReferenceURNType: func(g *Generator, o map[string]any) bool {
+		ref, _ := o[keyReference].(string)
+		return strings.HasPrefix(ref, urnUUIDPrefix) && isResourceType(g, o[keyType])
+	},
+}
+
+func has(o map[string]any, k string) bool { _, ok := o[k]; return ok }
+
+func child(o map[string]any, k string) map[string]any { c, _ := o[k].(map[string]any); return c }
+
+func firstCoding(o map[string]any) map[string]any {
+	list, _ := o[keyCoding].([]any)
+	if len(list) == 0 {
+		return nil
+	}
+	c, _ := list[0].(map[string]any)
+	return c
+}
+
+// codingOf: el Coding mismo, o el primero de un CodeableConcept.
+func codingOf(o map[string]any) map[string]any {
+	if has(o, keyCoding) {
+		return firstCoding(o)
+	}
+	return o
+}
+
+// isResourceType: Reference.type es un tipo de recurso del modelo; si no, la
+// regla «type completa el tipo» no se ejercita (ronda 3 del review del 001b-2).
+func isResourceType(g *Generator, v any) bool {
+	t, _ := v.(string)
+	sd, ok := g.sds[t]
+	return ok && sd.Kind == kindResource
 }

@@ -1,27 +1,21 @@
 package searchindex_test
 
-// Validación con recursos generados desde las StructureDefinition (plan 001b
-// §4). Necesita los packages (make check-packages); sin SEARCHINDEX_PACKAGES
-// se omite.
+// Validación con recursos generados desde las StructureDefinition (planes
+// 001b y 001b-2). Necesita los packages (make check-packages); sin
+// SEARCHINDEX_PACKAGES se omite.
 //
-// La referencia son los resultados que fhirpath devuelve para cada expresión
-// sobre la instancia generada (la semántica de los filtros es de fhirpath, con
-// su suite oficial como referencia) y la tabla de nodos del generador, donde
-// cada valor de texto es único por ruta. Los oráculos conocen la estructura de
-// cada tipo de dato (search.html §3.1.1.4.8-12: qué elemento de un Coding, un
-// CodeableConcept o un Identifier lee cada campo), escrita aquí por separado
-// de adr001.go:
+// Oráculo de índice esperado (plan 001b-2): para cada SearchParameter y cada
+// resultado que fhirpath devuelve para su expresión sobre la instancia
+// generada, el oráculo calcula las entradas exactas que la búsqueda tiene que
+// producir, desde las hojas que escribió gen y la estructura de cada tipo de
+// dato (search.html §3.1.1.4.8-12, escrita aquí por separado de adr001.go), y
+// exige igualdad exacta, como multiconjunto, con el Index del extractor.
 //
-//   - Procedencia por campo: cada campo de cada entrada del Index es la hoja
-//     del elemento que le corresponde, bajo alguno de los resultados. Nada se
-//     inventa ni se toma de un elemento hermano.
-//   - Completitud: cada hoja buscable de cada resultado aparece en el campo
-//     que le corresponde de alguna entrada, o el tipo del valor figura en
-//     Unsupported. Nada se pierde, ni siquiera en parte.
-//   - Referencias: Kind, Type, ID y Version coinciden con el texto escrito.
-//   - Alcance: cada SearchParameter token, string, uri o reference produce
-//     valores entre los ejemplos oficiales y los generados, o figura en
-//     expected-gaps.json (fuente generated) con su motivo.
+// Lo que el oráculo no soporta sale de su propia tabla, no del extractor: un
+// tipo que la tabla no cubre no espera entradas y tiene que figurar en
+// Unsupported; uno que cubre no puede figurar ahí (hallazgo A1 del plan).
+// Un valor que la tabla da por vacío (p. ej. un Identifier sin system ni
+// value) espera una advertencia (R8).
 
 import (
 	"context"
@@ -35,6 +29,7 @@ import (
 	"reflect"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -51,41 +46,13 @@ var corePackages = map[string]string{
 	"R5":  "hl7.fhir.r5.core-5.0.0.tgz",
 }
 
-// fieldPaths: por tipo de parámetro y tipo del resultado, la ruta relativa al
-// resultado de la hoja que lee cada campo de una entrada (search.html
-// §3.1.1.4.10 y §3.1.1.4.12). Es la tabla de la ADR-001 escrita de nuevo, a
-// partir de la especificación, para el oráculo.
-var fieldPaths = map[string]map[string]map[string]string{
-	"token": {
-		"Coding": {"System": `\.system`, "Code": `\.code`, "Display": `\.display`},
-		"CodeableConcept": {
-			"System": `\.coding\[\d+\]\.system`, "Code": `\.coding\[\d+\]\.code`,
-			"Display": `\.coding\[\d+\]\.display`, "Text": `\.text`,
-		},
-		"CodeableReference": {
-			"System": `\.concept\.coding\[\d+\]\.system`, "Code": `\.concept\.coding\[\d+\]\.code`,
-			"Display": `\.concept\.coding\[\d+\]\.display`, "Text": `\.concept\.text`,
-		},
-		"Identifier": {
-			"System": `\.system`, "Code": `\.value`, "Text": `\.type\.text`,
-			"Types.System": `\.type\.coding\[\d+\]\.system`, "Types.Code": `\.type\.coding\[\d+\]\.code`,
-		},
-		"ContactPoint": {"Code": `\.value`},
-	},
-	"reference": {
-		"Reference": {"URL": `\.reference`, "IdentifierSystem": `\.identifier\.system`, "IdentifierValue": `\.identifier\.value`},
-		"CodeableReference": {
-			"URL": `\.reference\.reference`, "IdentifierSystem": `\.reference\.identifier\.system`,
-			"IdentifierValue": `\.reference\.identifier\.value`,
-		},
-	},
-}
-
-// stringChild: una hoja hija directa de un tipo complejo (HumanName.given[1]).
-var stringChild = regexp.MustCompile(`^\.[A-Za-z0-9]+(\[\d+\])?$`)
-
-// primaryFields son los campos que lleva el valor de un resultado primitivo.
-var primaryFields = map[string]bool{"Code": true, "Exact": true, "URI": true, "URL": true}
+// Primitivos de texto (search.html §3.1.1.4.8-10: string, code, id, uri y sus
+// subtipos, más markdown) y de uri (§3.1.1.4.9).
+var (
+	textTypes = map[string]bool{"string": true, "String": true, "code": true, "id": true, "markdown": true,
+		"uri": true, "url": true, "canonical": true, "oid": true, "uuid": true}
+	uriTypes = map[string]bool{"uri": true, "url": true, "canonical": true, "oid": true, "uuid": true}
+)
 
 // hintsFor: los tipos de destino que dan los SearchParameter.target del tipo
 // de recurso, del más citado al menos citado, para los Reference(Resource).
@@ -123,120 +90,10 @@ func (r testResolver) Resolve(_ context.Context, ref string) ([]byte, error) {
 	return json.Marshal(map[string]string{"resourceType": p.Type, "id": p.ID})
 }
 
-// field es un campo de una entrada del Index.
-type field struct{ name, value string }
-
-// entryFields son los campos de cada entrada que tienen que salir de hojas
-// generadas. Los boolean no son únicos por ruta y no entran (plan 001b §4.4).
-func entryFields(ix searchindex.Index, code string) [][]field {
-	var out [][]field
-	add := func(fs ...field) {
-		var kept []field
-		for _, f := range fs {
-			if f.value != "" {
-				kept = append(kept, f)
-			}
-		}
-		out = append(out, kept)
-	}
-	for _, t := range ix.Tokens[code] {
-		if t.Kind == "boolean" {
-			continue
-		}
-		fs := []field{{"Code", t.Code}, {"System", t.System}, {"Display", t.Display}, {"Text", t.Text}}
-		for _, ty := range t.Types {
-			fs = append(fs, field{"Types.System", ty.System}, field{"Types.Code", ty.Code})
-		}
-		add(fs...)
-	}
-	for _, s := range ix.Strings[code] {
-		add(field{"Exact", s.Exact})
-	}
-	for _, u := range ix.URIs[code] {
-		add(field{"URI", u})
-	}
-	for _, r := range ix.References[code] {
-		switch r.Kind {
-		case searchindex.KindResource:
-			add(field{"ID", r.ID})
-		case searchindex.KindLogical:
-			add(field{"IdentifierSystem", r.IdentifierSystem}, field{"IdentifierValue", r.IdentifierValue})
-		default:
-			// La hoja es el texto original de la referencia (el canonical con
-			// su |versión).
-			add(field{"URL", fullURL(r)})
-		}
-	}
-	return out
-}
-
-// result es un resultado de fhirpath para la expresión, con su ubicación (o
-// las ubicaciones candidatas de un primitivo, por su valor) y su tipo FHIR.
-type result struct {
-	locs      []string
-	typ       string
-	primitive bool
-	value     types.Value
-}
-
-// instanceLeaves: las hojas de una instancia por valor y por ubicación.
-type instanceLeaves struct {
-	byValue map[string][]gen.Node
-	nodes   []gen.Node
-}
-
-func newInstanceLeaves(nodes []gen.Node) instanceLeaves {
-	ix := instanceLeaves{byValue: map[string][]gen.Node{}, nodes: nodes}
-	for _, n := range nodes {
-		ix.byValue[n.Value] = append(ix.byValue[n.Value], n)
-	}
-	return ix
-}
-
-func relativeMatch(loc, at, pattern string) bool {
-	if !strings.HasPrefix(loc, at) {
-		return false
-	}
-	ok, _ := regexp.MatchString("^"+pattern+"$", loc[len(at):])
-	return ok
-}
-
-// traced: el campo es la hoja que le corresponde bajo alguno de los resultados.
-func (lv instanceLeaves) traced(paramType string, f field, results []result) bool {
-	for _, n := range lv.byValue[f.value] {
-		for _, r := range results {
-			for _, at := range r.locs {
-				if lv.fieldAt(paramType, f.name, n, at, r) {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
-
-// fieldAt: la hoja n es la del campo name del resultado r en at.
-func (lv instanceLeaves) fieldAt(paramType, name string, n gen.Node, at string, r result) bool {
-	if r.primitive {
-		return primaryFields[name] && n.Location == at
-	}
-	if pat, ok := fieldPaths[paramType][r.typ][name]; ok {
-		return relativeMatch(n.Location, at, pat)
-	}
-	switch {
-	case paramType == "string" && name == "Exact":
-		// Un tipo complejo aporta sus hijos de tipo string (§3.1.1.4.8).
-		return (n.Type == "string" || n.Type == "markdown") && strings.HasPrefix(n.Location, at) && stringChild.MatchString(n.Location[len(at):])
-	case paramType == "reference" && name == "ID":
-		// Un elemento de tipo Resource: su id.
-		return n.Location == at+".id"
-	}
-	return false
-}
-
 // expectedRef reconstruye Kind, Type, ID y Version desde el texto de una
-// referencia generada, sin ParseReference (código bajo prueba): gen escribe
-// "<base>/<Tipo>/<id>[/_history/<v>]", "#<id>" o "urn:uuid:…".
+// referencia que gen escribió como Reference.reference, sin ParseReference
+// (código bajo prueba): gen escribe "<base>/<Tipo>/<id>[/_history/<v>]",
+// "#<id>" o "urn:uuid:…".
 func expectedRef(literal string) (kind searchindex.ReferenceKind, typ, id, version string) {
 	switch {
 	case strings.HasPrefix(literal, "#"):
@@ -258,10 +115,291 @@ func expectedRef(literal string) (kind searchindex.ReferenceKind, typ, id, versi
 	return kind, parts[len(parts)-2], parts[len(parts)-1], version
 }
 
+// leaves: las hojas de una instancia por ubicación y por valor.
+type leaves struct {
+	at      map[string]gen.Node
+	byValue map[string][]gen.Node
+	nodes   []gen.Node
+}
+
+func newLeaves(nodes []gen.Node) leaves {
+	lv := leaves{at: map[string]gen.Node{}, byValue: map[string][]gen.Node{}, nodes: nodes}
+	for _, n := range nodes {
+		lv.at[n.Location] = n
+		lv.byValue[n.Value] = append(lv.byValue[n.Value], n)
+	}
+	return lv
+}
+
+func (lv leaves) get(loc string) string { return lv.at[loc].Value }
+
+// indices: los índices i de las hojas bajo prefix+"[i]".
+func (lv leaves) indices(prefix string) []int {
+	seen := map[int]bool{}
+	for _, n := range lv.nodes {
+		if !strings.HasPrefix(n.Location, prefix+"[") {
+			continue
+		}
+		rest := n.Location[len(prefix)+1:]
+		if j := strings.Index(rest, "]"); j > 0 {
+			if i, err := strconv.Atoi(rest[:j]); err == nil {
+				seen[i] = true
+			}
+		}
+	}
+	out := make([]int, 0, len(seen))
+	for i := range seen {
+		out = append(out, i)
+	}
+	sort.Ints(out)
+	return out
+}
+
+var directChild = regexp.MustCompile(`^\.[A-Za-z0-9]+(\[\d+\])?$`)
+
+// expectation: lo que un resultado tiene que producir. El orden de las
+// entradas no es parte del contrato del Index: se compara como multiconjunto.
+type expectation struct {
+	entries     []string // entradas esperadas, serializadas
+	unsupported bool     // el tipo no está en la tabla: Unsupported, sin entradas
+	warning     bool     // la tabla lo da por vacío o sin tipo: una advertencia
+	invalid     string   // una forma que gen no escribe: falla el oráculo, no se adivina
+}
+
+func entryKey(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return string(b)
+}
+
+// kindOf: el Kind de un token primitivo, la convención de la ADR-001 copiada
+// deliberadamente (plan 001b-2 M2): el tipo FHIR, con los de sistema
+// canonizados.
+func kindOf(t string) string {
+	switch t {
+	case "String":
+		return "string"
+	case "Boolean":
+		return "boolean"
+	}
+	return t
+}
+
+// expected calcula las entradas de un resultado. loc es su ubicación (de
+// Location() si es complejo; de la hoja con su valor si es primitivo).
+func (lv leaves) expected(paramType string, v types.Value, loc string, isResource func(string) bool) expectation {
+	var e expectation
+	add := func(x any) { e.entries = append(e.entries, entryKey(x)) }
+	o, complex := v.(*types.ObjectValue)
+	if !complex {
+		// Primitivos.
+		s := v.String()
+		_, isBool := v.(types.Boolean)
+		typ := kindOf(v.Type())
+		if n, ok := lv.at[loc]; ok {
+			typ = n.Type
+		}
+		switch paramType {
+		case "token":
+			switch {
+			case isBool:
+				add(searchindex.Token{Code: s, Kind: "boolean"})
+			case textTypes[typ]:
+				add(searchindex.Token{Code: s, Kind: kindOf(typ)})
+			default:
+				e.unsupported = true // p. ej. un date: no es un tipo de token
+			}
+		case "string":
+			if textTypes[typ] && !uriTypes[typ] || typ == "markdown" {
+				add(searchindex.String{Exact: s, Normalized: oracleNormalize(s)})
+			} else {
+				e.unsupported = true
+			}
+		case "uri":
+			if uriTypes[typ] {
+				add(s)
+			} else {
+				e.unsupported = true
+			}
+		case "reference":
+			if typ == "canonical" {
+				url, version, _ := strings.Cut(s, "|")
+				add(searchindex.Reference{Kind: searchindex.KindCanonical, URL: url, Version: version})
+			} else if typ == "uri" || typ == "url" || typ == "oid" || typ == "uuid" {
+				// Un uri suelto de gen no es Type/id (hallazgo A2): solo Kind y
+				// URL. gen escribe uri absolutos (http://localhost/fhir/gen/…) y
+				// urn:oid/urn:uuid; otra forma es un error del oráculo, no se adivina.
+				switch {
+				case strings.HasPrefix(s, "urn:"):
+					add(searchindex.Reference{Kind: searchindex.KindURN, URL: s})
+				case strings.Contains(s, "://"):
+					add(searchindex.Reference{Kind: searchindex.KindAbsolute, URL: s})
+				default:
+					e.invalid = "uri form gen does not write: " + s
+				}
+			} else {
+				e.unsupported = true // p. ej. reference sobre un id (R5 _in)
+			}
+		}
+		return e
+	}
+	typ := o.Type()
+	if typ == "Object" {
+		e.warning = true // tipo no resuelto (gofhir/fhirpath#214)
+		return e
+	}
+	switch paramType {
+	case "token":
+		switch typ {
+		case "Coding":
+			// spec: system|code; decisión ADR-001: un coding con solo display
+			// da un token, para :text.
+			s, c, d := lv.get(loc+".system"), lv.get(loc+".code"), lv.get(loc+".display")
+			if s == "" && c == "" && d == "" {
+				e.warning = true
+			} else {
+				add(searchindex.Token{System: s, Code: c, Display: d, Kind: typ})
+			}
+		case "CodeableConcept", "CodeableReference":
+			base := loc
+			if typ == "CodeableReference" {
+				base = loc + ".concept"
+			}
+			text := lv.get(base + ".text")
+			for _, i := range lv.indices(base + ".coding") {
+				c := fmt.Sprintf("%s.coding[%d]", base, i)
+				s, code, d := lv.get(c+".system"), lv.get(c+".code"), lv.get(c+".display")
+				if s != "" || code != "" || d != "" {
+					add(searchindex.Token{System: s, Code: code, Display: d, Text: text, Kind: typ})
+				}
+			}
+			// decisión ADR-001: sin coding indexable, el text solo (:text).
+			if len(e.entries) == 0 {
+				if text != "" {
+					add(searchindex.Token{Text: text, Kind: typ})
+				} else {
+					e.warning = true
+				}
+			}
+		case "Identifier":
+			s, val := lv.get(loc+".system"), lv.get(loc+".value")
+			if s == "" && val == "" {
+				e.warning = true // decisión ADR-001: sin system ni value, nada
+				break
+			}
+			tok := searchindex.Token{System: s, Code: val, Text: lv.get(loc + ".type.text"), Kind: typ}
+			for _, i := range lv.indices(loc + ".type.coding") {
+				c := fmt.Sprintf("%s.type.coding[%d]", loc, i)
+				if ts, tc := lv.get(c+".system"), lv.get(c+".code"); ts != "" || tc != "" {
+					tok.Types = append(tok.Types, searchindex.TokenType{System: ts, Code: tc})
+				}
+			}
+			add(tok)
+		case "ContactPoint":
+			// decisión ADR-001 (spec: la columna de sistema de ContactPoint vacía).
+			if val := lv.get(loc + ".value"); val != "" {
+				add(searchindex.Token{Code: val, Kind: typ})
+			} else {
+				e.warning = true
+			}
+		default:
+			e.unsupported = true
+		}
+	case "string":
+		// spec: «the elements of type string»: las hojas hijas declaradas
+		// string (no System.String). decisión ADR-001: markdown, subtipo de
+		// string, no cuenta como hijo de un complejo; un complejo sin hijos
+		// string es un valor vacío (advertencia), no Unsupported.
+		for _, n := range lv.nodes {
+			if strings.HasPrefix(n.Location, loc) && directChild.MatchString(n.Location[len(loc):]) &&
+				n.DeclaredType == "string" {
+				add(searchindex.String{Exact: n.Value, Normalized: oracleNormalize(n.Value)})
+			}
+		}
+		if len(e.entries) == 0 {
+			e.warning = true
+		}
+	case "uri":
+		e.unsupported = true
+	case "reference":
+		switch {
+		case typ == "Reference" || typ == "CodeableReference":
+			base := loc
+			if typ == "CodeableReference" {
+				base = loc + ".reference"
+			}
+			lit, sys, val, rtype := lv.get(base+".reference"), lv.get(base+".identifier.system"), lv.get(base+".identifier.value"), lv.get(base+".type")
+			switch {
+			case lit != "":
+				kind, t, id, version := expectedRef(lit)
+				if t == "" && rtype != "" && isResource(rtype) && kind != searchindex.KindContained {
+					t = rtype
+				}
+				add(searchindex.Reference{Kind: kind, Type: t, ID: id, Version: version, URL: lit, IdentifierSystem: sys, IdentifierValue: val})
+			case sys != "" || val != "":
+				t := ""
+				if isResource(rtype) {
+					t = rtype
+				}
+				add(searchindex.Reference{Kind: searchindex.KindLogical, Type: t, IdentifierSystem: sys, IdentifierValue: val})
+			default:
+				e.warning = true
+			}
+		case isResource(typ):
+			add(searchindex.Reference{Kind: searchindex.KindResource, Type: typ, ID: lv.get(loc + ".id")})
+		default:
+			e.unsupported = true
+		}
+	}
+	return e
+}
+
+// actualEntries: las entradas del Index para un parámetro, serializadas.
+func actualEntries(ix searchindex.Index, code string) []string {
+	var out []string
+	for _, t := range ix.Tokens[code] {
+		out = append(out, entryKey(t))
+	}
+	for _, s := range ix.Strings[code] {
+		out = append(out, entryKey(s))
+	}
+	for _, u := range ix.URIs[code] {
+		out = append(out, entryKey(u))
+	}
+	for _, r := range ix.References[code] {
+		out = append(out, entryKey(r))
+	}
+	return out
+}
+
+// multisetDiff: lo que sobra y lo que falta en got respecto de want.
+func multisetDiff(got, want []string) (extra, missing []string) {
+	count := map[string]int{}
+	for _, x := range want {
+		count[x]++
+	}
+	for _, x := range got {
+		count[x]--
+	}
+	for x, n := range count {
+		for ; n > 0; n-- {
+			missing = append(missing, x)
+		}
+		for ; n < 0; n++ {
+			extra = append(extra, x)
+		}
+	}
+	sort.Strings(extra)
+	sort.Strings(missing)
+	return extra, missing
+}
+
 type generatedStats struct {
-	instances, entries, untraceable, ambiguous, reported, expectedWarnings int
-	params                                                                 map[string]int // URL → valores
-	digests                                                                map[string]hash.Hash
+	instances, entries, untraceable, ambiguous, unsupported, expectedWarnings, tableWarnings int
+	params                                                                                   map[string]int
+	digests                                                                                  map[string]hash.Hash
 }
 
 func TestGeneratedResources(t *testing.T) {
@@ -299,17 +437,6 @@ func TestGeneratedResources(t *testing.T) {
 						fail("%s: %v", in.Name, err)
 						continue
 					}
-					for _, w := range extracted.Warnings {
-						// Única advertencia esperada: R5 «as» sobre una colección
-						// es un error (FHIRPath N1), y la variante de listas pone
-						// dos ítems donde la expresión de HL7 usa «as» (plan 001b
-						// H11).
-						if strings.HasSuffix(in.Name, "_lists") && strings.HasPrefix(w.Reason, "evaluation error: SingletonExpectedError") {
-							st.expectedWarnings++
-							continue
-						}
-						fail("%s %s: unexpected warning %q (%s)", in.Name, w.Param, w.Reason, w.Value)
-					}
 					// Metamórfico: las claves en orden inverso dan el mismo Index.
 					if doc, err := decodeNumbers(raw); err == nil {
 						if re, err := json.Marshal(reorder(doc)); err == nil {
@@ -318,11 +445,17 @@ func TestGeneratedResources(t *testing.T) {
 							}
 						}
 					}
-					lv := newInstanceLeaves(in.Nodes)
+					warned := map[string][]string{}
+					for _, w := range extracted.Warnings {
+						warned[w.Param] = append(warned[w.Param], w.Reason)
+					}
+					lv := newLeaves(in.Nodes)
 					doc, err := fhirpath.NewDocument(raw)
 					if err != nil {
 						t.Fatal(err)
 					}
+					expectWarn := map[string]int{} // advertencias esperadas por parámetro
+					evalErr := map[string]bool{}   // R5 «as» sobre listas
 					for _, sp := range defs.SearchParameters(rt) {
 						switch sp.Type {
 						case "token", "string", "uri", "reference":
@@ -332,12 +465,52 @@ func TestGeneratedResources(t *testing.T) {
 						if sp.Expression == "" {
 							continue
 						}
-						checkGeneratedParam(&st, fail, e, in, lv, doc, cache, v, res, sp, extracted.Index)
+						empties, asErr := checkExpected(&st, fail, e, in, lv, doc, cache, v, res, sp, extracted.Index)
+						expectWarn[sp.Code] += empties
+						st.tableWarnings += empties
+						if asErr {
+							evalErr[sp.Code] = true
+						}
+					}
+					// Exactamente una advertencia por valor vacío de la tabla, y una
+					// por la de R5 «as» sobre listas (FHIRPath N1; plan 001b H11).
+					for code, reasons := range warned {
+						empty, singleton := 0, 0
+						for _, r := range reasons {
+							switch {
+							case evalErr[code] && strings.HasPrefix(r, "evaluation error: SingletonExpectedError"):
+								singleton++
+								st.expectedWarnings++
+							case strings.HasSuffix(r, "produced no entries") || strings.HasPrefix(r, "the model did not resolve"):
+								empty++
+							default:
+								fail("%s %s: unexpected warning %q", in.Name, code, r)
+							}
+						}
+						if empty != expectWarn[code] {
+							fail("%s %s: %d empty-value warnings, the oracle expects %d", in.Name, code, empty, expectWarn[code])
+						}
+						if evalErr[code] && singleton != 1 {
+							fail("%s %s: %d evaluation-error warnings, the oracle expects 1", in.Name, code, singleton)
+						}
+					}
+					for code := range evalErr {
+						if len(warned[code]) == 0 {
+							fail("%s %s: the oracle expects an evaluation-error warning and there is none", in.Name, code)
+						}
+					}
+					for code, n := range expectWarn {
+						if n > 0 && len(warned[code]) == 0 {
+							fail("%s %s: the oracle expects %d warnings (empty values) and there is none", in.Name, code, n)
+						}
 					}
 				}
 			}
-			t.Logf("%s: %d instances, %d entries traced, %d primitive results untraceable, %d ambiguous, %d results reported (Unsupported), %d expected warnings",
-				v.name, st.instances, st.entries, st.untraceable, st.ambiguous, st.reported, st.expectedWarnings)
+			t.Logf("%s: %d instances, %d entries compared, %d primitive results untraceable, %d ambiguous, %d results unsupported by the oracle table, %d empty values warned as the table expects, %d R5 «as» warnings",
+				v.name, st.instances, st.entries, st.untraceable, st.ambiguous, st.unsupported, st.tableWarnings, st.expectedWarnings)
+			if st.tableWarnings == 0 {
+				t.Errorf("no empty value was exercised: the _edges variant does not reach the empty rows of the table")
+			}
 			if st.untraceable > 0 {
 				t.Errorf("%d primitive results are not generated leaves (values must be unique per path)", st.untraceable)
 			}
@@ -350,9 +523,12 @@ func TestGeneratedResources(t *testing.T) {
 	}
 }
 
-// checkGeneratedParam aplica los oráculos a un SearchParameter en una instancia.
-func checkGeneratedParam(st *generatedStats, fail func(string, ...any), e *searchindex.Extractor, in gen.Instance, lv instanceLeaves,
-	doc *fhirpath.Document, cache *fhirpath.ExpressionCache, v version, res testResolver, sp searchindex.SearchParameter, ix searchindex.Index) {
+// checkExpected compara el Index de un parámetro con el índice esperado.
+// Devuelve cuántos valores vacíos esperan una advertencia, y si la evaluación
+// falló por R5 «as» sobre una colección en la variante de listas (la única
+// falla de evaluación esperada).
+func checkExpected(st *generatedStats, fail func(string, ...any), e *searchindex.Extractor, in gen.Instance, lv leaves,
+	doc *fhirpath.Document, cache *fhirpath.ExpressionCache, v version, res testResolver, sp searchindex.SearchParameter, ix searchindex.Index) (int, bool) {
 	n := valuesOf(ix, sp.Code)
 	st.params[sp.URL] += n
 	if n > 0 {
@@ -366,135 +542,74 @@ func checkGeneratedParam(st *generatedStats, fail func(string, ...any), e *searc
 	}
 	expr, err := cache.Get(sp.Expression)
 	if err != nil {
-		return
+		fail("%s %s: expression does not compile: %v", in.Name, sp.Code, err)
+		return 0, false
 	}
 	col, err := doc.EvaluateWithOptions(expr, fhirpath.WithModel(v.model), fhirpath.WithResolver(res))
 	if err != nil {
-		return // el extractor la reporta como advertencia
+		if strings.HasSuffix(in.Name, "_lists") && strings.Contains(err.Error(), "SingletonExpectedError") {
+			if got := actualEntries(ix, sp.Code); len(got) > 0 {
+				fail("%s %s: the expression fails, but the index has %d entries", in.Name, sp.Code, len(got))
+			}
+			return 0, true
+		}
+		fail("%s %s: unexpected evaluation error: %v", in.Name, sp.Code, err)
+		return 0, false
 	}
-	var results []result
+	var want []string
+	empties := 0
 	for _, val := range col {
+		loc := ""
 		if o, ok := val.(*types.ObjectValue); ok {
-			results = append(results, result{locs: []string{o.Location()}, typ: o.Type(), value: val})
-			continue
-		}
-		if _, isBool := val.(types.Boolean); isBool {
-			continue
-		}
-		var locs []string
-		for _, node := range lv.byValue[val.String()] {
-			locs = append(locs, node.Location)
-		}
-		switch {
-		case len(locs) == 0:
-			st.untraceable++
-		case len(locs) > 1:
-			st.ambiguous++
-		}
-		results = append(results, result{locs: locs, primitive: true, value: val})
-	}
-	entries := entryFields(ix, sp.Code)
-	// Procedencia por campo.
-	present := map[string]bool{} // campo + valor de las entradas
-	for _, fs := range entries {
-		st.entries++
-		for _, f := range fs {
-			present[f.name+"\x00"+f.value] = true
-			if !lv.traced(sp.Type, f, results) {
-				fail("%s %s: %s %q is not its leaf under the fhirpath results", in.Name, sp.Code, f.name, f.value)
-			}
-		}
-	}
-	checkGeneratedReferences(fail, in, lv, results, sp, ix)
-	// Completitud.
-	for _, r := range results {
-		if len(r.locs) == 0 || !hasContent(sp.Type, r.value) {
-			continue
-		}
-		excused := unsupportedFor(e, sp.URL, r.value.Type())
-		if paths, ok := fieldPaths[sp.Type][r.typ]; ok && !r.primitive {
-			// Cada hoja buscable del resultado, en su campo.
-			for _, node := range lv.nodes {
-				for name, pat := range paths {
-					if relativeMatch(node.Location, r.locs[0], pat) && !present[name+"\x00"+node.Value] {
-						if excused {
-							st.reported++
-						} else {
-							fail("%s %s: leaf %s (%s) of the result at %s is not in any entry", in.Name, sp.Code, node.Location, name, r.locs[0])
-						}
-					}
-				}
-			}
-			continue
-		}
-		// Primitivos y strings complejos: al menos una entrada del resultado.
-		found := false
-		for _, fs := range entries {
-			for _, f := range fs {
-				if lv.traced(sp.Type, f, []result{r}) {
-					found = true
-				}
-			}
-		}
-		switch {
-		case found:
-		case excused:
-			st.reported++
-		default:
-			fail("%s %s: result at %v (%s) produced no entry and is not Unsupported", in.Name, sp.Code, r.locs, r.value.Type())
-		}
-	}
-}
-
-// checkGeneratedReferences: Kind, Type, ID y Version de las referencias
-// literales que gen escribió como Reference.reference, y URL y Version de los
-// canonical por separado.
-func checkGeneratedReferences(fail func(string, ...any), in gen.Instance, lv instanceLeaves, results []result, sp searchindex.SearchParameter, ix searchindex.Index) {
-	for _, r := range ix.References[sp.Code] {
-		switch r.Kind {
-		case searchindex.KindLogical, searchindex.KindResource:
-		case searchindex.KindCanonical:
-			for _, n := range lv.byValue[fullURL(r)] {
-				leafURL, leafVersion, _ := strings.Cut(n.Value, "|")
-				if r.URL != leafURL || r.Version != leafVersion {
-					fail("%s %s: canonical %q indexed as URL %q version %q", in.Name, sp.Code, n.Value, r.URL, r.Version)
-				}
-			}
-		default:
-			if !lv.traced("reference", field{"URL", r.URL}, results) {
-				continue // un uri suelto: no tiene por qué ser Type/id
-			}
-			isRef := false
-			for _, n := range lv.byValue[r.URL] {
-				isRef = isRef || strings.HasSuffix(n.Location, ".reference")
-			}
-			if !isRef {
+			loc = o.Location()
+		} else if _, isBool := val.(types.Boolean); !isBool {
+			nodes := lv.byValue[val.String()]
+			switch {
+			case len(nodes) == 0:
+				st.untraceable++
 				continue
+			case len(nodes) > 1:
+				st.ambiguous++
 			}
-			kind, typ, id, version := expectedRef(r.URL)
-			if r.Kind != kind || r.ID != id || r.Version != version || (typ != "" && r.Type != typ) {
-				fail("%s %s: reference %q indexed as %s %s/%s/%s, want %s %s/%s/%s", in.Name, sp.Code, r.URL, r.Kind, r.Type, r.ID, r.Version, kind, typ, id, version)
+			loc = nodes[0].Location // los candidatos comparten valor y tipo
+		}
+		x := lv.expected(sp.Type, val, loc, v.model.IsResource)
+		if x.invalid != "" {
+			fail("%s %s: oracle: %s", in.Name, sp.Code, x.invalid)
+			continue
+		}
+		switch {
+		case x.unsupported:
+			st.unsupported++
+			if !unsupportedFor(e, sp.URL, val.Type()) {
+				fail("%s %s: type %s is not in the oracle table, and the extractor does not report it as Unsupported", in.Name, sp.Code, val.Type())
+			}
+		default:
+			if unsupportedFor(e, sp.URL, val.Type()) {
+				fail("%s %s: type %s is in the oracle table, but the extractor reports it as Unsupported", in.Name, sp.Code, val.Type())
 			}
 		}
+		if x.warning {
+			empties++
+		}
+		want = append(want, x.entries...)
 	}
-}
-
-// hasContent: un resultado con algo que la búsqueda de ese tipo lee (el mismo
-// oráculo por tipo de parámetro que examples_test.go).
-func hasContent(paramType string, v types.Value) bool {
-	if o, ok := v.(*types.ObjectValue); ok {
-		return hasSearchableContent(paramType, string(o.Data()))
+	got := actualEntries(ix, sp.Code)
+	st.entries += len(got)
+	if extra, missing := multisetDiff(got, want); len(extra) > 0 || len(missing) > 0 {
+		fail("%s %s: index differs from the expected one:\n    extra   %v\n    missing %v", in.Name, sp.Code, extra, missing)
 	}
-	return v.String() != ""
+	return empties, false
 }
 
 // checkGeneratedGolden: el dorado de los generados (testdata/golden/generated-
 // <versión>.json): instancias, resultados ambiguos, y valores y digest por
-// parámetro. Detecta las regresiones del generador que el alcance unido con
-// los ejemplos esconde. SEARCHINDEX_UPDATE_GOLDEN=1 lo regenera; revisar el diff.
+// parámetro. Detecta los cambios que los oráculos no cubren (p. ej. cuántas
+// instancias genera gen). SEARCHINDEX_UPDATE_GOLDEN=1 lo regenera; revisar el
+// diff.
 func checkGeneratedGolden(t *testing.T, version string, st generatedStats) {
 	t.Helper()
-	// Solo para medir los oráculos sin el dorado (corridas de mutaciones).
+	// Solo para medir los oráculos sin el dorado (make mutations).
 	if os.Getenv("SEARCHINDEX_SKIP_GOLDEN") != "" {
 		return
 	}

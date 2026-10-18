@@ -80,6 +80,7 @@ const (
 	keyCode         = "code"
 	keyDisplay      = "display"
 	keyVersion      = "version"
+	keyUse          = "use"
 	keyText         = "text"
 	keyCoding       = "coding"
 	keyConcept      = "concept"
@@ -101,7 +102,18 @@ const (
 	urnUUIDPrefix  = "urn:uuid:"
 	urnUUIDSuffix  = "-0000-4000-8000-000000000001"
 	containedIDPfx = "gen-c"
-	versionSuffix  = "-v" // Coding.version de relleno
+
+	// Clases de borde de la variante _edges (plan 001b-2 M1).
+	EdgeIdentifierTypeTextOnly  = "identifier-type-text-only"
+	EdgeIdentifierEmptyTypeCode = "identifier-empty-type-coding"
+	EdgeCodingSystemOnly        = "coding-system-only"
+	EdgeCodingNoCode            = "coding-system-display-no-code"
+	EdgeCodingVersionOnly       = "coding-version-only"
+	EdgeConceptNoText           = "codeableconcept-empty-coding-no-text"
+	EdgeContactPointNoValue     = "contactpoint-no-value"
+	EdgeReferenceAll            = "reference-literal-identifier-type"
+	EdgeReferenceURNType        = "reference-urn-type"
+	versionSuffix               = "-v" // Coding.version de relleno
 )
 
 // Tipos que el generador trata de forma especial.
@@ -110,6 +122,8 @@ const (
 	typeCodeableReference = "CodeableReference"
 	typeCoding            = "Coding"
 	typeCodeableConcept   = "CodeableConcept"
+	typeIdentifier        = "Identifier"
+	typeContactPoint      = "ContactPoint"
 	typeBackbone          = "BackboneElement"
 	typeElement           = "Element"
 	typeResource          = "Resource"

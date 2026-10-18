@@ -61,6 +61,17 @@ type Node struct {
 	// Binding es el ValueSet del que sale el valor, si FromBinding y no es un
 	// tipo de recurso; TestBindingNodesComeFromTheirValueSet lo verifica.
 	Binding string
+	// DeclaredType es el código de tipo crudo de la StructureDefinition del
+	// elemento («System.String» para Element.id), mientras que Type es el tipo
+	// FHIR. La búsqueda string cubre los elementos declarados string
+	// (search.html §3.1.1.4.8), no los System.* (plan 001b-2 §2).
+	DeclaredType string
+	// Edge es la clase de borde de la variante _edges que escribió la hoja
+	// (vacío fuera de ella); TestEdgesHaveEveryForm exige cada clase.
+	Edge string
+	// EdgeAt es la ubicación del elemento que tiene la forma de Edge (el
+	// Identifier, Coding, CodeableConcept, ContactPoint o Reference).
+	EdgeAt string
 }
 
 // JSON devuelve el recurso serializado.
@@ -99,7 +110,10 @@ type element struct {
 }
 
 type elementType struct {
-	Code          string   `json:"code"`
+	Code string `json:"code"`
+	// declared es el código crudo de la StructureDefinition, antes de mapear
+	// los tipos de sistema de FHIRPath a su tipo FHIR (lo llena buildable).
+	declared      string
 	TargetProfile []string `json:"targetProfile"`
 	Extension     []struct {
 		URL         string `json:"url"`

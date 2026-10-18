@@ -148,6 +148,16 @@ func TestTokenCodeableConcept(t *testing.T) {
 		if got := r.Index.Tokens["code"]; !reflect.DeepEqual(got, want) {
 			t.Errorf("code text only:\n got %+v\nwant %+v", got, want)
 		}
+		// Sin text y con un coding sin system, code ni display: nada que
+		// buscar, ningún token y una advertencia (ADR-001; ronda 2 del review
+		// del 001b-2, mutación X6).
+		r = extract(t, e, `{"resourceType":"Observation","status":"final","code":{"coding":[{"version":"1"}]}}`)
+		if got := r.Index.Tokens["code"]; len(got) != 0 {
+			t.Errorf("code without text and with an empty coding: %+v", got)
+		}
+		if !hasWarning(r, "code") {
+			t.Errorf("want a warning for code; warnings=%+v", r.Warnings)
+		}
 	})
 }
 

@@ -2,6 +2,8 @@
 
 Librería que calcula los valores de búsqueda de cada `SearchParameter` desde un recurso FHIR en JSON, sin saber nada de almacenamiento. Diseño: `docs/DESIGN.md`.
 
+**Al reanudar o después de una compactación, leer primero [`docs/plans/README.md`](docs/plans/README.md)** (punto de reanudación) y actualizarlo al cerrar cada paso.
+
 ## Reglas
 
 Este repo se rige por `~/projects/personal/health-platform/workspace/NUCLEO.md`. Leerla antes de trabajar aquí. Lo más importante para esta librería:

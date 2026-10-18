@@ -13,6 +13,7 @@ type variant struct {
 	target int  // el destino k de cada referencia que no se repite (0: el primero)
 	lists  bool // las listas con varios ítems (un código o un destino por ítem)
 	forms  bool // las formas alternativas de referencias y códigos (plan 001b H10)
+	edges  bool // los bordes de la ADR-001 que las demás variantes no escriben (plan 001b-2 M1)
 }
 
 type builder struct {
@@ -20,10 +21,15 @@ type builder struct {
 	hints      Hints
 	v          variant
 	nodes      []Node
-	maxChoices int   // el máximo de tipos de un elemento [x] visto
-	maxTargets int   // el máximo de destinos de una referencia que no se repite
-	contained  []any // recursos contenidos que pide la variante de formas
-	formIndex  int   // rota las formas de referencia
+	maxChoices int    // el máximo de tipos de un elemento [x] visto
+	maxTargets int    // el máximo de destinos de una referencia que no se repite
+	contained  []any  // recursos contenidos que pide la variante de formas
+	formIndex  int    // rota las formas de referencia
+	edgeIndex  int    // rota los bordes de coding de la variante de bordes
+	identIndex int    // rota los bordes de Identifier
+	refIndex   int    // rota los bordes de Reference
+	edge       string // la clase de borde que se está escribiendo
+	edgeAt     string // la ubicación del elemento que tiene esa forma
 	// inList: se está llenando un ítem de una lista ya multiplicada. Solo la
 	// lista más externa se multiplica, como en el mutator: multiplicar las
 	// anidadas explota (Questionnaire.item.item llegó a 5,1 M de nodos).
@@ -52,7 +58,8 @@ func (g *Generator) Instances(resourceType string, hints Hints) ([]Instance, err
 	}
 	lists, _ := g.build(sd, hints, variant{name: resourceType + "_lists", lists: true})
 	forms, _ := g.build(sd, hints, variant{name: resourceType + "_forms", forms: true})
-	return append(out, lists, forms), nil
+	edges, _ := g.build(sd, hints, variant{name: resourceType + "_edges", edges: true})
+	return append(out, lists, forms, edges), nil
 }
 
 func (g *Generator) build(sd *structureDefinition, hints Hints, v variant) (Instance, *builder) {
@@ -116,7 +123,7 @@ func (b *builder) buildable(e element) []elementType {
 		case skippedTypes[code]:
 		case b.g.isPrimitive(code):
 			if _, ok := primitive(code, ""); ok {
-				t.Code = code
+				t.declared, t.Code = t.Code, code
 				out = append(out, t)
 			}
 		case code == typeReference, code == typeCodeableReference, code == typeBackbone, code == typeElement:
@@ -274,12 +281,31 @@ func (b *builder) anyResource() []string {
 }
 
 func (b *builder) leaf(loc, typ string, v any, fromBinding bool) {
-	b.nodes = append(b.nodes, Node{Location: loc, Type: typ, Value: fmt.Sprint(v), FromBinding: fromBinding})
+	b.nodes = append(b.nodes, Node{Location: loc, Type: typ, DeclaredType: typ, Value: fmt.Sprint(v), FromBinding: fromBinding, Edge: b.edge, EdgeAt: b.edgeAt})
+}
+
+// declaredLeaf: una hoja de un elemento primitivo, con el código crudo de su
+// StructureDefinition.
+func (b *builder) declaredLeaf(loc string, t elementType, v any) {
+	declared := t.declared
+	if declared == "" {
+		declared = t.Code
+	}
+	b.nodes = append(b.nodes, Node{Location: loc, Type: t.Code, DeclaredType: declared, Value: fmt.Sprint(v)})
+}
+
+// systemLeaf: la hoja system de un coding, con su ValueSet si sale del binding.
+func (b *builder) systemLeaf(e element, codingLoc, system string, bound bool) {
+	if bound {
+		b.boundLeaf(codingLoc+"."+keySystem, typeURI, system, e.Binding.ValueSet)
+		return
+	}
+	b.leaf(codingLoc+"."+keySystem, typeURI, system, false)
 }
 
 // boundLeaf: una hoja con un código (o su system) de la expansión de un ValueSet.
 func (b *builder) boundLeaf(loc, typ string, v any, valueSet string) {
-	b.nodes = append(b.nodes, Node{Location: loc, Type: typ, Value: fmt.Sprint(v), FromBinding: true, Binding: valueSet})
+	b.nodes = append(b.nodes, Node{Location: loc, Type: typ, DeclaredType: typ, Value: fmt.Sprint(v), FromBinding: true, Binding: valueSet, Edge: b.edge, EdgeAt: b.edgeAt})
 }
 
 // value construye el valor de un elemento de un tipo en una ubicación; i es
@@ -311,7 +337,7 @@ func (b *builder) value(sd *structureDefinition, e element, t elementType, loc s
 		if code == typeBoolean && i%2 == 1 {
 			v = false
 		}
-		b.leaf(loc, code, v, false)
+		b.declaredLeaf(loc, t, v)
 		return v, true
 	case code == typeReference:
 		return b.reference(e, t, loc, i), true
@@ -319,6 +345,34 @@ func (b *builder) value(sd *structureDefinition, e element, t elementType, loc s
 		return b.codeableReference(e, loc, i), true
 	case code == typeCoding || code == typeCodeableConcept:
 		return b.coded(e, code, loc, i), true
+	case b.v.edges && code == typeIdentifier:
+		defer func() { b.edge, b.edgeAt = "", "" }()
+		b.edgeAt = loc
+		b.identIndex++
+		if b.identIndex%2 == 1 {
+			// Borde: un Identifier sin system ni value, solo con type.text.
+			b.edge = EdgeIdentifierTypeTextOnly
+			text := "gen " + pathHash(loc) + " edge"
+			b.leaf(loc+"."+keyType+"."+keyText, typeString, text, false)
+			return map[string]any{keyType: map[string]any{keyText: text}}, true
+		}
+		// Borde: system y value, con un type.coding sin system ni code (solo
+		// version) y sin type.text.
+		b.edge = EdgeIdentifierEmptyTypeCode
+		sys, val := systemFor(loc), "gen-"+pathHash(loc)
+		version := "gen-" + pathHash(loc) + versionSuffix
+		b.leaf(loc+"."+keySystem, typeURI, sys, false)
+		b.leaf(loc+"."+keyValue, typeString, val, false)
+		b.leaf(loc+"."+keyType+"."+keyCoding+"[0]."+keyVersion, typeString, version, false)
+		return map[string]any{keySystem: sys, keyValue: val, keyType: map[string]any{keyCoding: []any{map[string]any{keyVersion: version}}}}, true
+	case b.v.edges && code == typeContactPoint:
+		// Borde: un ContactPoint sin value.
+		b.edge = EdgeContactPointNoValue
+		defer func() { b.edge, b.edgeAt = "", "" }()
+		b.edgeAt = loc
+		u := "gen-" + pathHash(loc)
+		b.leaf(loc+"."+keyUse, typeCode, u, false)
+		return map[string]any{keyUse: u}, true
 	case code == typeBackbone || code == typeElement:
 		return b.object(sd, e.Path, loc, depth, i)
 	}
@@ -349,6 +403,28 @@ func (b *builder) reference(e element, t elementType, loc string, i int) map[str
 	}
 	r := reference(target, loc)
 	ref := r[keyReference].(string)
+	if b.v.edges {
+		defer func() { b.edge, b.edgeAt = "", "" }()
+		b.edgeAt = loc
+		b.refIndex++
+		if b.refIndex%2 == 1 {
+			// Borde: reference, identifier y type a la vez.
+			b.edge = EdgeReferenceAll
+			sys, val := systemFor(loc+"."+keyIdentifier), "gen-"+pathHash(loc+"."+keyIdentifier)
+			r[keyIdentifier] = map[string]any{keySystem: sys, keyValue: val}
+			b.leaf(loc+"."+keyIdentifier+"."+keySystem, typeURI, sys, false)
+			b.leaf(loc+"."+keyIdentifier+"."+keyValue, typeString, val, false)
+		} else {
+			// Borde: una urn:uuid con Reference.type, que da el tipo.
+			b.edge = EdgeReferenceURNType
+			ref = urnUUIDPrefix + pathHash(loc) + urnUUIDSuffix
+			r[keyReference] = ref
+		}
+		r[keyType] = target
+		b.leaf(loc+"."+keyType, typeURI, target, true)
+		b.leaf(loc+"."+keyReference, typeString, ref, false)
+		return r
+	}
 	if b.v.forms {
 		b.formIndex++
 		switch b.formIndex % 5 {
@@ -410,6 +486,42 @@ func (b *builder) coded(e element, typ, loc string, i int) any {
 	}
 	display := "gen " + h + " Ñandú"
 	text := "gen " + h + " Ñandú text"
+	if b.v.edges {
+		// Bordes, en rotación: un coding con solo system; con system y
+		// display pero sin code; sin nada que la búsqueda lea (solo version).
+		defer func() { b.edge, b.edgeAt = "", "" }()
+		b.edgeAt = loc
+		b.edgeIndex++
+		var coding map[string]any
+		withText := true
+		switch b.edgeIndex % 4 {
+		case 0:
+			b.edge = EdgeCodingSystemOnly
+			coding = map[string]any{keySystem: system}
+			b.systemLeaf(e, codingLoc, system, bound)
+		case 1:
+			b.edge = EdgeCodingNoCode
+			coding = map[string]any{keySystem: system, keyDisplay: display}
+			b.systemLeaf(e, codingLoc, system, bound)
+			b.leaf(codingLoc+"."+keyDisplay, typeString, display, false)
+		case 2, 3:
+			b.edge = EdgeCodingVersionOnly
+			if b.edgeIndex%4 == 3 && typ == typeCodeableConcept {
+				b.edge, withText = EdgeConceptNoText, false
+			}
+			version := "gen-" + h + versionSuffix
+			coding = map[string]any{keyVersion: version}
+			b.leaf(codingLoc+"."+keyVersion, typeString, version, false)
+		}
+		if typ == typeCoding {
+			return coding
+		}
+		if !withText {
+			return map[string]any{keyCoding: []any{coding}}
+		}
+		b.leaf(loc+"."+keyText, typeString, text, false)
+		return map[string]any{keyCoding: []any{coding}, keyText: text}
+	}
 	if b.v.forms {
 		if typ == typeCoding {
 			b.leaf(codingLoc+"."+keyDisplay, typeString, display, false)

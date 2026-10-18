@@ -1,0 +1,15 @@
+{
+  "R4": {
+    "http://hl7.org/fhir/SearchParameter/Consent-source-reference": "Consent.source es source[x] (Attachment | Identifier | Reference); el parámetro reference recibe también Attachment, que no es una referencia (ADR-001). Defecto de la definición: le falta .ofType(Reference). Los ejemplos solo traen sourceAttachment.",
+    "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "extension(url) sin .value: el SearchParameter apunta a la extensión entera, que no aporta token (ADR-001). fhirpath v1.16.3 la entrega como Object (defecto reportado, plan 001 §7)."
+  },
+  "R4B": {
+    "http://hl7.org/fhir/SearchParameter/Consent-source-reference": "Igual que en R4: source[x] incluye Attachment y la expresión no filtra .ofType(Reference).",
+    "http://hl7.org/fhir/SearchParameter/Ingredient-manufacturer": "Ingredient.manufacturer es un BackboneElement; la referencia está en Ingredient.manufacturer.manufacturer. Defecto de la definición R4B.",
+    "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "Igual que en R4: extensión entera sin .value, entregada como Object por fhirpath v1.16.3.",
+    "http://hl7.org/fhir/SearchParameter/patient-extensions-Patient-mothersMaidenName": "extension(url) sin .value: la extensión entera no aporta string; fhirpath v1.16.3 la entrega como Object (defecto reportado)."
+  },
+  "R5": {
+    "http://hl7.org/fhir/SearchParameter/Resource-in": "_in (reference) tiene la expresión Resource.id, un id: la membresía en List, Group o CareTeam no se deriva del propio recurso. Se reporta en Unsupported."
+  }
+}

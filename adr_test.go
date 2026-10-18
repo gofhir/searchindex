@@ -1,0 +1,94 @@
+package searchindex_test
+
+// Gobierno de los ADR (NUCLEO.md §3, «ADRs que se cumplen»): cada ADR de
+// docs/adr declara su estado y una sección «Verificación» con los tests o
+// comandos que lo verifican, y cada test que nombra existe en el repo. Un ADR
+// «Aceptado» sin verificación existente hace fallar make check; un ADR solo
+// puede declararse Aceptado si CI corre esa verificación en verde.
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+var (
+	adrStatus = regexp.MustCompile(`(?m)^\*\*Estado:\*\*\s*(Propuesto|Aceptado|Reemplazado|Rechazado)\b`)
+	adrTest   = regexp.MustCompile("`?((?:Test|Fuzz|Benchmark)[A-Z][A-Za-z0-9_]*)\\*?`?")
+	adrTarget = regexp.MustCompile("`make ([a-z-]+)`")
+	makeRule  = regexp.MustCompile(`(?m)^([a-z-]+):`)
+	goFunc    = regexp.MustCompile(`(?m)^func ((?:Test|Fuzz|Benchmark)[A-Za-z0-9_]+)\(`)
+)
+
+func TestADRsHaveVerification(t *testing.T) {
+	adrs, err := filepath.Glob(filepath.Join("docs", "adr", "*.md"))
+	if err != nil || len(adrs) == 0 {
+		t.Fatalf("sin ADR en docs/adr (%v)", err)
+	}
+	funcs := map[string]bool{}
+	tests, _ := filepath.Glob("*_test.go")
+	sub, _ := filepath.Glob(filepath.Join("*", "*_test.go"))
+	for _, f := range append(tests, sub...) {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range goFunc.FindAllStringSubmatch(string(b), -1) {
+			funcs[m[1]] = true
+		}
+	}
+	mk, err := os.ReadFile("Makefile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets := map[string]bool{}
+	for _, m := range makeRule.FindAllStringSubmatch(string(mk), -1) {
+		targets[m[1]] = true
+	}
+	for _, f := range adrs {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(b)
+		name := filepath.Base(f)
+		st := adrStatus.FindStringSubmatch(text)
+		if st == nil {
+			t.Errorf("%s: sin **Estado:** (Propuesto, Aceptado, Reemplazado o Rechazado)", name)
+			continue
+		}
+		_, verif, ok := strings.Cut(text, "## Verificación")
+		if !ok {
+			t.Errorf("%s: sin sección «## Verificación»", name)
+			continue
+		}
+		var named int
+		for _, m := range adrTest.FindAllStringSubmatch(verif, -1) {
+			named++
+			// TestOfficialExamples* nombra una familia: basta con un prefijo existente.
+			if !funcs[m[1]] && !hasPrefix(funcs, m[1]) {
+				t.Errorf("%s: la verificación nombra %s, que no existe", name, m[1])
+			}
+		}
+		for _, m := range adrTarget.FindAllStringSubmatch(verif, -1) {
+			named++
+			if !targets[m[1]] {
+				t.Errorf("%s: la verificación nombra make %s, que no existe en el Makefile", name, m[1])
+			}
+		}
+		if named == 0 {
+			t.Errorf("%s (%s): la verificación no nombra ningún test ni target", name, st[1])
+		}
+	}
+}
+
+func hasPrefix(funcs map[string]bool, prefix string) bool {
+	for f := range funcs {
+		if strings.HasPrefix(f, prefix) {
+			return true
+		}
+	}
+	return false
+}

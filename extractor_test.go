@@ -81,13 +81,13 @@ func hasUnsupported(e *searchindex.Extractor, param, valueType string) bool {
 func TestNewValidates(t *testing.T) {
 	r5defs, _ := definitions.R5()
 	if _, err := searchindex.New(searchindex.Config{Model: r4.FHIRPathModel()}); err == nil {
-		t.Error("sin Definitions debería fallar")
+		t.Error("New without Definitions should fail")
 	}
 	if _, err := searchindex.New(searchindex.Config{Definitions: r5defs}); err == nil {
-		t.Error("sin Model debería fallar")
+		t.Error("New without Model should fail")
 	}
 	if _, err := searchindex.New(searchindex.Config{Definitions: r5defs, Model: r4.FHIRPathModel()}); err == nil {
-		t.Error("modelo R4 con definiciones R5 debería fallar")
+		t.Error("R4 model with R5 definitions should fail")
 	}
 }
 
@@ -95,7 +95,7 @@ func TestExtractRejectsInvalidInput(t *testing.T) {
 	forEachVersion(t, func(t *testing.T, _ version, e *searchindex.Extractor) {
 		for _, in := range []string{`[]`, `"x"`, `{`, `{"resourceType":"Observation"}`} {
 			if _, err := e.Extract("Patient", []byte(in), nil); err == nil {
-				t.Errorf("Extract(Patient, %s) debería fallar", in)
+				t.Errorf("Extract(Patient, %s) should fail", in)
 			}
 		}
 	})
@@ -108,13 +108,13 @@ func TestTokenCoding(t *testing.T) {
 		r := extract(t, e, `{"resourceType":"Patient","meta":{"security":[
 			{"system":"http://terminology.hl7.org/CodeSystem/v3-Confidentiality","code":"R","display":"restricted"},
 			{"system":"http://s","code":""},
-			{"code":"solo-codigo"},
-			{"system":"http://solo-sistema"}]}}`)
+			{"code":"code-only"},
+			{"system":"http://system-only"}]}}`)
 		want := []searchindex.Token{
 			{System: "http://terminology.hl7.org/CodeSystem/v3-Confidentiality", Code: "R", Display: "restricted", Kind: "Coding"},
 			{System: "http://s", Kind: "Coding"},
-			{Code: "solo-codigo", Kind: "Coding"},
-			{System: "http://solo-sistema", Kind: "Coding"}, // para la búsqueda system|
+			{Code: "code-only", Kind: "Coding"},
+			{System: "http://system-only", Kind: "Coding"}, // para la búsqueda system|
 		}
 		if got := r.Index.Tokens["_security"]; !reflect.DeepEqual(got, want) {
 			t.Errorf("_security:\n got %+v\nwant %+v", got, want)
@@ -126,10 +126,10 @@ func TestTokenCodeableConcept(t *testing.T) {
 	forEachVersion(t, func(t *testing.T, _ version, e *searchindex.Extractor) {
 		r := extract(t, e, `{"resourceType":"Observation","status":"final","code":{
 			"coding":[{"system":"http://loinc.org","code":"8480-6","display":"Systolic"},{"system":"http://snomed.info/sct","code":"271649006"}],
-			"text":"Presión sistólica"}}`)
+			"text":"Systolic blood pressure"}}`)
 		want := []searchindex.Token{
-			{System: "http://loinc.org", Code: "8480-6", Display: "Systolic", Text: "Presión sistólica", Kind: "CodeableConcept"},
-			{System: "http://snomed.info/sct", Code: "271649006", Text: "Presión sistólica", Kind: "CodeableConcept"},
+			{System: "http://loinc.org", Code: "8480-6", Display: "Systolic", Text: "Systolic blood pressure", Kind: "CodeableConcept"},
+			{System: "http://snomed.info/sct", Code: "271649006", Text: "Systolic blood pressure", Kind: "CodeableConcept"},
 		}
 		if got := r.Index.Tokens["code"]; !reflect.DeepEqual(got, want) {
 			t.Errorf("code:\n got %+v\nwant %+v", got, want)
@@ -140,13 +140,13 @@ func TestTokenCodeableConcept(t *testing.T) {
 		r = extract(t, e, `{"resourceType":"Observation","status":"final","code":{"coding":[{"display":"Wheelchair access"}]}}`)
 		want = []searchindex.Token{{Display: "Wheelchair access", Kind: "CodeableConcept"}}
 		if got := r.Index.Tokens["code"]; !reflect.DeepEqual(got, want) {
-			t.Errorf("code con coding solo display:\n got %+v\nwant %+v", got, want)
+			t.Errorf("code with a display-only coding:\n got %+v\nwant %+v", got, want)
 		}
 		// Solo text: un token sin código, para :text.
-		r = extract(t, e, `{"resourceType":"Observation","status":"final","code":{"text":"solo texto"}}`)
-		want = []searchindex.Token{{Text: "solo texto", Kind: "CodeableConcept"}}
+		r = extract(t, e, `{"resourceType":"Observation","status":"final","code":{"text":"text only"}}`)
+		want = []searchindex.Token{{Text: "text only", Kind: "CodeableConcept"}}
 		if got := r.Index.Tokens["code"]; !reflect.DeepEqual(got, want) {
-			t.Errorf("code solo text:\n got %+v\nwant %+v", got, want)
+			t.Errorf("code text only:\n got %+v\nwant %+v", got, want)
 		}
 	})
 }
@@ -156,12 +156,12 @@ func TestTokenIdentifier(t *testing.T) {
 		r := extract(t, e, `{"resourceType":"Patient","identifier":[
 			{"system":"urn:oid:2.16.152","value":"12345678-9","type":{"coding":[
 				{"system":"http://terminology.hl7.org/CodeSystem/v2-0203","code":"NNCHL"},
-				{"system":"http://otro","code":"RUN"}],"text":"RUN chileno"}},
-			{"system":"http://sin-valor"}]}`)
+				{"system":"http://otro","code":"RUN"}],"text":"Chilean RUN"}},
+			{"system":"http://no-value"}]}`)
 		want := []searchindex.Token{
-			{System: "urn:oid:2.16.152", Code: "12345678-9", Text: "RUN chileno", Kind: "Identifier",
+			{System: "urn:oid:2.16.152", Code: "12345678-9", Text: "Chilean RUN", Kind: "Identifier",
 				Types: []searchindex.TokenType{{System: "http://terminology.hl7.org/CodeSystem/v2-0203", Code: "NNCHL"}, {System: "http://otro", Code: "RUN"}}},
-			{System: "http://sin-valor", Kind: "Identifier"},
+			{System: "http://no-value", Kind: "Identifier"},
 		}
 		if got := r.Index.Tokens["identifier"]; !reflect.DeepEqual(got, want) {
 			t.Errorf("identifier:\n got %+v\nwant %+v", got, want)
@@ -199,7 +199,7 @@ func TestTokenPrimitives(t *testing.T) {
 			t.Errorf("_id: %+v (Kind esperado %s)", got, wantKind)
 		}
 		if got := r.Index.Tokens["deceased"]; len(got) != 1 || got[0].Kind != "boolean" {
-			t.Errorf("deceased: Kind %+v, se esperaba boolean (System.Boolean canonizado)", got)
+			t.Errorf("deceased: Kind %+v, want boolean (System.Boolean canonicalized)", got)
 		}
 		r = extract(t, e, `{"resourceType":"Observation","status":"final","code":{"text":"x"}}`)
 		if got := r.Index.Tokens["status"]; len(got) != 1 || got[0].Code != "final" || got[0].Kind != "code" {
@@ -214,10 +214,10 @@ func TestTokenValuelessPrimitiveWarns(t *testing.T) {
 	forEachVersion(t, func(t *testing.T, _ version, e *searchindex.Extractor) {
 		r := extract(t, e, `{"resourceType":"Observation","_status":{"extension":[{"url":"http://hl7.org/fhir/StructureDefinition/data-absent-reason","valueCode":"unknown"}]},"code":{"text":"x"}}`)
 		if got := r.Index.Tokens["status"]; len(got) != 0 {
-			t.Errorf("status sin valor: %+v", got)
+			t.Errorf("status without value: %+v", got)
 		}
 		if !hasWarning(r, "status") {
-			t.Errorf("se esperaba una advertencia para status; warnings=%+v", r.Warnings)
+			t.Errorf("want a warning for status; warnings=%+v", r.Warnings)
 		}
 	})
 }
@@ -227,7 +227,7 @@ func TestTokenValuelessPrimitiveWarns(t *testing.T) {
 func TestTokenCodeableReference(t *testing.T) {
 	forEachVersion(t, func(t *testing.T, v version, e *searchindex.Extractor) {
 		if v.name == "R4" {
-			t.Skip("ClinicalUseDefinition no existe en R4")
+			t.Skip("ClinicalUseDefinition does not exist in R4")
 		}
 		r := extract(t, e, `{"resourceType":"ClinicalUseDefinition","type":"indication","indication":{"diseaseSymptomProcedure":{"concept":{"coding":[{"system":"http://snomed.info/sct","code":"38341003"}]}}}}`)
 		got := r.Index.Tokens["indication"]
@@ -280,8 +280,8 @@ func TestStringPrimitiveAndMarkdown(t *testing.T) {
 		if got := r.Index.Strings["family"]; len(got) != 1 || got[0].Exact != "GARCÍA" || got[0].Normalized != "garcia" {
 			t.Errorf("family: %+v", got)
 		}
-		r = extract(t, e, `{"resourceType":"ActivityDefinition","status":"active","description":"**Descripción** en markdown"}`)
-		if got := r.Index.Strings["description"]; len(got) != 1 || got[0].Normalized != "**descripcion** en markdown" {
+		r = extract(t, e, `{"resourceType":"ActivityDefinition","status":"active","description":"**Description** in markdown"}`)
+		if got := r.Index.Strings["description"]; len(got) != 1 || got[0].Normalized != "**description** in markdown" {
 			t.Errorf("description (markdown): %+v", got)
 		}
 	})
@@ -347,7 +347,7 @@ func TestReferenceForms(t *testing.T) {
 				t.Errorf("subject %s:\n got %+v\nwant %+v", c.subject, got, c.want)
 			}
 			if hasWarning(r, "subject") != c.warn {
-				t.Errorf("subject %s: advertencia=%v, se esperaba %v (%+v)", c.subject, !c.warn, c.warn, r.Warnings)
+				t.Errorf("subject %s: warning=%v, want %v (%+v)", c.subject, !c.warn, c.warn, r.Warnings)
 			}
 		}
 	})
@@ -370,11 +370,11 @@ func TestReferenceResolveWhere(t *testing.T) {
 	forEachVersion(t, func(t *testing.T, _ version, e *searchindex.Extractor) {
 		r := extract(t, e, `{"resourceType":"Observation","status":"final","code":{"text":"x"},"subject":{"reference":"Patient/1"}}`)
 		if got := r.Index.References["patient"]; len(got) != 1 || got[0].Type != "Patient" || got[0].ID != "1" {
-			t.Errorf("patient con Patient/1: %+v", got)
+			t.Errorf("patient with Patient/1: %+v", got)
 		}
 		r = extract(t, e, `{"resourceType":"Observation","status":"final","code":{"text":"x"},"subject":{"reference":"Group/1"}}`)
 		if got := r.Index.References["patient"]; len(got) != 0 {
-			t.Errorf("patient con Group/1: %+v", got)
+			t.Errorf("patient with Group/1: %+v", got)
 		}
 	})
 }
@@ -388,10 +388,10 @@ func TestReferenceLogicalLostByResolveIsKnown(t *testing.T) {
 	forEachVersion(t, func(t *testing.T, _ version, e *searchindex.Extractor) {
 		r := extract(t, e, `{"resourceType":"Observation","status":"final","code":{"text":"x"},"subject":{"identifier":{"system":"s","value":"v"},"type":"Patient"}}`)
 		if got := r.Index.References["patient"]; len(got) != 0 {
-			t.Errorf("la pérdida conocida cambió: patient = %+v", got)
+			t.Errorf("the known loss changed: patient = %+v", got)
 		}
 		if got := r.Index.References["subject"]; len(got) != 1 || got[0].Kind != searchindex.KindLogical {
-			t.Errorf("subject sí debe indexar la referencia lógica: %+v", got)
+			t.Errorf("subject must index the logical reference: %+v", got)
 		}
 	})
 }
@@ -421,7 +421,7 @@ func TestReferenceResourceElement(t *testing.T) {
 func TestReferenceCodeableReference(t *testing.T) {
 	forEachVersion(t, func(t *testing.T, v version, e *searchindex.Extractor) {
 		if v.name == "R4" {
-			t.Skip("ClinicalUseDefinition no existe en R4")
+			t.Skip("ClinicalUseDefinition does not exist in R4")
 		}
 		r := extract(t, e, `{"resourceType":"ClinicalUseDefinition","type":"contraindication","contraindication":{"diseaseSymptomProcedure":{"reference":{"reference":"Condition/c1"}}}}`)
 		got := r.Index.References["contraindication-reference"]
@@ -439,15 +439,15 @@ func TestUnsupportedIsReportedOncePerExtractor(t *testing.T) {
 	e := newExtractor(t, versions[2])
 	r := extract(t, e, `{"resourceType":"Patient","id":"p1"}`)
 	if hasWarning(r, "_in") {
-		t.Errorf("_in no debe ser una advertencia por recurso: %+v", r.Warnings)
+		t.Errorf("_in must not be a per-resource warning: %+v", r.Warnings)
 	}
 	if !hasUnsupported(e, "_in", "id") {
-		t.Errorf("_in debería figurar en Unsupported: %+v", e.Unsupported())
+		t.Errorf("_in should be in Unsupported: %+v", e.Unsupported())
 	}
 	n := len(e.Unsupported())
 	extract(t, e, `{"resourceType":"Patient","id":"p2"}`)
 	if len(e.Unsupported()) != n {
-		t.Errorf("Unsupported creció con el segundo recurso: %d → %d", n, len(e.Unsupported()))
+		t.Errorf("Unsupported grew with the second resource: %d -> %d", n, len(e.Unsupported()))
 	}
 }
 
@@ -478,10 +478,10 @@ func TestStringOnWholeExtensionIsReported(t *testing.T) {
 			// Advertencia por recurso, no Unsupported (que se registra una vez y
 			// dejaría sin reporte a los recursos siguientes).
 			if !hasWarning(r, "mothersMaidenName") {
-				t.Errorf("mothersMaidenName sin advertencia: %+v", r.Warnings)
+				t.Errorf("mothersMaidenName without a warning: %+v", r.Warnings)
 			}
 			if r2 := extract(t, e, `{"resourceType":"Patient","extension":[{"url":"`+url+`","valueString":"Otra"}]}`); !hasWarning(r2, "mothersMaidenName") {
-				t.Error("el segundo recurso también tiene que advertir")
+				t.Error("the second resource must warn too")
 			}
 		})
 	}
@@ -492,7 +492,7 @@ func TestLaterParamTypesAreReported(t *testing.T) {
 	forEachVersion(t, func(t *testing.T, _ version, e *searchindex.Extractor) {
 		extract(t, e, `{"resourceType":"Patient","birthDate":"1980-01-01"}`)
 		if !hasUnsupported(e, "birthdate", "") {
-			t.Errorf("birthdate (date, incremento 002) debería figurar en Unsupported")
+			t.Errorf("birthdate (date, increment 002) should be in Unsupported")
 		}
 	})
 }
@@ -514,11 +514,11 @@ func TestMaxCollectionSize(t *testing.T) {
 	small, _ := searchindex.New(searchindex.Config{Definitions: defs, Model: v.model, MaxCollectionSize: 10})
 	r := extract(t, small, b.String())
 	if len(r.Index.References["patient"]) != 0 || !hasWarning(r, "patient") {
-		t.Errorf("con límite 10: patient=%d warnings=%+v", len(r.Index.References["patient"]), r.Warnings)
+		t.Errorf("with limit 10: patient=%d warnings=%+v", len(r.Index.References["patient"]), r.Warnings)
 	}
 	large, _ := searchindex.New(searchindex.Config{Definitions: defs, Model: v.model, MaxCollectionSize: 100})
 	if got := extract(t, large, b.String()).Index.References["patient"]; len(got) != 12 {
-		t.Errorf("con límite 100: patient=%d, se esperaban 12", len(got))
+		t.Errorf("with limit 100: patient=%d, want 12", len(got))
 	}
 }
 
@@ -587,11 +587,11 @@ func TestSubtypesAndValuelessRows(t *testing.T) {
 				"name":[{"_family":{"extension":[{"url":"http://hl7.org/fhir/StructureDefinition/data-absent-reason","valueCode":"unknown"}]}}]}`)
 			for _, code := range []string{"t-cp", "t-idtype"} {
 				if len(r.Index.Tokens[code]) != 0 || !hasWarning(r, code) {
-					t.Errorf("%s: tokens=%+v, advertencia=%v", code, r.Index.Tokens[code], hasWarning(r, code))
+					t.Errorf("%s: tokens=%+v, warning=%v", code, r.Index.Tokens[code], hasWarning(r, code))
 				}
 			}
 			if len(r.Index.Strings["t-str"]) != 0 || !hasWarning(r, "t-str") {
-				t.Errorf("string sin valor: %+v, advertencia=%v", r.Index.Strings["t-str"], hasWarning(r, "t-str"))
+				t.Errorf("valueless string: %+v, warning=%v", r.Index.Strings["t-str"], hasWarning(r, "t-str"))
 			}
 		})
 	}
@@ -631,7 +631,7 @@ type modelWithoutOrder struct{ fhirpath.Model }
 func TestNewRequiresElementOrder(t *testing.T) {
 	defs, _ := definitions.R4()
 	if _, err := searchindex.New(searchindex.Config{Definitions: defs, Model: modelWithoutOrder{r4.FHIRPathModel()}}); err == nil {
-		t.Error("un modelo sin ElementOrder debería fallar")
+		t.Error("a model without ElementOrder should fail")
 	}
 }
 
@@ -639,6 +639,6 @@ func TestNewRequiresElementOrder(t *testing.T) {
 func TestExtractRejectsTrailingData(t *testing.T) {
 	e := newExtractor(t, versions[0])
 	if _, err := e.Extract("Patient", []byte(`{"resourceType":"Patient"} x`), nil); err == nil {
-		t.Error("JSON con texto al final debería fallar")
+		t.Error("JSON with trailing text should fail")
 	}
 }

@@ -45,14 +45,14 @@ func TestParseReference(t *testing.T) {
 		{"x/y/Patient/1", KindUnknown, "", "", ""},       // un prefijo solo vale en una URL absoluta
 		{"123", KindUnknown, "", "", ""},
 		{"NoEsRecurso/1", KindUnknown, "", "", ""},
-		{"Patient/id con espacio", KindUnknown, "", "", ""},
+		{"Patient/id with space", KindUnknown, "", "", ""},
 		{"Patient/" + string(make65('a')), KindUnknown, "", "", ""}, // id de 65 caracteres: el máximo es 64
 		{"", KindUnknown, "", "", ""},
 	}
 	for _, c := range cases {
 		r := ParseReference(c.in, testIsResource)
 		if r.Kind != c.kind || r.Type != c.typ || r.ID != c.id || r.Version != c.version || r.URL != c.in {
-			t.Errorf("ParseReference(%q) = {Kind:%q Type:%q ID:%q Version:%q URL:%q}, se esperaba {%q %q %q %q %q}",
+			t.Errorf("ParseReference(%q) = {Kind:%q Type:%q ID:%q Version:%q URL:%q}, want {%q %q %q %q %q}",
 				c.in, r.Kind, r.Type, r.ID, r.Version, r.URL, c.kind, c.typ, c.id, c.version, c.in)
 		}
 	}
@@ -78,10 +78,10 @@ func FuzzParseReference(f *testing.F) {
 			t.Fatalf("URL %q != entrada %q", r.URL, s)
 		}
 		if r.Type != "" && !testIsResource(r.Type) {
-			t.Fatalf("Type %q no es un recurso", r.Type)
+			t.Fatalf("Type %q is not a resource", r.Type)
 		}
 		if r.Kind == "" {
-			t.Fatalf("Kind vacío para %q", s)
+			t.Fatalf("empty Kind for %q", s)
 		}
 	})
 }

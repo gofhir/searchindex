@@ -42,7 +42,7 @@ func LoadPackages(paths ...string) (*Set, error) {
 // (lo usa cmd/gendefs para generar los datos embebidos).
 func ReadPackages(paths ...string) (*Data, error) {
 	if len(paths) == 0 {
-		return nil, errors.New("definitions: ningún package")
+		return nil, errors.New("definitions: no package")
 	}
 	d := &Data{ArrayPaths: map[string][]string{}, BaseTypes: map[string]string{}}
 	seen := map[string]bool{}

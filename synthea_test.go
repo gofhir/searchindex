@@ -18,11 +18,11 @@ import (
 func TestSyntheaVolume(t *testing.T) {
 	dir := os.Getenv("SEARCHINDEX_SYNTHEA")
 	if dir == "" {
-		t.Skip("SEARCHINDEX_SYNTHEA no definido")
+		t.Skip("SEARCHINDEX_SYNTHEA not set")
 	}
 	files, err := filepath.Glob(filepath.Join(dir, "*.json"))
 	if err != nil || len(files) == 0 {
-		t.Fatalf("sin Bundles en %s (%v)", dir, err)
+		t.Fatalf("no Bundles in %s (%v)", dir, err)
 	}
 	v := versions[0]
 	defs, _ := v.defs()
@@ -68,20 +68,20 @@ func TestSyntheaVolume(t *testing.T) {
 			}
 			for _, w := range res.Warnings {
 				warnings[head.ResourceType+"."+w.Param+": "+warningKind(w.Reason)]++
-				if strings.HasSuffix(w.Reason, "no aportó ninguna entrada") && hasSearchableContent(paramTypeOf(defs, head.ResourceType, w.Param), w.Value) {
-					t.Errorf("%s %s: valor con contenido buscable sin entradas: %s", head.ResourceType, w.Param, w.Value)
+				if strings.HasSuffix(w.Reason, "produced no entries") && hasSearchableContent(paramTypeOf(defs, head.ResourceType, w.Param), w.Value) {
+					t.Errorf("%s %s: value with searchable content and no entries: %s", head.ResourceType, w.Param, w.Value)
 				}
 			}
 		}
 	}
 	elapsed := time.Since(start)
-	t.Logf("%d Bundles, %d recursos, %d valores, %v (%.0f µs por recurso)", len(files), resources, values, elapsed.Round(time.Millisecond), float64(elapsed.Microseconds())/float64(resources))
+	t.Logf("%d Bundles, %d resources, %d values, %v (%.0f µs per resource)", len(files), resources, values, elapsed.Round(time.Millisecond), float64(elapsed.Microseconds())/float64(resources))
 	keys := make([]string, 0, len(warnings))
 	for k := range warnings {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		t.Logf("  advertencia %s × %d", k, warnings[k])
+		t.Logf("  warning %s x %d", k, warnings[k])
 	}
 }

@@ -316,7 +316,7 @@ func (x *Extractor) reference(val *types.ObjectValue, add func(Reference)) (outc
 
 func unknownReason(r Reference) string {
 	if r.Kind == KindUnknown {
-		return "no es una referencia literal válida: " + r.URL
+		return "not a valid literal reference: " + r.URL
 	}
 	return ""
 }

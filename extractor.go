@@ -62,17 +62,17 @@ type unsupportedKey struct{ url, valueType string }
 // la primera vez que se usan.
 func New(cfg Config) (*Extractor, error) {
 	if cfg.Definitions == nil {
-		return nil, errors.New("searchindex: Config.Definitions es obligatorio")
+		return nil, errors.New("searchindex: Config.Definitions is required")
 	}
 	if cfg.Model == nil {
-		return nil, errors.New("searchindex: Config.Model es obligatorio")
+		return nil, errors.New("searchindex: Config.Model is required")
 	}
 	order, ok := cfg.Model.(fhirpath.ElementOrder)
 	if !ok {
-		return nil, errors.New("searchindex: Config.Model tiene que implementar fhirpath.ElementOrder")
+		return nil, errors.New("searchindex: Config.Model must implement fhirpath.ElementOrder")
 	}
 	if vm, ok := cfg.Model.(fhirpath.VersionedModel); ok && vm.FHIRVersion() != cfg.Definitions.FHIRVersion() {
-		return nil, fmt.Errorf("searchindex: el modelo es FHIR %s y las definiciones FHIR %s", vm.FHIRVersion(), cfg.Definitions.FHIRVersion())
+		return nil, fmt.Errorf("searchindex: model is FHIR %s but definitions are FHIR %s", vm.FHIRVersion(), cfg.Definitions.FHIRVersion())
 	}
 	size := cfg.CacheSize
 	if size <= 0 {
@@ -107,7 +107,7 @@ func (x *Extractor) Extract(resourceType string, resource []byte, loc *time.Loca
 	// json.html: el recurso es un único objeto JSON; fhirpath acepta texto
 	// después del objeto, así que se valida antes.
 	if !json.Valid(resource) {
-		return Result{}, errors.New("searchindex: JSON inválido")
+		return Result{}, errors.New("searchindex: invalid JSON")
 	}
 	doc, err := fhirpath.NewDocument(resource)
 	if err != nil {
@@ -115,10 +115,10 @@ func (x *Extractor) Extract(resourceType string, resource []byte, loc *time.Loca
 	}
 	rt, ok := types.NewObjectValue(resource).ReadString("resourceType")
 	if !ok {
-		return Result{}, errors.New("searchindex: el recurso no es un objeto con resourceType")
+		return Result{}, errors.New("searchindex: resource is not an object with resourceType")
 	}
 	if rt != resourceType {
-		return Result{}, fmt.Errorf("searchindex: se esperaba %s y el recurso es %s", resourceType, rt)
+		return Result{}, fmt.Errorf("searchindex: expected %s, resource is %s", resourceType, rt)
 	}
 
 	var res Result
@@ -132,21 +132,21 @@ func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, res
 	switch sp.Type {
 	case paramToken, paramString, paramURI, paramReference:
 	default:
-		x.unsupport(sp, "", "tipo de parámetro aún no implementado")
+		x.unsupport(sp, "", "parameter type not implemented yet")
 		return
 	}
 	if sp.Expression == "" {
-		x.unsupport(sp, "", "SearchParameter sin expresión")
+		x.unsupport(sp, "", "SearchParameter without expression")
 		return
 	}
 	expr, err := x.cache.Get(sp.Expression)
 	if err != nil {
-		x.unsupport(sp, "", "la expresión no compila: "+err.Error())
+		x.unsupport(sp, "", "expression does not compile: "+err.Error())
 		return
 	}
 	col, err := doc.EvaluateWithOptions(expr, x.opts...)
 	if err != nil {
-		res.warn(sp, "error de evaluación: "+err.Error())
+		res.warn(sp, "evaluation error: "+err.Error())
 		return
 	}
 	for _, v := range col {
@@ -154,7 +154,7 @@ func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, res
 		var reason string
 		if v.Type() == typeUnresolved {
 			res.Warnings = append(res.Warnings, Warning{Param: sp.Code, Expression: sp.Expression,
-				Reason: "el modelo no resolvió el tipo del valor (" + typeUnresolved + ")", Value: rawValue(v)})
+				Reason: "the model did not resolve the value type (" + typeUnresolved + ")", Value: rawValue(v)})
 			continue
 		}
 		switch sp.Type {
@@ -169,10 +169,10 @@ func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, res
 		}
 		switch out {
 		case unsupported:
-			x.unsupport(sp, v.Type(), "tipo de valor no admitido para "+sp.Type+" (ADR-001)")
+			x.unsupport(sp, v.Type(), "value type not supported for "+sp.Type+" (ADR-001)")
 		case empty:
 			res.Warnings = append(res.Warnings, Warning{Param: sp.Code, Expression: sp.Expression,
-				Reason: "un valor de tipo " + v.Type() + " no aportó ninguna entrada", Value: rawValue(v)})
+				Reason: "a value of type " + v.Type() + " produced no entries", Value: rawValue(v)})
 		}
 		if reason != "" {
 			res.warn(sp, reason)
@@ -263,7 +263,7 @@ type resolver struct{ isResource func(string) bool }
 func (r *resolver) Resolve(_ context.Context, reference string) ([]byte, error) {
 	ref := ParseReference(reference, r.isResource)
 	if ref.Type == "" {
-		return nil, fmt.Errorf("searchindex: referencia sin tipo: %s", reference)
+		return nil, fmt.Errorf("searchindex: reference without a type: %s", reference)
 	}
 	return json.Marshal(struct {
 		ResourceType string `json:"resourceType"`

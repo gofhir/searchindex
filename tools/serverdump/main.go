@@ -117,8 +117,8 @@ func (proxy) Resolve(_ context.Context, reference string) ([]byte, error) {
 
 func main() {
 	version := flag.String("version", "r4", "r4, r4b o r5")
-	pkg := flag.String("package", "", "package de ejemplos (.tgz)")
-	out := flag.String("out", "", "archivo NDJSON de salida")
+	pkg := flag.String("package", "", "examples package (.tgz)")
+	out := flag.String("out", "", "output NDJSON file")
 	flag.Parse()
 	if err := run(*version, *pkg, *out); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -129,7 +129,7 @@ func main() {
 func run(version, pkg, out string) error {
 	v := map[string]fhirdefs.Version{"r4": fhirdefs.R4, "r4b": fhirdefs.R4B, "r5": fhirdefs.R5}[version]
 	if v == "" {
-		return fmt.Errorf("versión desconocida %q", version)
+		return fmt.Errorf("unknown version %q", version)
 	}
 	ctx, err := fhircontext.NewRegistry(v)
 	if err != nil {

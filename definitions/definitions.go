@@ -81,7 +81,7 @@ func Load(r io.Reader) (*Set, error) {
 
 func fromData(d *Data) (*Set, error) {
 	if len(d.BaseTypes) == 0 {
-		return nil, fmt.Errorf("definitions: sin tipos base (StructureDefinition.baseDefinition)")
+		return nil, fmt.Errorf("definitions: no base types (StructureDefinition.baseDefinition)")
 	}
 	s := &Set{
 		version:  d.FHIRVersion,

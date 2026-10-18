@@ -301,7 +301,7 @@
       "values": 22,
       "resources": 13,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 4
+        "a value of type Reference produced no entries": 4
       },
       "digest": "49b157f8e43d9f1ece6cb37188e55ba332362867d6f643fb744285aaabec4145"
     },
@@ -367,7 +367,7 @@
       "values": 7,
       "resources": 7,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 6
+        "a value of type Reference produced no entries": 6
       },
       "digest": "140bb42e269f51ea585ea6ed2b22cb34c7f808c3f1f07b8ad6b3df936b54d2e5"
     },
@@ -643,7 +643,7 @@
       "values": 25,
       "resources": 10,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       },
       "digest": "66637875542ed76a48b04343f7394be07948adc04d39295f6f4d1e883df97dff"
     },
@@ -653,7 +653,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/CarePlan-care-team": {
@@ -711,7 +711,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/CarePlan-replaces": {
@@ -720,7 +720,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/CarePlan-status": {
@@ -995,7 +995,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/ClinicalImpression-status": {
@@ -1095,7 +1095,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/Communication-recipient": {
@@ -1132,7 +1132,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/CommunicationRequest-category": {
@@ -1183,7 +1183,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/CommunicationRequest-requester": {
@@ -1927,7 +1927,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/DeviceRequest-device": {
@@ -1964,7 +1964,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/DeviceRequest-prior-request": {
@@ -1973,7 +1973,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/DeviceRequest-requester": {
@@ -2038,7 +2038,7 @@
       "values": 4,
       "resources": 4,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 2
+        "a value of type Reference produced no entries": 2
       },
       "digest": "687bea67c6900be245e312aa0a61f8ec6232004bedca3e0a905e13f815d13fa5"
     },
@@ -2055,7 +2055,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 2
+        "a value of type Reference produced no entries": 2
       }
     },
     "http://hl7.org/fhir/SearchParameter/DiagnosticReport-status": {
@@ -2078,7 +2078,7 @@
       "values": 4,
       "resources": 4,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 2
+        "a value of type Reference produced no entries": 2
       },
       "digest": "7006ed3405fd397d00b43ae7f84f1347606ae9b40469edac6f633eb8c381b901"
     },
@@ -2095,7 +2095,7 @@
       "values": 7,
       "resources": 6,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 2
+        "a value of type Reference produced no entries": 2
       },
       "digest": "9a63ecf710b01b0d76581eb42d2f3fcd2477afce68b8828cf1226bc09b043901"
     },
@@ -2308,7 +2308,7 @@
       "values": 1,
       "resources": 1,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 5
+        "a value of type Reference produced no entries": 5
       },
       "digest": "2c0dd9288d4d0f5f45d40a1332b64cc8d5aa9565ed18d73ff6d23b583baff631"
     },
@@ -2507,7 +2507,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/EpisodeOfCare-organization": {
@@ -2726,7 +2726,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/Goal-category": {
@@ -3386,7 +3386,7 @@
       "values": 298,
       "resources": 8,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 2
+        "a value of type Reference produced no entries": 2
       },
       "digest": "e46c0b3b738a5702b2467ab0cbeb7033f85c070bd62eaecd6eae827eea2cfbfb"
     },
@@ -3613,7 +3613,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Identifier no aportó ninguna entrada": 1
+        "a value of type Identifier produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/Medication-status": {
@@ -4084,7 +4084,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/NutritionOrder-additive": {
@@ -4240,7 +4240,7 @@
       "values": 1,
       "resources": 1,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       },
       "digest": "73aa820d1f53fd5fc6c8b5506ff49d38ec12896212e7f933cfffcb988b23a348"
     },
@@ -4299,7 +4299,7 @@
       "values": 51,
       "resources": 51,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       },
       "digest": "4323d66ac53122624750539823814e37542048a718b43b32ffe192bea18760c1"
     },
@@ -4491,7 +4491,7 @@
       "values": 1,
       "resources": 1,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       },
       "digest": "776fe5541e0133b4291c25d9e8302b25d16a6bbb7a69728bd30b8bf4ac731404"
     },
@@ -4508,7 +4508,7 @@
       "values": 1,
       "resources": 1,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       },
       "digest": "3bff93e0e48c9fc88a73d8e04c9f26ddaee40b0e869b73f0812aae4a7164ec62"
     },
@@ -4518,7 +4518,7 @@
       "values": 1,
       "resources": 1,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       },
       "digest": "7e37ea89a2d65416de5668c7a634ddfa946fcb51afc5b668e950535dc5aa3e99"
     },
@@ -4528,7 +4528,7 @@
       "values": 1,
       "resources": 1,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 2
+        "a value of type Reference produced no entries": 2
       },
       "digest": "7d2ea98877dc633cd780975b021663d54363f88de936e410c93c51f0a5316089"
     },
@@ -4545,7 +4545,7 @@
       "values": 1,
       "resources": 1,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 2
+        "a value of type Reference produced no entries": 2
       },
       "digest": "7e37ea89a2d65416de5668c7a634ddfa946fcb51afc5b668e950535dc5aa3e99"
     },
@@ -4562,7 +4562,7 @@
       "values": 1,
       "resources": 1,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 2
+        "a value of type Reference produced no entries": 2
       },
       "digest": "26f467d1030fa7c7f6b23667afd80e3f0969ebbc85d46b1f4b938a3c2f69e8f2"
     },
@@ -4698,7 +4698,7 @@
       "values": 15,
       "resources": 15,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       },
       "digest": "c51e2defaf143089e789fc1f769fd6a9585854a68a79d0a13cb95452344b4a2e"
     },
@@ -4988,7 +4988,7 @@
       "values": 3,
       "resources": 3,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       },
       "digest": "0d821b583f377e4ea0e3e8bb1804409b89d232e9e2c0d9a236b37b924e1eb764"
     },
@@ -5019,7 +5019,7 @@
       "values": 4,
       "resources": 4,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 3
+        "a value of type Reference produced no entries": 3
       },
       "digest": "0e005f964fcf2bf51b008af6fecaf60a46a06de846e74d8b7ccb8137b3375844"
     },
@@ -5036,7 +5036,7 @@
       "values": 12,
       "resources": 12,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 3
+        "a value of type Reference produced no entries": 3
       },
       "digest": "1e4f875da10d21b8f9057447ff23425ad8ff48303b0d8ef81b1734faa363b742"
     },
@@ -5074,7 +5074,7 @@
       "values": 14,
       "resources": 14,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 2
+        "a value of type Reference produced no entries": 2
       },
       "digest": "8f2bdde149a337f55d1b333ed88e5c9d91c2bdb01243136c8b5e4bc738ad99ff"
     },
@@ -5091,7 +5091,7 @@
       "values": 10,
       "resources": 10,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 6
+        "a value of type Reference produced no entries": 6
       },
       "digest": "cb630c2c7342abf853ccb17eee7682588e06e7ad5eb87d8bbe666b681a781fea"
     },
@@ -5206,7 +5206,7 @@
       "values": 4,
       "resources": 4,
       "warnings": {
-        "un valor de tipo canonical no aportó ninguna entrada": 1
+        "a value of type canonical produced no entries": 1
       },
       "digest": "e95aedd70995d3c248f427928a94e75257bd6fb1ddf4e094fbd9921da28c6928"
     },
@@ -5482,7 +5482,7 @@
       "values": 1,
       "resources": 1,
       "warnings": {
-        "no es una referencia literal válida": 1
+        "not a valid literal reference": 1
       },
       "digest": "afadb29eccec2d1def16aa787d49df19e20a529e64a1fe0547761f537388aaad"
     },
@@ -5492,7 +5492,7 @@
       "values": 1,
       "resources": 1,
       "warnings": {
-        "no es una referencia literal válida": 1
+        "not a valid literal reference": 1
       },
       "digest": "85e9f82d5c23cd463ce0ad1eac4046e4abf76039c61c33d87444a3a4f3253009"
     },
@@ -5557,7 +5557,7 @@
       "values": 2,
       "resources": 2,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       },
       "digest": "91760ac2420673e4f4c5f52853a87ac67cf2266c8273b9ed6697e426396887ba"
     },
@@ -5672,7 +5672,7 @@
       "values": 2,
       "resources": 2,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 2
+        "a value of type Reference produced no entries": 2
       },
       "digest": "05ac84f705243f00a88ff05ffded441c364058ce4a9026928bd7ff07783923dc"
     },
@@ -5710,7 +5710,7 @@
       "values": 6,
       "resources": 6,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 3
+        "a value of type Reference produced no entries": 3
       },
       "digest": "ef9a14a129da51e8917d98c12923fca4912e799aaa0a13b4c6cce2c39a6f810d"
     },
@@ -5734,7 +5734,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 2
+        "a value of type Reference produced no entries": 2
       }
     },
     "http://hl7.org/fhir/SearchParameter/ServiceRequest-requester": {
@@ -5743,7 +5743,7 @@
       "values": 12,
       "resources": 12,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 3
+        "a value of type Reference produced no entries": 3
       },
       "digest": "d39179abbe825148d6d0389d635fc7a972050c5a124bbb86dfc66ead98566bc5"
     },
@@ -5774,7 +5774,7 @@
       "values": 22,
       "resources": 22,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 3
+        "a value of type Reference produced no entries": 3
       },
       "digest": "7c41bfcdbe0643c60083bcb63367f1d13f12488ddbd103babdaca8851eec499a"
     },
@@ -5847,7 +5847,7 @@
       "values": 11,
       "resources": 11,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       },
       "digest": "88736c7b4403621d9bd00eead5ed990bf92c9ff0ab3e55f9e5ac1b0ae934a9bc"
     },
@@ -6151,7 +6151,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/SupplyDelivery-status": {
@@ -6167,7 +6167,7 @@
       "values": 1,
       "resources": 1,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 2
+        "a value of type Reference produced no entries": 2
       },
       "digest": "34e2a4e88d21f38516227e95f02fb7c279a033863f563b9d69f653efb96aa910"
     },
@@ -6184,7 +6184,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/SupplyRequest-status": {
@@ -6200,7 +6200,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/SupplyRequest-supplier": {
@@ -6209,7 +6209,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       }
     },
     "http://hl7.org/fhir/SearchParameter/Task-based-on": {
@@ -6218,7 +6218,7 @@
       "values": 0,
       "resources": 0,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 3
+        "a value of type Reference produced no entries": 3
       }
     },
     "http://hl7.org/fhir/SearchParameter/Task-business-status": {
@@ -6234,7 +6234,7 @@
       "values": 9,
       "resources": 9,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 2
+        "a value of type Reference produced no entries": 2
       },
       "digest": "ed45c169ad0074f996d197e0c49b3266ba91b2464bc261bd240b6ea5ec10f661"
     },
@@ -6440,7 +6440,7 @@
       "values": 65,
       "resources": 65,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 3
+        "a value of type Reference produced no entries": 3
       },
       "digest": "f1783b6c2bb6cfe1c6a4ca01ac622ec8afdd17559ffbe66980ffa9ed240f0560"
     },
@@ -6450,7 +6450,7 @@
       "values": 269,
       "resources": 261,
       "warnings": {
-        "un valor de tipo Identifier no aportó ninguna entrada": 2
+        "a value of type Identifier produced no entries": 2
       },
       "digest": "3f8042b9f0073ba81f2cb7ddebc646dcd279e7af7ac1a9424fe7fcd81ba4ea05"
     },
@@ -6460,7 +6460,7 @@
       "values": 428,
       "resources": 427,
       "warnings": {
-        "un valor de tipo Reference no aportó ninguna entrada": 1
+        "a value of type Reference produced no entries": 1
       },
       "digest": "81919ffa8aaecd1b72c76836de209d1337bd9224c9016d82a100963e3bc639b2"
     },
@@ -6568,7 +6568,7 @@
       "values": 50,
       "resources": 29,
       "warnings": {
-        "un valor de tipo ContactPoint no aportó ninguna entrada": 4
+        "a value of type ContactPoint produced no entries": 4
       },
       "digest": "dcd59ffcb24ceeb05179fa7185309a95ed4c953cde13bda77d5f720bf9aba5fc"
     },
@@ -6608,7 +6608,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "_filter",
@@ -6616,7 +6616,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "_has",
@@ -6624,7 +6624,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "_in",
@@ -6632,7 +6632,7 @@
       "ParamType": "reference",
       "ValueType": "id",
       "Expression": "Resource.id",
-      "Reason": "tipo de valor no admitido para reference (ADR-001)"
+      "Reason": "value type not supported for reference (ADR-001)"
     },
     {
       "Param": "_lastUpdated",
@@ -6640,7 +6640,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Resource.meta.lastUpdated",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "_list",
@@ -6648,7 +6648,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "_query",
@@ -6656,7 +6656,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "_text",
@@ -6664,7 +6664,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "_text",
@@ -6672,7 +6672,7 @@
       "ParamType": "string",
       "ValueType": "",
       "Expression": "",
-      "Reason": "SearchParameter sin expresión"
+      "Reason": "SearchParameter without expression"
     },
     {
       "Param": "_type",
@@ -6680,7 +6680,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "abatement-age",
@@ -6688,7 +6688,7 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "Condition.abatement.ofType(Age) | Condition.abatement.ofType(Range)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "abatement-date",
@@ -6696,7 +6696,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Condition.abatement.ofType(dateTime) | Condition.abatement.ofType(Period)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "authored",
@@ -6704,7 +6704,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "CommunicationRequest.authoredOn",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "authored",
@@ -6712,7 +6712,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "QuestionnaireResponse.authored",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "authored",
@@ -6720,7 +6720,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "RequestOrchestration.authoredOn",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "authored",
@@ -6728,7 +6728,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "ServiceRequest.authoredOn",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "authored-on",
@@ -6736,7 +6736,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "DeviceRequest.authoredOn",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "authored-on",
@@ -6744,7 +6744,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Task.authoredOn",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "authoredon",
@@ -6752,7 +6752,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "MedicationRequest.authoredOn",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "birthdate",
@@ -6760,7 +6760,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Patient.birthDate | Person.birthDate | RelatedPerson.birthDate",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "characteristic-value",
@@ -6768,7 +6768,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Group.characteristic",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "classification",
@@ -6776,7 +6776,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Citation.classification",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "code-value-concept",
@@ -6784,7 +6784,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Device",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "code-value-concept",
@@ -6792,7 +6792,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Observation",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "code-value-date",
@@ -6800,7 +6800,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Observation",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "code-value-quantity",
@@ -6808,7 +6808,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Observation",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "code-value-string",
@@ -6816,7 +6816,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Observation",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "collected",
@@ -6824,7 +6824,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Specimen.collection.collected.ofType(dateTime) | Specimen.collection.collected.ofType(Period)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "combo-code-value-concept",
@@ -6832,7 +6832,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Observation | Observation.component",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "combo-code-value-quantity",
@@ -6840,7 +6840,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Observation | Observation.component",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "combo-date",
@@ -6848,7 +6848,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "MedicationRequest.dosageInstruction.timing.event | (MedicationRequest.dosageInstruction.timing.repeat.bounds.ofType(Period))",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "combo-value-quantity",
@@ -6856,7 +6856,7 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "Observation.value.ofType(Quantity) | Observation.value.ofType(SampledData) | Observation.component.value.ofType(Quantity) | Observation.component.value.ofType(SampledData)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "component-code-value-concept",
@@ -6864,7 +6864,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Observation.component",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "component-code-value-quantity",
@@ -6872,7 +6872,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Observation.component",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "component-value-quantity",
@@ -6880,7 +6880,7 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "Observation.component.value.ofType(Quantity) | Observation.component.value.ofType(SampledData)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "contains",
@@ -6888,7 +6888,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "Location.extension('http://hl7.org/fhir/StructureDefinition/location-boundary-geojson').value",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "context-quantity",
@@ -6896,7 +6896,7 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "(ActivityDefinition.useContext.value.ofType(Quantity)) | (ActivityDefinition.useContext.value.ofType(Range)) | (ActorDefinition.useContext.value.ofType(Quantity)) | (ActorDefinition.useContext.value.ofType(Range)) | (CapabilityStatement.useContext.value.ofType(Quantity)) | (CapabilityStatement.useContext.value.ofType(Range)) | (ChargeItemDefinition.useContext.value.ofType(Quantity)) | (ChargeItemDefinition.useContext.value.ofType(Range)) | (Citation.useContext.value.ofType(Quantity)) | (Citation.useContext.value.ofType(Range)) | (CodeSystem.useContext.value.ofType(Quantity)) | (CodeSystem.useContext.value.ofType(Range)) | (CompartmentDefinition.useContext.value.ofType(Quantity)) | (CompartmentDefinition.useContext.value.ofType(Range)) | (ConceptMap.useContext.value.ofType(Quantity)) | (ConceptMap.useContext.value.ofType(Range)) | (ConditionDefinition.useContext.value.ofType(Quantity)) | (ConditionDefinition.useContext.value.ofType(Range)) | (EventDefinition.useContext.value.ofType(Quantity)) | (EventDefinition.useContext.value.ofType(Range)) | (Evidence.useContext.value.ofType(Quantity)) | (Evidence.useContext.value.ofType(Range)) | (EvidenceReport.useContext.value.ofType(Quantity)) | (EvidenceReport.useContext.value.ofType(Range)) | (EvidenceVariable.useContext.value.ofType(Quantity)) | (EvidenceVariable.useContext.value.ofType(Range)) | (ExampleScenario.useContext.value.ofType(Quantity)) | (ExampleScenario.useContext.value.ofType(Range)) | (GraphDefinition.useContext.value.ofType(Quantity)) | (GraphDefinition.useContext.value.ofType(Range)) | (ImplementationGuide.useContext.value.ofType(Quantity)) | (ImplementationGuide.useContext.value.ofType(Range)) | (Library.useContext.value.ofType(Quantity)) | (Library.useContext.value.ofType(Range)) | (Measure.useContext.value.ofType(Quantity)) | (Measure.useContext.value.ofType(Range)) | (MessageDefinition.useContext.value.ofType(Quantity)) | (MessageDefinition.useContext.value.ofType(Range)) | (NamingSystem.useContext.value.ofType(Quantity)) | (NamingSystem.useContext.value.ofType(Range)) | (OperationDefinition.useContext.value.ofType(Quantity)) | (OperationDefinition.useContext.value.ofType(Range)) | (PlanDefinition.useContext.value.ofType(Quantity)) | (PlanDefinition.useContext.value.ofType(Range)) | (Questionnaire.useContext.value.ofType(Quantity)) | (Questionnaire.useContext.value.ofType(Range)) | (Requirements.useContext.value.ofType(Quantity)) | (Requirements.useContext.value.ofType(Range)) | (SearchParameter.useContext.value.ofType(Quantity)) | (SearchParameter.useContext.value.ofType(Range)) | (StructureDefinition.useContext.value.ofType(Quantity)) | (StructureDefinition.useContext.value.ofType(Range)) | (StructureMap.useContext.value.ofType(Quantity)) | (StructureMap.useContext.value.ofType(Range)) | (TerminologyCapabilities.useContext.value.ofType(Quantity)) | (TerminologyCapabilities.useContext.value.ofType(Range)) | (TestScript.useContext.value.ofType(Quantity)) | (TestScript.useContext.value.ofType(Range)) | (ValueSet.useContext.value.ofType(Quantity)) | (ValueSet.useContext.value.ofType(Range))",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "context-type-quantity",
@@ -6904,7 +6904,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "ActivityDefinition.useContext | ActorDefinition.useContext | CapabilityStatement.useContext | ChargeItemDefinition.useContext | Citation.useContext | CodeSystem.useContext | CompartmentDefinition.useContext | ConceptMap.useContext | ConditionDefinition.useContext | EventDefinition.useContext | Evidence.useContext | EvidenceReport.useContext | EvidenceVariable.useContext | ExampleScenario.useContext | GraphDefinition.useContext | ImplementationGuide.useContext | Library.useContext | Measure.useContext | MessageDefinition.useContext | NamingSystem.useContext | OperationDefinition.useContext | PlanDefinition.useContext | Questionnaire.useContext | Requirements.useContext | SearchParameter.useContext | StructureDefinition.useContext | StructureMap.useContext | TerminologyCapabilities.useContext | TestScript.useContext | ValueSet.useContext",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "context-type-value",
@@ -6912,7 +6912,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "ActivityDefinition.useContext | ActorDefinition.useContext | CapabilityStatement.useContext | ChargeItemDefinition.useContext | Citation.useContext | CodeSystem.useContext | CompartmentDefinition.useContext | ConceptMap.useContext | ConditionDefinition.useContext | EventDefinition.useContext | Evidence.useContext | EvidenceReport.useContext | EvidenceVariable.useContext | ExampleScenario.useContext | GraphDefinition.useContext | ImplementationGuide.useContext | Library.useContext | Measure.useContext | MessageDefinition.useContext | NamingSystem.useContext | OperationDefinition.useContext | PlanDefinition.useContext | Questionnaire.useContext | Requirements.useContext | SearchParameter.useContext | StructureDefinition.useContext | StructureMap.useContext | TerminologyCapabilities.useContext | TestScript.useContext | ValueSet.useContext",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "created",
@@ -6920,7 +6920,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Basic.created",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "created",
@@ -6928,7 +6928,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Claim.created",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "created",
@@ -6936,7 +6936,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "ClaimResponse.created",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "created",
@@ -6944,7 +6944,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "CoverageEligibilityRequest.created",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "created",
@@ -6952,7 +6952,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "CoverageEligibilityResponse.created",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "created",
@@ -6960,7 +6960,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "ExplanationOfBenefit.created",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "created",
@@ -6968,7 +6968,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "PaymentNotice.created",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "created",
@@ -6976,7 +6976,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "PaymentReconciliation.created",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "creation",
@@ -6984,7 +6984,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "DocumentReference.content.attachment.creation",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "date",
@@ -6992,7 +6992,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "ArtifactAssessment.date",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "date",
@@ -7000,7 +7000,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "ActivityDefinition.date | ActorDefinition.date | CapabilityStatement.date | ChargeItemDefinition.date | Citation.date | CodeSystem.date | CompartmentDefinition.date | ConceptMap.date | ConditionDefinition.date | EventDefinition.date | Evidence.date | EvidenceVariable.date | ExampleScenario.date | GraphDefinition.date | ImplementationGuide.date | Library.date | Measure.date | MessageDefinition.date | NamingSystem.date | OperationDefinition.date | PlanDefinition.date | Questionnaire.date | Requirements.date | SearchParameter.date | StructureDefinition.date | StructureMap.date | SubscriptionTopic.date | TerminologyCapabilities.date | TestScript.date | ValueSet.date",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "date",
@@ -7008,7 +7008,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "OrganizationAffiliation.period",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "date",
@@ -7016,7 +7016,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "PractitionerRole.period",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "date",
@@ -7024,7 +7024,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "ResearchStudy.period",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "date",
@@ -7032,7 +7032,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Schedule.planningHorizon",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "date",
@@ -7040,7 +7040,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "AdverseEvent.occurrence.ofType(dateTime) | AdverseEvent.occurrence.ofType(Period) | AdverseEvent.occurrence.ofType(Timing) | AllergyIntolerance.recordedDate | (start | requestedPeriod.start).first() | AuditEvent.recorded | CarePlan.period | ClinicalImpression.date | Composition.date | Consent.date | DiagnosticReport.effective.ofType(dateTime) | DiagnosticReport.effective.ofType(Period) | DocumentReference.date | Encounter.actualPeriod | EpisodeOfCare.period | FamilyMemberHistory.date | Flag.period | (Immunization.occurrence.ofType(dateTime)) | ImmunizationEvaluation.date | ImmunizationRecommendation.date | Invoice.date | List.date | MeasureReport.date | NutritionIntake.occurrence.ofType(dateTime) | NutritionIntake.occurrence.ofType(Period) | Observation.effective.ofType(dateTime) | Observation.effective.ofType(Period) | Observation.effective.ofType(Timing) | Observation.effective.ofType(instant) | Procedure.occurrence.ofType(dateTime) | Procedure.occurrence.ofType(Period) | Procedure.occurrence.ofType(Timing) | ResearchSubject.period | (RiskAssessment.occurrence.ofType(dateTime)) | SupplyRequest.authoredOn",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "date",
@@ -7048,7 +7048,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "MedicationAdministration.occurence.ofType(dateTime) | MedicationAdministration.occurence.ofType(Period)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "date-start",
@@ -7056,7 +7056,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Encounter.actualPeriod.start",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "datetime",
@@ -7064,7 +7064,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "NutritionOrder.dateTime",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "datewritten",
@@ -7072,7 +7072,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "VisionPrescription.dateWritten",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "death-date",
@@ -7080,7 +7080,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "(Patient.deceased.ofType(dateTime))",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "death-date",
@@ -7088,7 +7088,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "(Person.deceased.ofType(dateTime))",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "death-date",
@@ -7096,7 +7096,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "(Practitioner.deceased.ofType(dateTime))",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "effective",
@@ -7104,7 +7104,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "MedicationStatement.effective.ofType(dateTime) | MedicationStatement.effective.ofType(Period)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "effective",
@@ -7112,7 +7112,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "ActivityDefinition.effectivePeriod | ChargeItemDefinition.applicability.effectivePeriod | Citation.effectivePeriod | CodeSystem.effectivePeriod | ConceptMap.effectivePeriod | EventDefinition.effectivePeriod | Library.effectivePeriod | Measure.effectivePeriod | NamingSystem.effectivePeriod | PlanDefinition.effectivePeriod | Questionnaire.effectivePeriod | ValueSet.effectivePeriod",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "effective",
@@ -7120,7 +7120,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "SubscriptionTopic.effectivePeriod",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "end-date",
@@ -7128,7 +7128,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Encounter.actualPeriod.end",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "entered-date",
@@ -7136,7 +7136,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "ChargeItem.enteredDate",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "event-date",
@@ -7144,7 +7144,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "(DeviceRequest.occurrence.ofType(dateTime)) | (DeviceRequest.occurrence.ofType(Period))",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "expiration-date",
@@ -7152,7 +7152,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Device.expirationDate",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "expiration-date",
@@ -7160,7 +7160,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Medication.batch.expirationDate",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "expiry",
@@ -7168,7 +7168,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Substance.expiry",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "ext-context",
@@ -7176,7 +7176,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "StructureDefinition.context",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "factor-override",
@@ -7184,7 +7184,7 @@
       "ParamType": "number",
       "ValueType": "",
       "Expression": "ChargeItem.totalPriceComponent.factor",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "form",
@@ -7192,7 +7192,7 @@
       "ParamType": "token",
       "ValueType": "",
       "Expression": "",
-      "Reason": "SearchParameter sin expresión"
+      "Reason": "SearchParameter without expression"
     },
     {
       "Param": "identified",
@@ -7200,7 +7200,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "DetectedIssue.identified.ofType(dateTime) | DetectedIssue.identified.ofType(Period)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "issued",
@@ -7208,7 +7208,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Contract.issued",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "issued",
@@ -7216,7 +7216,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "DiagnosticReport.issued",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "issued",
@@ -7224,7 +7224,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "ImagingSelection.issued",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "issued",
@@ -7232,7 +7232,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "TestReport.issued",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "last-date",
@@ -7240,7 +7240,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "AllergyIntolerance.lastOccurrence",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "length",
@@ -7248,7 +7248,7 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "Encounter.length",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "location-period",
@@ -7256,7 +7256,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Encounter.location",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "manufacture-date",
@@ -7264,7 +7264,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Device.manufactureDate",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "modified",
@@ -7272,7 +7272,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Task.lastModified",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "near",
@@ -7280,7 +7280,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "Location.position",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "occurrence",
@@ -7288,7 +7288,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "ChargeItem.occurrence.ofType(dateTime) | ChargeItem.occurrence.ofType(Period) | ChargeItem.occurrence.ofType(Timing)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "occurrence",
@@ -7296,7 +7296,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "CommunicationRequest.occurrence.ofType(dateTime) | CommunicationRequest.occurrence.ofType(Period)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "occurrence",
@@ -7304,7 +7304,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "ServiceRequest.occurrence.ofType(dateTime) | ServiceRequest.occurrence.ofType(Period) | ServiceRequest.occurrence.ofType(Timing)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "onset-age",
@@ -7312,7 +7312,7 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "Condition.onset.ofType(Age) | Condition.onset.ofType(Range)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "onset-date",
@@ -7320,7 +7320,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Condition.onset.ofType(dateTime) | Condition.onset.ofType(Period)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "packaging-cost",
@@ -7328,7 +7328,7 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "packaging-cost-concept",
@@ -7336,7 +7336,7 @@
       "ParamType": "token",
       "ValueType": "",
       "Expression": "",
-      "Reason": "SearchParameter sin expresión"
+      "Reason": "SearchParameter without expression"
     },
     {
       "Param": "payment-date",
@@ -7344,7 +7344,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "ClaimResponse.payment.date",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "period",
@@ -7352,7 +7352,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Account.servicePeriod",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "period",
@@ -7360,7 +7360,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Composition.event.period",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "period",
@@ -7368,7 +7368,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Consent.provision.period",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "period",
@@ -7376,7 +7376,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "DocumentReference.period",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "period",
@@ -7384,7 +7384,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "MeasureReport.period",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "period",
@@ -7392,7 +7392,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "NamingSystem.uniqueId.period",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "period",
@@ -7400,7 +7400,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Task.executionPeriod",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "price-override",
@@ -7408,7 +7408,7 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "ChargeItem.totalPriceComponent.amount",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "primarysource-date",
@@ -7416,7 +7416,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "VerificationResult.primarySource.validationDate",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "probability",
@@ -7424,7 +7424,7 @@
       "ParamType": "number",
       "ValueType": "",
       "Expression": "RiskAssessment.prediction.probability.ofType(decimal)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "progress-status-state-actual",
@@ -7432,7 +7432,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "ResearchStudy.progressStatus",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "progress-status-state-period",
@@ -7440,7 +7440,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "ResearchStudy.progressStatus",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "progress-status-state-period-actual",
@@ -7448,7 +7448,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "ResearchStudy.progressStatus",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "qualification-period",
@@ -7456,7 +7456,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Practitioner.qualification.period",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "quantity",
@@ -7464,7 +7464,7 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "ChargeItem.quantity",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "quantity",
@@ -7472,7 +7472,7 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "Substance.quantity",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "reaction-date",
@@ -7480,7 +7480,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Immunization.reaction.date",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "reason",
@@ -7488,7 +7488,7 @@
       "ParamType": "token",
       "ValueType": "",
       "Expression": "",
-      "Reason": "SearchParameter sin expresión"
+      "Reason": "SearchParameter without expression"
     },
     {
       "Param": "received",
@@ -7496,7 +7496,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Communication.received",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "recorded",
@@ -7504,7 +7504,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "MedicationDispense.recorded",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "recorded",
@@ -7512,7 +7512,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Provenance.recorded",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "recorded-date",
@@ -7520,7 +7520,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Condition.recordedDate",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "recruitment-actual",
@@ -7528,7 +7528,7 @@
       "ParamType": "number",
       "ValueType": "",
       "Expression": "ResearchStudy.recruitment.actualNumber",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "recruitment-target",
@@ -7536,7 +7536,7 @@
       "ParamType": "number",
       "ValueType": "",
       "Expression": "ResearchStudy.recruitment.targetNumber",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "relationship",
@@ -7544,7 +7544,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "DocumentReference.relatesTo",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "requested-period",
@@ -7552,7 +7552,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "requestedPeriod",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "scope-artifact-conformance",
@@ -7560,7 +7560,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "TestScript.scope",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "scope-artifact-phase",
@@ -7568,7 +7568,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "TestScript.scope",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "section-code-text",
@@ -7576,7 +7576,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Composition.section",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "section-text",
@@ -7584,7 +7584,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "Composition.section.text | Composition.section.section.text",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "sent",
@@ -7592,7 +7592,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Communication.sent",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "specification-version",
@@ -7600,7 +7600,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Device.conformsTo",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "specification-version",
@@ -7608,7 +7608,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "DeviceDefinition.conformsTo",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "start",
@@ -7616,7 +7616,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Slot.start",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "start-date",
@@ -7624,7 +7624,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "(Goal.start.ofType(date))",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "started",
@@ -7632,7 +7632,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "ImagingStudy.started",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "status-date",
@@ -7640,7 +7640,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "VerificationResult.statusDate",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "strength-concentration-quantity",
@@ -7648,7 +7648,7 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "Ingredient.substance.strength.concentration.ofType(Quantity)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "strength-concentration-ratio",
@@ -7656,7 +7656,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Ingredient.substance.strength.concentration.ofType(Ratio)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "strength-presentation-quantity",
@@ -7664,7 +7664,7 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "Ingredient.substance.strength.presentation.ofType(Quantity)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "strength-presentation-ratio",
@@ -7672,7 +7672,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Ingredient.substance.strength.presentation.ofType(Ratio)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "target-date",
@@ -7680,7 +7680,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "(Goal.target.due.ofType(date))",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "timestamp",
@@ -7688,7 +7688,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Bundle.timestamp",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "totalgross",
@@ -7696,7 +7696,7 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "Invoice.totalGross",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "totalnet",
@@ -7704,7 +7704,7 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "Invoice.totalNet",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "value-date",
@@ -7712,7 +7712,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Observation.value.ofType(dateTime) | Observation.value.ofType(Period)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "value-quantity",
@@ -7720,7 +7720,7 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "Observation.value.ofType(Quantity) | Observation.value.ofType(SampledData)",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "verified-date",
@@ -7728,7 +7728,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "Consent.verification.verificationDate",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "when",
@@ -7736,7 +7736,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "(Provenance.occurred.ofType(dateTime))",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "whenhandedover",
@@ -7744,7 +7744,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "MedicationDispense.whenHandedOver",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "whenprepared",
@@ -7752,7 +7752,7 @@
       "ParamType": "date",
       "ValueType": "",
       "Expression": "MedicationDispense.whenPrepared",
-      "Reason": "tipo de parámetro aún no implementado"
+      "Reason": "parameter type not implemented yet"
     }
   ]
 }

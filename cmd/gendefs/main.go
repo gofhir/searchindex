@@ -21,8 +21,8 @@ func (p *packages) Set(v string) error { *p = append(*p, v); return nil }
 
 func main() {
 	var pkgs packages
-	flag.Var(&pkgs, "package", "package NPM de FHIR (.tgz); se puede repetir (núcleo primero)")
-	out := flag.String("out", "", "archivo de salida .json.gz")
+	flag.Var(&pkgs, "package", "FHIR NPM package (.tgz); repeatable (core first)")
+	out := flag.String("out", "", "output .json.gz file")
 	flag.Parse()
 	if len(pkgs) == 0 || *out == "" {
 		flag.Usage()
@@ -47,7 +47,7 @@ func run(pkgs []string, out string) error {
 	if err := d.Encode(f); err != nil {
 		return err
 	}
-	fmt.Printf("%s: FHIR %s, %d SearchParameter, %d tipos con rutas repetibles, %d tipos con base (%s)\n",
+	fmt.Printf("%s: FHIR %s, %d SearchParameters, %d types with repeating paths, %d types with a base (%s)\n",
 		out, d.FHIRVersion, len(d.SearchParameters), len(d.ArrayPaths), len(d.BaseTypes), strings.Join(d.Packages, ", "))
 	return nil
 }

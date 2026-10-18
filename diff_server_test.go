@@ -89,7 +89,7 @@ func (d *diffCount) add(class, detail string) {
 		if len(d.unexplained) < 40 {
 			d.unexplained = append(d.unexplained, detail)
 		}
-		d.classes["SIN EXPLICAR"]++
+		d.classes["UNEXPLAINED"]++
 		return
 	}
 	d.classes[class]++
@@ -132,17 +132,17 @@ type cmpCtx struct {
 func TestDiffAgainstServerExtractor(t *testing.T) {
 	dir := os.Getenv("SEARCHINDEX_SERVER_DIFF")
 	if dir == "" {
-		t.Skip("SEARCHINDEX_SERVER_DIFF no definido (make check-server-diff)")
+		t.Skip("SEARCHINDEX_SERVER_DIFF not set (make check-server-diff)")
 	}
 	commit, err := os.ReadFile(filepath.Join(dir, "server-commit"))
 	if err != nil {
-		t.Fatalf("falta server-commit en %s: regenerar con make check-server-diff", dir)
+		t.Fatalf("server-commit missing in %s: regenerate with make check-server-diff", dir)
 	}
-	t.Logf("Extractor de server en el commit %s", strings.TrimSpace(string(commit)))
+	t.Logf("server Extractor at commit %s", strings.TrimSpace(string(commit)))
 	// scripts/server-diff.sh pasa el HEAD actual de server: un volcado viejo
 	// no puede pasar en silencio.
 	if want := os.Getenv("SEARCHINDEX_SERVER_COMMIT"); want != "" && want != strings.TrimSpace(string(commit)) {
-		t.Fatalf("el volcado es del commit %s y server está en %s: regenerar con make check-server-diff", strings.TrimSpace(string(commit)), want)
+		t.Fatalf("dump is from commit %s but server is at %s: regenerate with make check-server-diff", strings.TrimSpace(string(commit)), want)
 	}
 	pkgs := packagesDir(t)
 	for _, v := range versions {
@@ -186,12 +186,12 @@ func TestDiffAgainstServerExtractor(t *testing.T) {
 				classes = append(classes, c)
 			}
 			sort.Strings(classes)
-			t.Logf("%s: %d pares ejemplo-parámetro comparados", v.name, compared)
+			t.Logf("%s: %d example-parameter pairs compared", v.name, compared)
 			for _, c := range classes {
 				t.Logf("  %-80s %d", c, d.classes[c])
 			}
 			if len(d.unexplained) > 0 {
-				t.Errorf("%d diferencias sin explicar; primeras:\n  %s", d.classes["SIN EXPLICAR"], strings.Join(d.unexplained, "\n  "))
+				t.Errorf("%d unexplained differences; first ones:\n  %s", d.classes["UNEXPLAINED"], strings.Join(d.unexplained, "\n  "))
 			}
 		})
 	}
@@ -231,9 +231,9 @@ func paramClass(c cmpCtx, e *searchindex.Extractor, o oldLine, ix searchindex.In
 	case oldN > 0 && newN == 0 && unsupportedFor(e, c.sp.URL, "id"):
 		// R5 _in = Resource.id: server lo indexaba como una referencia sin
 		// tipo ni id; searchindex lo reporta en Unsupported.
-		return "server indexaba un id como referencia vacía (R5 _in); searchindex lo reporta en Unsupported (plan 001 §2.2)"
+		return "server indexed an id as an empty reference (R5 _in); searchindex reports it in Unsupported (plan 001 §2.2)"
 	case oldN > 0 && newN == 0 && (c.sp.Expression == "" || serverDefinitionDiffers[c.sp.URL]):
-		return "definición distinta: server carga además hl7.fhir.uv.extensions, con otra expresión para el parámetro"
+		return "different definition: server also loads hl7.fhir.uv.extensions, with another expression for the parameter"
 	case oldN == 0 && newN > 0 && c.raw.Count > 0 && c.raw.Error == "" && allDates(ix, c.sp.Code, c.raw.Dates):
 		return classDate
 	case oldN == 0 && newN > 0 && c.raw.Count > 0 && c.raw.Error == "" && perElementTrigger(c.sp.Expression) && allFromRaw(c, ix):
@@ -242,7 +242,7 @@ func paramClass(c cmpCtx, e *searchindex.Extractor, o oldLine, ix searchindex.In
 		// con .where( / as / .ofType( / .value sobre un array recorta la
 		// expresión como texto y la evalúa por elemento (extractor.go:146-148,
 		// 299-351).
-		return "bug de server: fhirpath da valores (raw) y la evaluación por elemento del Extractor los pierde"
+		return "server bug: fhirpath yields values (raw) and the Extractor per-element evaluation loses them"
 	}
 	return ""
 }
@@ -337,8 +337,8 @@ func unionLoss(c cmpCtx, oldN int) bool {
 	return c.raw.Error == "" && c.raw.Count > oldN && strings.Contains(c.sp.Expression, " | ") && perElementTrigger(c.sp.Expression)
 }
 
-const classUnion = "bug de server: fhirpath da valores (raw) y la evaluación por elemento pierde una rama de la unión"
-const classDate = "bug de server: sin modelo, fhirpath tipa el valor como Date (raw) y el Extractor lo descarta"
+const classUnion = "server bug: fhirpath yields values (raw) and per-element evaluation loses a union branch"
+const classDate = "server bug: without a model fhirpath types the value as Date (raw) and the Extractor drops it"
 
 func perElementTrigger(expr string) bool {
 	for _, s := range []string{".ofType(", " as ", ".where(", ".value"} {
@@ -381,19 +381,19 @@ func compareTokens(c cmpCtx, old []oldToken, got []searchindex.Token) {
 			switch {
 			case nt.Kind == "ContactPoint" && nt.System == "":
 				contact[nt.Code]++
-				c.d.add("token ContactPoint sin sistema (spec §3.1.1.4.10; DESIGN §7)", "")
+				c.d.add("ContactPoint token without system (spec §3.1.1.4.10; DESIGN §7)", "")
 			case dates[nt.Code]:
 				c.d.add(classDate, "")
 			case nt.Code == "" && nt.System == "" && nt.Text != "" && nt.Kind == "CodeableConcept":
-				c.d.add("token CodeableConcept solo con text, para :text (DESIGN §7)", "")
+				c.d.add("text-only CodeableConcept token, for :text (DESIGN §7)", "")
 			case nt.Code == "" && nt.System != "" && (nt.Kind == "Coding" || nt.Kind == "Identifier" || nt.Kind == "CodeableConcept"):
-				c.d.add("token Coding o Identifier sin código o valor, para system| (plan 001 §2.3)", "")
+				c.d.add("Coding or Identifier token without code or value, for system| (plan 001 §2.3)", "")
 			case nt.Kind == "CodeableReference":
 				c.d.add("token CodeableReference.concept (plan 001 §2.3)", "")
 			case unionLoss(c, len(old)) && fromRaw(c, nt.Code):
 				c.d.add(classUnion, "")
 			default:
-				c.d.add("", fmt.Sprintf("%s: token solo en searchindex %q %+v", c.where, k, nt))
+				c.d.add("", fmt.Sprintf("%s: token only in searchindex %q %+v", c.where, k, nt))
 			}
 		}
 	}
@@ -407,7 +407,7 @@ func compareTokens(c cmpCtx, old []oldToken, got []searchindex.Token) {
 			case ot.Value == "" && hasDateFor(newBy, ot.System, dates):
 				// el code tipado como Date quedó vacío en server; la contraparte está arriba
 			default:
-				c.d.add("", fmt.Sprintf("%s: token solo en server %q %+v", c.where, k, ot))
+				c.d.add("", fmt.Sprintf("%s: token only in server %q %+v", c.where, k, ot))
 			}
 		}
 	}
@@ -415,7 +415,7 @@ func compareTokens(c cmpCtx, old []oldToken, got []searchindex.Token) {
 	// server (system=phone|email…, mismo valor).
 	for v, n := range contact {
 		if n > 0 {
-			c.d.add("", fmt.Sprintf("%s: ContactPoint %q solo en searchindex, sin contraparte en server", c.where, v))
+			c.d.add("", fmt.Sprintf("%s: ContactPoint %q only in searchindex, with no server counterpart", c.where, v))
 		}
 	}
 }
@@ -434,20 +434,20 @@ func hasDateFor(newBy map[string][]searchindex.Token, system string, dates map[s
 func compareTokenFields(c cmpCtx, ot oldToken, nt searchindex.Token) {
 	if ot.Text != combinedText(nt) {
 		if nt.Kind == "Identifier" && ot.Text == "" && nt.Text != "" {
-			c.d.add("token Identifier.type.text para :text (spec §3.1.1.4.10)", "")
+			c.d.add("Identifier.type.text token for :text (spec §3.1.1.4.10)", "")
 		} else {
-			c.d.add("", fmt.Sprintf("%s: Text distinto en %s|%s: server %q, searchindex %+v", c.where, nt.System, nt.Code, ot.Text, nt))
+			c.d.add("", fmt.Sprintf("%s: Text differs for %s|%s: server %q, searchindex %+v", c.where, nt.System, nt.Code, ot.Text, nt))
 		}
 	}
 	switch {
 	case ot.TypeCode != "" || ot.TypeSystem != "":
 		if len(nt.Types) == 0 || nt.Types[0].System != ot.TypeSystem || nt.Types[0].Code != ot.TypeCode {
-			c.d.add("", fmt.Sprintf("%s: Identifier.type distinto: server %s|%s, searchindex %+v", c.where, ot.TypeSystem, ot.TypeCode, nt.Types))
+			c.d.add("", fmt.Sprintf("%s: Identifier.type differs: server %s|%s, searchindex %+v", c.where, ot.TypeSystem, ot.TypeCode, nt.Types))
 		} else if len(nt.Types) > 1 {
-			c.d.add("token Identifier con todos los type.coding, no solo el primero (spec :of-type)", "")
+			c.d.add("Identifier token with every type.coding, not just the first (spec :of-type)", "")
 		}
 	case len(nt.Types) > 0:
-		c.d.add("", fmt.Sprintf("%s: Identifier.type solo en searchindex %+v", c.where, nt.Types))
+		c.d.add("", fmt.Sprintf("%s: Identifier.type only in searchindex %+v", c.where, nt.Types))
 	}
 }
 
@@ -521,12 +521,12 @@ func compareStrings(c cmpCtx, old []oldString, got []searchindex.String) {
 		ns, ol := newBy[k], oldBy[k]
 		for i, s := range ns {
 			if want := oracleNormalize(s.Exact); s.Normalized != want {
-				c.d.add("", fmt.Sprintf("%s: NormalizeString(%q) = %q, el oráculo da %q", c.where, s.Exact, s.Normalized, want))
+				c.d.add("", fmt.Sprintf("%s: NormalizeString(%q) = %q, oracle gives %q", c.where, s.Exact, s.Normalized, want))
 				continue
 			}
 			if i < len(ol) {
 				if ol[i].Normalized != s.Normalized {
-					c.d.add("string normalizado sin acentos y con espacios colapsados (spec §3.1.1.4.8; DESIGN §7)", "")
+					c.d.add("string normalized without accents and with collapsed spaces (spec §3.1.1.4.8; DESIGN §7)", "")
 				}
 				continue
 			}
@@ -539,15 +539,15 @@ func compareStrings(c cmpCtx, old []oldString, got []searchindex.String) {
 				c.d.add(classUnion, "")
 			} else if omitted[s.Exact] > 0 {
 				omitted[s.Exact]--
-				c.d.add("string de un elemento de tipo string que server omitía (HumanName.text, prefix, suffix, Address.district; spec §3.1.1.4.8)", "")
+				c.d.add("string from a string-typed element server skipped (HumanName.text, prefix, suffix, Address.district; spec §3.1.1.4.8)", "")
 			} else {
-				c.d.add("", fmt.Sprintf("%s: string solo en searchindex %q", c.where, s.Exact))
+				c.d.add("", fmt.Sprintf("%s: string only in searchindex %q", c.where, s.Exact))
 			}
 		}
 	}
 	for _, k := range oldKeys {
 		for i := len(newBy[k]); i < len(oldBy[k]); i++ {
-			c.d.add("", fmt.Sprintf("%s: string solo en server %q", c.where, k))
+			c.d.add("", fmt.Sprintf("%s: string only in server %q", c.where, k))
 		}
 	}
 }
@@ -573,10 +573,10 @@ func compareURIs(c cmpCtx, o oldLine, got []string) {
 	}
 	for k, n := range count {
 		for ; n > 0; n-- {
-			c.d.add("", fmt.Sprintf("%s: uri solo en server %q", c.where, k))
+			c.d.add("", fmt.Sprintf("%s: uri only in server %q", c.where, k))
 		}
 		for ; n < 0; n++ {
-			c.d.add("", fmt.Sprintf("%s: uri solo en searchindex %q", c.where, k))
+			c.d.add("", fmt.Sprintf("%s: uri only in searchindex %q", c.where, k))
 		}
 	}
 }
@@ -604,22 +604,22 @@ func compareReferences(c cmpCtx, old []oldRef, got []searchindex.Reference) {
 			}
 			switch {
 			case nr.Kind == searchindex.KindResource:
-				c.d.add("reference sobre un elemento de tipo Resource (spec §3.1.1.4.12)", "")
+				c.d.add("reference on an element of type Resource (spec §3.1.1.4.12)", "")
 			case nr.Version != "" && strings.Contains(nr.URL, "/_history/") && strings.Contains(c.sp.Expression, "resolve()"):
 				// El resolvedor de server toma _history como tipo
 				// (extractor.go:830-846), así que where(resolve() is X) excluye
 				// la referencia versionada.
-				c.d.add("bug de server: resolve() toma _history como tipo y where(resolve() is X) excluye la referencia versionada", "")
+				c.d.add("server bug: resolve() takes _history as the type and where(resolve() is X) drops the versioned reference", "")
 			case unionLoss(c, len(old)) && fromRaw(c, fullURL(nr)):
 				c.d.add(classUnion, "")
 			default:
-				c.d.add("", fmt.Sprintf("%s: reference solo en searchindex %q %+v", c.where, k, nr))
+				c.d.add("", fmt.Sprintf("%s: reference only in searchindex %q %+v", c.where, k, nr))
 			}
 		}
 	}
 	for _, k := range oldKeys {
 		for i := len(newBy[k]); i < len(oldBy[k]); i++ {
-			c.d.add("", fmt.Sprintf("%s: reference solo en server %+v", c.where, oldBy[k][i]))
+			c.d.add("", fmt.Sprintf("%s: reference only in server %+v", c.where, oldBy[k][i]))
 		}
 	}
 }
@@ -632,7 +632,7 @@ func compareRefFields(c cmpCtx, or oldRef, nr searchindex.Reference) {
 		or.IdentifierValue = nr.IdentifierValue
 	}
 	if or.IdentifierSystem != nr.IdentifierSystem || or.IdentifierValue != nr.IdentifierValue {
-		c.d.add("", fmt.Sprintf("%s: identifier distinto: server %s|%s, searchindex %+v", c.where, or.IdentifierSystem, or.IdentifierValue, nr))
+		c.d.add("", fmt.Sprintf("%s: identifier differs: server %s|%s, searchindex %+v", c.where, or.IdentifierSystem, or.IdentifierValue, nr))
 		return
 	}
 	if or.TargetType == nr.Type && or.TargetID == nr.ID {
@@ -643,23 +643,23 @@ func compareRefFields(c cmpCtx, or oldRef, nr searchindex.Reference) {
 			wantKind = searchindex.KindAbsolute
 		}
 		if nr.Type != "" && (nr.Kind != wantKind || nr.Version != "") {
-			c.d.add("", fmt.Sprintf("%s: Kind/Version incoherentes con %q: %+v", c.where, nr.URL, nr))
+			c.d.add("", fmt.Sprintf("%s: Kind/Version inconsistent with %q: %+v", c.where, nr.URL, nr))
 		}
 		return
 	}
 	switch {
 	case or.TargetType == "_history" && nr.Version == or.TargetID && strings.Contains(nr.URL, nr.Type+"/"+nr.ID+"/_history/"):
-		c.d.add("reference versionada Type/id/_history/v (server tomaba _history como tipo: bug)", "")
+		c.d.add("versioned reference Type/id/_history/v (server took _history as the type: bug)", "")
 	case nr.Kind == searchindex.KindCanonical && nr.Type == "" && nr.ID == "" && strings.HasSuffix(fullURL(nr), "/"+or.TargetID):
-		c.d.add("reference canonical url|versión sin Type/id inventados (spec §3.1.1.4.13)", "")
+		c.d.add("canonical reference url|version without invented Type/id (spec §3.1.1.4.13)", "")
 	case nr.Kind == searchindex.KindContained && or.TargetType == "" && or.TargetID == "" && "#"+nr.ID == nr.URL:
-		c.d.add("reference contained #id con su id", "")
+		c.d.add("contained reference #id with its id", "")
 	case nr.Kind == searchindex.KindLogical && or.TargetType == "" && or.TargetID == "" && nr.ID == "" && nr.Type != "":
-		c.d.add("reference lógica con Type desde Reference.type (references.html §2.3.0.1)", "")
+		c.d.add("logical reference with Type from Reference.type (references.html §2.3.0.1)", "")
 	case (nr.Kind == searchindex.KindAbsolute || nr.Kind == searchindex.KindURN || nr.Kind == searchindex.KindUnknown) &&
 		nr.ID == "" && strings.HasSuffix(nr.URL, or.TargetType+"/"+or.TargetID):
-		c.d.add("reference sin Type/id inventados para una URL que no es Type/id (references.html §2.3.0.1)", "")
+		c.d.add("reference without invented Type/id for a URL that is not Type/id (references.html §2.3.0.1)", "")
 	default:
-		c.d.add("", fmt.Sprintf("%s: Type/ID distintos: server %s/%s, searchindex %+v", c.where, or.TargetType, or.TargetID, nr))
+		c.d.add("", fmt.Sprintf("%s: Type/ID differ: server %s/%s, searchindex %+v", c.where, or.TargetType, or.TargetID, nr))
 	}
 }

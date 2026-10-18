@@ -15,6 +15,8 @@ import (
 )
 
 var (
+	// Los ADR se escriben en español (carta §3): estos literales buscan sus
+	// encabezados y estados, no son textos del código.
 	adrStatus = regexp.MustCompile(`(?m)^\*\*Estado:\*\*\s*(Propuesto|Aceptado|Reemplazado|Rechazado)\b`)
 	adrTest   = regexp.MustCompile("`?((?:Test|Fuzz|Benchmark)[A-Z][A-Za-z0-9_]*)\\*?`?")
 	adrTarget = regexp.MustCompile("`make ([a-z-]+)`")
@@ -25,7 +27,7 @@ var (
 func TestADRsHaveVerification(t *testing.T) {
 	adrs, err := filepath.Glob(filepath.Join("docs", "adr", "*.md"))
 	if err != nil || len(adrs) == 0 {
-		t.Fatalf("sin ADR en docs/adr (%v)", err)
+		t.Fatalf("no ADR in docs/adr (%v)", err)
 	}
 	funcs := map[string]bool{}
 	tests, _ := filepath.Glob("*_test.go")
@@ -56,12 +58,12 @@ func TestADRsHaveVerification(t *testing.T) {
 		name := filepath.Base(f)
 		st := adrStatus.FindStringSubmatch(text)
 		if st == nil {
-			t.Errorf("%s: sin **Estado:** (Propuesto, Aceptado, Reemplazado o Rechazado)", name)
+			t.Errorf("%s: missing **Estado:** (Propuesto, Aceptado, Reemplazado or Rechazado)", name)
 			continue
 		}
 		_, verif, ok := strings.Cut(text, "## Verificación")
 		if !ok {
-			t.Errorf("%s: sin sección «## Verificación»", name)
+			t.Errorf("%s: missing «## Verificación» section", name)
 			continue
 		}
 		var named int
@@ -69,17 +71,17 @@ func TestADRsHaveVerification(t *testing.T) {
 			named++
 			// TestOfficialExamples* nombra una familia: basta con un prefijo existente.
 			if !funcs[m[1]] && !hasPrefix(funcs, m[1]) {
-				t.Errorf("%s: la verificación nombra %s, que no existe", name, m[1])
+				t.Errorf("%s: verification names %s, which does not exist", name, m[1])
 			}
 		}
 		for _, m := range adrTarget.FindAllStringSubmatch(verif, -1) {
 			named++
 			if !targets[m[1]] {
-				t.Errorf("%s: la verificación nombra make %s, que no existe en el Makefile", name, m[1])
+				t.Errorf("%s: verification names make %s, which is not in the Makefile", name, m[1])
 			}
 		}
 		if named == 0 {
-			t.Errorf("%s (%s): la verificación no nombra ningún test ni target", name, st[1])
+			t.Errorf("%s (%s): verification names no test or target", name, st[1])
 		}
 	}
 }

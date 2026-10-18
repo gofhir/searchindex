@@ -13,13 +13,13 @@ while read -r sum file; do
   # Un archivo que no coincide con su SHA-256 (descarga cortada, corrupto) se
   # vuelve a descargar.
   if [[ -f $dir/$file ]] && ! (cd "$dir" && echo "$sum  $file" | shasum -a 256 -c --status); then
-    echo "$file no coincide con su SHA-256: se descarga de nuevo"
+    echo "$file does not match its SHA-256: downloading again"
     rm -f "$dir/$file"
   fi
   if [[ ! -f $dir/$file ]]; then
     url=$(curl -sSf --max-time 60 "https://packages.fhir.org/$name" |
       python3 -I -c 'import json,sys; print(json.load(sys.stdin)["versions"][sys.argv[1]]["dist"]["tarball"])' "$version")
-    echo "descargando $name $version ($url)"
+    echo "downloading $name $version ($url)"
     curl -sSfL --max-time 600 -o "$dir/$file.part" "$url"
     mv "$dir/$file.part" "$dir/$file"
   fi

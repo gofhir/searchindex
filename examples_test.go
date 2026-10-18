@@ -86,7 +86,7 @@ func readExamples(t testing.TB, file string) []example {
 func packagesDir(t testing.TB) string {
 	dir := os.Getenv("SEARCHINDEX_PACKAGES")
 	if dir == "" {
-		t.Skip("SEARCHINDEX_PACKAGES no definido (make check-packages)")
+		t.Skip("SEARCHINDEX_PACKAGES not set (make check-packages)")
 	}
 	return dir
 }
@@ -153,8 +153,8 @@ func TestOfficialExamples(t *testing.T) {
 				warns := map[string][]string{}
 				for _, w := range res.Warnings {
 					warns[w.Param] = append(warns[w.Param], warningKind(w.Reason))
-					if strings.HasSuffix(w.Reason, "no aportó ninguna entrada") && hasSearchableContent(paramTypeOf(defs, ex.resourceType, w.Param), w.Value) {
-						t.Errorf("%s %s: el valor tiene contenido buscable y no produjo entradas: %s", ex.name, w.Param, w.Value)
+					if strings.HasSuffix(w.Reason, "produced no entries") && hasSearchableContent(paramTypeOf(defs, ex.resourceType, w.Param), w.Value) {
+						t.Errorf("%s %s: value has searchable content and produced no entries: %s", ex.name, w.Param, w.Value)
 					}
 				}
 				for _, sp := range defs.SearchParameters(ex.resourceType) {
@@ -223,10 +223,10 @@ func checkGolden(t *testing.T, version string, g golden) {
 	}
 	want, err := os.ReadFile(file)
 	if err != nil {
-		t.Fatalf("%v (SEARCHINDEX_UPDATE_GOLDEN=1 lo crea; revisar el diff)", err)
+		t.Fatalf("%v (SEARCHINDEX_UPDATE_GOLDEN=1 creates it; review the diff)", err)
 	}
 	if !bytes.Equal(got, want) {
-		t.Errorf("%s cambió; revisar con SEARCHINDEX_UPDATE_GOLDEN=1 y git diff", file)
+		t.Errorf("%s changed; review with SEARCHINDEX_UPDATE_GOLDEN=1 and git diff", file)
 	}
 }
 
@@ -259,14 +259,14 @@ func checkCoverage(t *testing.T, version string, g golden) {
 	sort.Strings(missing)
 	missing = slicesCompact(missing)
 	if len(missing) > 0 {
-		t.Errorf("%s: parámetros con datos y sin valores, sin motivo en expected-gaps.json:\n  %s", version, strings.Join(missing, "\n  "))
+		t.Errorf("%s: parameters with data and no values, with no reason in expected-gaps.json:\n  %s", version, strings.Join(missing, "\n  "))
 	}
 	for url := range gaps[version] {
 		switch p := g.Params[url]; {
 		case p != nil && p.Values > 0:
-			t.Errorf("%s: %s figura en expected-gaps.json pero ya produce valores", version, url)
+			t.Errorf("%s: %s is in expected-gaps.json but now produces values", version, url)
 		case p == nil && !unsupported[url]:
-			t.Errorf("%s: %s figura en expected-gaps.json pero los ejemplos ya no le dan datos: quitarlo", version, url)
+			t.Errorf("%s: %s is in expected-gaps.json but the examples no longer give it data: remove it", version, url)
 		}
 	}
 }
@@ -275,7 +275,7 @@ func checkCoverage(t *testing.T, version string, g golden) {
 // contenido buscable, ya verificados uno a uno con hasSearchableContent.
 func onlyEmptyValues(p *paramGolden) bool {
 	for w := range p.Warnings {
-		if !strings.HasSuffix(w, "no aportó ninguna entrada") {
+		if !strings.HasSuffix(w, "produced no entries") {
 			return false
 		}
 	}
@@ -472,7 +472,7 @@ func TestOfficialExamplesMetamorphic(t *testing.T) {
 				}
 				got, err := e.Extract(ex.resourceType, reordered, nil)
 				if err != nil || !reflect.DeepEqual(got.Index, base.Index) {
-					t.Errorf("%s: reordenar las claves cambió el Index (err=%v)", ex.name, err)
+					t.Errorf("%s: reordering keys changed the Index (err=%v)", ex.name, err)
 				}
 				// (b) una extensión desconocida en la raíz.
 				obj, _ := decodeNumbers(ex.raw)
@@ -482,11 +482,11 @@ func TestOfficialExamplesMetamorphic(t *testing.T) {
 				withExt, _ := json.Marshal(m)
 				got, err = e.Extract(ex.resourceType, withExt, nil)
 				if err != nil || !reflect.DeepEqual(got.Index, base.Index) {
-					t.Errorf("%s: una extensión desconocida cambió el Index (err=%v)", ex.name, err)
+					t.Errorf("%s: an unknown extension changed the Index (err=%v)", ex.name, err)
 				}
 				checked++
 			}
-			t.Logf("%s: %d ejemplos comprobados", v.name, checked)
+			t.Logf("%s: %d examples checked", v.name, checked)
 		})
 	}
 }
@@ -544,8 +544,8 @@ func TestOfficialExamplesSameAcrossR4AndR4B(t *testing.T) {
 		}
 		compared++
 	}
-	t.Logf("%d ejemplos R4 por los dos extractores, %d pares de parámetro, %d parámetros con diferencias", compared, params, len(diffs))
+	t.Logf("%d R4 examples through both extractors, %d parameter pairs, %d parameters with differences", compared, params, len(diffs))
 	if compared == 0 {
-		t.Error("la comparación no comprobó nada")
+		t.Error("the comparison checked nothing")
 	}
 }

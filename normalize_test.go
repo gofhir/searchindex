@@ -27,7 +27,7 @@ func TestNormalizeString(t *testing.T) {
 	}
 	for in, want := range cases {
 		if got := NormalizeString(in); got != want {
-			t.Errorf("NormalizeString(%q) = %q, se esperaba %q", in, got, want)
+			t.Errorf("NormalizeString(%q) = %q, want %q", in, got, want)
 		}
 	}
 }
@@ -41,11 +41,11 @@ func FuzzNormalizeString(f *testing.F) {
 	f.Fuzz(func(t *testing.T, s string) {
 		out := NormalizeString(s)
 		if again := NormalizeString(out); again != out {
-			t.Fatalf("no idempotente: %q → %q → %q", s, out, again)
+			t.Fatalf("not idempotent: %q -> %q -> %q", s, out, again)
 		}
 		for _, r := range norm.NFD.String(out) {
 			if unicode.In(r, unicode.Mn, unicode.Mc, unicode.Me) {
-				t.Fatalf("marca combinante %U en la salida de %q: %q", r, s, out)
+				t.Fatalf("combining mark %U in the output for %q: %q", r, s, out)
 			}
 		}
 	})

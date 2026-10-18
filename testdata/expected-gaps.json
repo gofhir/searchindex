@@ -1,15 +1,15 @@
 {
   "R4": {
-    "http://hl7.org/fhir/SearchParameter/Consent-source-reference": "Consent.source es source[x] (Attachment | Identifier | Reference); el parámetro reference recibe también Attachment, que no es una referencia (ADR-001). Defecto de la definición: le falta .ofType(Reference). Los ejemplos solo traen sourceAttachment.",
-    "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "extension(url) sin .value: el SearchParameter apunta a la extensión entera, que no aporta token (ADR-001). fhirpath v1.16.3 la entrega como Object (defecto reportado, plan 001 §7)."
+    "http://hl7.org/fhir/SearchParameter/Consent-source-reference": "Consent.source is source[x] (Attachment | Identifier | Reference); the reference parameter also receives Attachment, which is not a reference (ADR-001). Definition defect: it lacks .ofType(Reference). The examples only carry sourceAttachment.",
+    "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "extension(url) without .value: the SearchParameter targets the whole extension, which yields no token (ADR-001). fhirpath v1.16.5 returns it as Object (gofhir/fhirpath#214)."
   },
   "R4B": {
-    "http://hl7.org/fhir/SearchParameter/Consent-source-reference": "Igual que en R4: source[x] incluye Attachment y la expresión no filtra .ofType(Reference).",
-    "http://hl7.org/fhir/SearchParameter/Ingredient-manufacturer": "Ingredient.manufacturer es un BackboneElement; la referencia está en Ingredient.manufacturer.manufacturer. Defecto de la definición R4B.",
-    "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "Igual que en R4: extensión entera sin .value, entregada como Object por fhirpath v1.16.3.",
-    "http://hl7.org/fhir/SearchParameter/patient-extensions-Patient-mothersMaidenName": "extension(url) sin .value: la extensión entera no aporta string; fhirpath v1.16.3 la entrega como Object (defecto reportado)."
+    "http://hl7.org/fhir/SearchParameter/Consent-source-reference": "Same as R4: source[x] includes Attachment and the expression does not filter .ofType(Reference).",
+    "http://hl7.org/fhir/SearchParameter/Ingredient-manufacturer": "Ingredient.manufacturer is a BackboneElement; the reference is Ingredient.manufacturer.manufacturer. R4B definition defect.",
+    "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "Same as R4: whole extension without .value, returned as Object by fhirpath v1.16.5 (gofhir/fhirpath#214).",
+    "http://hl7.org/fhir/SearchParameter/patient-extensions-Patient-mothersMaidenName": "extension(url) without .value: the whole extension yields no string; fhirpath v1.16.5 returns it as Object (gofhir/fhirpath#214)."
   },
   "R5": {
-    "http://hl7.org/fhir/SearchParameter/Resource-in": "_in (reference) tiene la expresión Resource.id, un id: la membresía en List, Group o CareTeam no se deriva del propio recurso. Se reporta en Unsupported."
+    "http://hl7.org/fhir/SearchParameter/Resource-in": "_in (reference) has the expression Resource.id, an id: membership in a List, Group or CareTeam is not derived from the resource itself. Reported in Unsupported."
   }
 }

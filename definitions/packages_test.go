@@ -16,7 +16,7 @@ import (
 func TestEmbeddedMatchesPackages(t *testing.T) {
 	dir := os.Getenv("SEARCHINDEX_PACKAGES")
 	if dir == "" {
-		t.Skip("SEARCHINDEX_PACKAGES no definido; correr make check-packages")
+		t.Skip("SEARCHINDEX_PACKAGES not set; run make check-packages")
 	}
 	cases := []struct {
 		name     string
@@ -31,7 +31,7 @@ func TestEmbeddedMatchesPackages(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			files, _ := filepath.Glob(filepath.Join(dir, c.pattern))
 			if len(files) != 1 {
-				t.Fatalf("se esperaba un package %s en %s, hay %d", c.pattern, dir, len(files))
+				t.Fatalf("expected one %s package in %s, found %d", c.pattern, dir, len(files))
 			}
 			runtime, err := definitions.LoadPackages(files[0])
 			if err != nil {
@@ -42,13 +42,13 @@ func TestEmbeddedMatchesPackages(t *testing.T) {
 				t.Fatal(err)
 			}
 			if embedded.FHIRVersion() != runtime.FHIRVersion() {
-				t.Errorf("versión: embebida %q, package %q", embedded.FHIRVersion(), runtime.FHIRVersion())
+				t.Errorf("version: embedded %q, package %q", embedded.FHIRVersion(), runtime.FHIRVersion())
 			}
 			if !reflect.DeepEqual(embedded.Packages(), runtime.Packages()) {
 				t.Errorf("packages: embebidos %v, cargados %v", embedded.Packages(), runtime.Packages())
 			}
 			if !embedded.Equal(runtime) {
-				t.Error("las definiciones embebidas difieren de las del package: regenerar con scripts/gendefs.sh")
+				t.Error("embedded definitions differ from the package: regenerate with scripts/gendefs.sh")
 			}
 		})
 	}

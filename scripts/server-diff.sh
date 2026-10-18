@@ -24,7 +24,7 @@ for v in r4 r4b r5; do
   # Los logs de server (slog) van a un archivo; un error de go run se ve.
   (cd "$wt" && go run ./cmd/indexdump -version $v -package "$pkg" -out "$out/$v.ndjson" 2>"$out/$v.log") ||
     { cat "$out/$v.log"; exit 1; }
-  echo "$v: $(wc -l < "$out/$v.ndjson") recursos"
+  echo "$v: $(wc -l < "$out/$v.ndjson") resources"
 done
 echo "$commit" > "$out/server-commit"
 cd "$here"

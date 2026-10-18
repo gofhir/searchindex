@@ -40,11 +40,11 @@ func TestSearchParametersIncludeInheritedOnce(t *testing.T) {
 		params := load(t, name).SearchParameters("Observation")
 		m := codes(params)
 		if len(m) != len(params) {
-			t.Errorf("%s: códigos duplicados (%d parámetros, %d códigos)", name, len(params), len(m))
+			t.Errorf("%s: duplicate codes (%d parameters, %d codes)", name, len(params), len(m))
 		}
 		for _, code := range []string{"code", "subject", "date", "value-quantity", "component-code-value-quantity", "_id", "_lastUpdated", "_text"} {
 			if _, ok := m[code]; !ok {
-				t.Errorf("%s: Observation sin el parámetro %q", name, code)
+				t.Errorf("%s: Observation without parameter %q", name, code)
 			}
 		}
 	}
@@ -53,7 +53,7 @@ func TestSearchParametersIncludeInheritedOnce(t *testing.T) {
 func TestBundleDoesNotInheritDomainResource(t *testing.T) {
 	m := codes(load(t, "R4").SearchParameters("Bundle"))
 	if _, ok := m["_text"]; ok {
-		t.Error("Bundle no deriva de DomainResource y no debe tener _text")
+		t.Error("Bundle does not derive from DomainResource and must not have _text")
 	}
 	if _, ok := m["_id"]; !ok {
 		t.Error("Bundle debe heredar _id de Resource")
@@ -94,7 +94,7 @@ func TestCompositeComponentsResolve(t *testing.T) {
 		}
 		for _, c := range sp.Components {
 			if _, ok := s.SearchParameterByURL(c.Definition); !ok {
-				t.Errorf("%s: componente %q no resuelve", name, c.Definition)
+				t.Errorf("%s: component %q does not resolve", name, c.Definition)
 			}
 		}
 	}

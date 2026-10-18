@@ -1,6 +1,6 @@
 # Incremento 001 — `Extract`, token, string, uri y reference
 
-**Estado:** cerrado (19-10-2026) · **Fecha:** 19-10-2026 · **Proceso:** `NUCLEO.md` §10
+**Estado:** cerrado (18-10-2026) · **Fecha:** 18-10-2026 · **Proceso:** `NUCLEO.md` §10
 **Diseño:** `docs/DESIGN.md` (§3-§7 y la revisión del 18-10-2026 en §5)
 
 ## 1. Alcance
@@ -132,7 +132,7 @@ Devuelve `{"resourceType": T, "id": I}` armado con `encoding/json`, cuando el an
 
 | Dependencia | Para qué | Justificación |
 | --- | --- | --- |
-| `github.com/gofhir/fhirpath` v1.16.3, **v1.16.5 desde el 19-10-2026** | Evaluación | Versión publicada. Al subir a v1.16.5 se volvió a correr todo: `make check`, `make check-packages` (el dorado no cambió: valores idénticos en los 10.971 ejemplos), `make check-server-diff` y Synthea (los mismos 19.854.282 valores). `BenchmarkExtractOfficialExamples` en tres rondas alternadas dio 257–315 µs con v1.16.3 y 272–285 µs con v1.16.5, con las mismas asignaciones: sin regresión medible. El defecto de `extension(url)` sigue presente en v1.16.5 |
+| `github.com/gofhir/fhirpath` v1.16.3, **v1.16.5 desde el 18-10-2026** | Evaluación | Versión publicada. Al subir a v1.16.5 se volvió a correr todo: `make check`, `make check-packages` (el dorado no cambió: valores idénticos en los 10.971 ejemplos), `make check-server-diff` y Synthea (los mismos 19.854.282 valores). `BenchmarkExtractOfficialExamples` en tres rondas alternadas dio 257–315 µs con v1.16.3 y 272–285 µs con v1.16.5, con las mismas asignaciones: sin regresión medible. El defecto de `extension(url)` sigue presente en v1.16.5 |
 | `golang.org/x/text` (`unicode/norm`) | NFD para `string` | La biblioteca estándar no normaliza Unicode |
 | `github.com/gofhir/models/{r4,r4b,r5}/v2` v2.10.0 | Modelos en los tests | Solo tests |
 
@@ -140,7 +140,7 @@ Devuelve `{"resourceType": T, "id": I}` armado con `encoding/json`, cuando el an
 
 **Revisión previa (paso 1):** `docs/DESIGN.md` §5, revisión del 18-10-2026. Sondas en el scratchpad: tipos con modelo en R4, R4B y R5; evaluación por elemento; `as` sobre colecciones; hijos de tipo `string` en el modelo.
 
-**Ronda adversarial (paso 3, 19-10-2026)**, con un revisor independiente. Verifiqué yo mismo los hallazgos 1, 2 y 8 contra los packages y `fhirpath`.
+**Ronda adversarial (paso 3, 18-10-2026)**, con un revisor independiente. Verifiqué yo mismo los hallazgos 1, 2 y 8 contra los packages y `fhirpath`.
 
 | # | Sev. | Hallazgo | Resolución |
 | --- | --- | --- | --- |
@@ -159,12 +159,12 @@ Devuelve `{"resourceType": T, "id": I}` armado con `encoding/json`, cuando el an
 | 12b | Baja | `example-extension` es un ejemplo del package que se carga como definición | **Rechazado:** es un `SearchParameter` del package oficial y la regla 5 manda cargar el package completo. Se marca en el dorado |
 | 12c | Baja | `FHIRVersion()` con igualdad exacta; un adaptador podría devolver «R5» | **Rechazado por ahora:** hoy no hay adaptador; cuando `server` lo tenga, se normaliza ahí. Las dos fuentes actuales dan «4.0.1» |
 
-**Aprobación (paso 4, 19-10-2026):** aprobado por el usuario, con las tres opciones recomendadas:
+**Aprobación (paso 4, 18-10-2026):** aprobado por el usuario, con las tres opciones recomendadas:
 1. Diferencial en una rama de `server`.
 2. `ContactPoint` sin sistema.
 3. Puntuación conservada.
 
-**Sonda sobre los ejemplos oficiales** (19-10-2026; 5.309 / 2.840 / 2.822 recursos en R4 / R4B / R5; `fhirpath` v1.16.3, `models` v2.10.0):
+**Sonda sobre los ejemplos oficiales** (18-10-2026; 5.309 / 2.840 / 2.822 recursos en R4 / R4B / R5; `fhirpath` v1.16.3, `models` v2.10.0):
 - **0 errores de evaluación** en las expresiones `token`, `string`, `uri` y `reference` de las tres versiones. Confirma que el workaround `as` → `ofType` sobra.
 - **`Model.IsSubtype` reconoce:**
   - `url`, `canonical`, `oid` y `uuid` como subtipos de `uri`;
@@ -175,7 +175,7 @@ Devuelve `{"resourceType": T, "id": I}` armado con `encoding/json`, cuando el an
   - `reference ← id` (`Resource-in`, R5, uno por recurso).
 - **`reference ← <recurso>`:** solo lo producen `Bundle-composition` y `Bundle-message` (`Bundle.entry[0].resource`), y en R5 `example-constraint`. Va a la fila `Resource`.
 
-**Defecto de otra librería, reportado al usuario (principio 10). Issue: https://github.com/gofhir/fhirpath/issues/214 (19-10-2026), creado a pedido del usuario y verificado contra FHIR R4 `fhirpath.html` §2.9.1.5. Sigue presente en v1.16.5:**
+**Defecto de otra librería, reportado al usuario (principio 10). Issue: https://github.com/gofhir/fhirpath/issues/214 (18-10-2026), creado a pedido del usuario y verificado contra FHIR R4 `fhirpath.html` §2.9.1.5. Sigue presente en v1.16.5:**
 - `fhirpath` v1.16.3: `extension(url)` devuelve los valores con tipo `Object` en lugar de `Extension`.
   - Entrada mínima: `{"resourceType":"Patient","extension":[{"url":"http://e/x","valueString":"Lorena"}]}`.
   - Resultado: `Patient.extension('http://e/x') is Extension` = `false`, mientras que `Patient.extension.where(url = 'http://e/x') is Extension` = `true`.
@@ -189,7 +189,7 @@ Devuelve `{"resourceType": T, "id": I}` armado con `encoding/json`, cuando el an
 - No se rodea: con la definición de R4 el resultado es vacío.
 - El test usa la URL de la expresión de cada versión.
 
-**Implementación y validación (pasos 5-7, 19-10-2026):**
+**Implementación y validación (pasos 5-7, 18-10-2026):**
 
 | Prueba | Comando | Resultado |
 | --- | --- | --- |
@@ -213,7 +213,7 @@ Devuelve `{"resourceType": T, "id": I}` armado con `encoding/json`, cuando el an
 - Defecto del package R4: `mothersMaidenName` tiene la URL de la extensión equivocada.
 - Ninguno se rodea en el código.
 
-**Decisiones del usuario sobre los pendientes (19-10-2026):**
+**Decisiones del usuario sobre los pendientes (18-10-2026):**
 - **`MaxCollectionSize`:** el valor por defecto es 1.000.000, y sigue siendo configurable.
   - En Synthea desaparece la advertencia de los 37 `Provenance`, pero no se agregan valores: sus `target` son `urn:uuid:` del bundle `transaction`, y el resolvedor no les puede dar un tipo para `where(resolve() is Patient)`.
   - El efecto real es para recursos ya guardados, con referencias `Type/id`.
@@ -225,7 +225,7 @@ Devuelve `{"resourceType": T, "id": I}` armado con `encoding/json`, cuando el an
 - **`MaxCollectionSize`:** el límite por defecto de `fhirpath` (10.000) hace perder `Provenance.patient` en 37 recursos de Synthea con más de 10.000 `target`. Queda como advertencia, y la opción existe.
 - **Requisito para la migración de `server`:** resolver las referencias condicionales (`Practitioner?identifier=…`) del bundle `transaction` antes de indexar. Hoy cada una produce una advertencia `unknown`.
 
-**Code review (paso 8, 19-10-2026)**, con un revisor independiente. Verificó con mutaciones en una copia del repo. **Convergió en la ronda 3**, dentro del tope de la carta.
+**Code review (paso 8, 18-10-2026)**, con un revisor independiente. Verificó con mutaciones en una copia del repo. **Convergió en la ronda 3**, dentro del tope de la carta.
 
 | Ronda | Hallazgos | Resultado |
 | --- | --- | --- |
@@ -233,7 +233,7 @@ Devuelve `{"resourceType": T, "id": I}` armado con `encoding/json`, cuando el an
 | 2 | 1 medio y 5 bajos | Quedaron cerrados 11 de 13. Hallazgo nuevo medio (N1): la clase «evaluación por elemento» no verificaba el contenido. Corrección: `raw.values` y `allFromRaw`. Con valores «BAD» en `depends-on` y `context` el test falla, y ningún valor corrupto cae en una clase de bug de `server`. Se corrigieron también N2, N3, N5 y N6; N4 queda documentado |
 | 3 | 0 medios o mayores; 2 bajos | N1, N2, N3 y N5 quedan cerrados, verificados con mutaciones nuevas: Type e ID corruptos en cinco parámetros; System y Code intercambiados. Los bajos B1 y B2 (`fromRaw` reconoce el valor, pero no el campo del que salió, en unos 113 pares) se **aceptan como conocidos**, porque el digest del dorado los detecta |
 
-**Cierre (paso 9, 19-10-2026):**
+**Cierre (paso 9, 18-10-2026):**
 - `make check`, `make check-packages` y `make check-server-diff` en verde.
 - Synthea: 1.828.315 recursos, 0 errores, 104 µs por recurso.
 - La ADR-001 y la ADR-002 están en `docs/adr/` como **Propuestas**: el repo no tiene CI.

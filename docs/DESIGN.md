@@ -187,7 +187,7 @@ Comportamientos de hoy que la librería **corrige**. Cada uno se documenta en la
 | `dateTime` con segundos = un punto | Intervalo de su precisión (1 s, o 1 ms con fracción) | Spec: los valores tienen precisión implícita (decisión 2, §9) |
 | `hh:mm` sin segundos en el recurso: no se indexa | Se indexa con precisión de minuto | FHIR permite `hh:mm` en `instant`/`time` solo con segundos; queda como advertencia si es inválido |
 | Fecha inválida: solo `slog.Warn` | Advertencia en `Result.Warnings` | R8 |
-| ContactPoint indexa `system="phone"` como sistema de token | Solo `value`, sin sistema (decisión del 19-10-2026, plan 001) | Spec R4 §3.1.1.4.10: el token de ContactPoint es `ContactPoint.value`, con la columna de sistema vacía. La fila anterior de este documento afirmaba lo contrario y estaba equivocada |
+| ContactPoint indexa `system="phone"` como sistema de token | Solo `value`, sin sistema (decisión del 18-10-2026, plan 001) | Spec R4 §3.1.1.4.10: el token de ContactPoint es `ContactPoint.value`, con la columna de sistema vacía. La fila anterior de este documento afirmaba lo contrario y estaba equivocada |
 
 ## 8. Migración en server
 

@@ -230,17 +230,19 @@ func checkGolden(t *testing.T, version string, g golden) {
 	}
 }
 
-// expected-gaps.json: por versión, URL del SearchParameter → motivo.
+// expected-gaps.json: por fuente (examples, generated) y versión, URL del
+// SearchParameter → motivo escrito a mano.
 func checkCoverage(t *testing.T, version string, g golden) {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("testdata", "expected-gaps.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var gaps map[string]map[string]string
-	if err := json.Unmarshal(raw, &gaps); err != nil {
+	var all map[string]map[string]map[string]string // fuente → versión → URL → motivo
+	if err := json.Unmarshal(raw, &all); err != nil {
 		t.Fatal(err)
 	}
+	gaps := all["examples"]
 	unsupported := map[string]bool{}
 	for _, u := range g.Unsupported {
 		unsupported[u.URL] = true

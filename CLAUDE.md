@@ -21,6 +21,7 @@ Este repo se rige por `~/projects/personal/health-platform/workspace/NUCLEO.md`.
 | `make check-packages` | Descarga los packages oficiales, núcleo y ejemplos, con los checksums verificados. Comprueba que las definiciones embebidas son idénticas a cargarlas en tiempo de ejecución, y corre el dorado, la cobertura y los metamórficos sobre los ejemplos de HL7. Necesita red |
 | `make gendefs` | Regenera `definitions/data/` desde los packages oficiales |
 | `make golden` | Regenera `testdata/golden/` (dorado de los ejemplos oficiales). Revisar siempre el diff |
+| `make evidence` | Escribe `docs/evidence/<fecha>.md`, con el commit, los comandos y su resumen. Los registros de incremento enlazan este reporte, no copian cifras |
 | `make check-server-diff` | Prueba diferencial contra el `Extractor` de `gofhir/server`. Usa la copia local de `go-fhir-server` en un worktree temporal y sin rama; no la modifica |
 
 ## Estructura
@@ -32,6 +33,7 @@ Este repo se rige por `~/projects/personal/health-platform/workspace/NUCLEO.md`.
 | `cmd/gendefs`, `scripts/` | Generación de los datos embebidos y descarga de packages |
 | `extractor.go`, `index.go` | `New`, `Extract`, `Unsupported` y los tipos del índice |
 | `adr001.go`, `reference.go`, `normalize.go` | ADR-001 (tipos por tipo de parámetro: único lugar con nombres FHIR), ADR-002 (gramática de referencias) y la normalización de `string` |
+| `internal/gen` | Generador de recursos de prueba desde `StructureDefinition` (solo para tests). Se migra a `go-fhir-mutator` (plan 001b §6). `catalog.go` es la ADR-003 |
 | `testdata/` | Dorado por versión, `expected-gaps.json` (motivos escritos a mano) y corpus de fuzzing |
 | `tools/serverdump`, `scripts/server-diff.sh` | El lado `server` de la prueba diferencial (no compila dentro de este módulo) |
 | `docs/DESIGN.md`, `docs/plans/` | Diseño, decisiones y diferencias deliberadas con el `Extractor` de `server`; un plan por incremento, con su registro |

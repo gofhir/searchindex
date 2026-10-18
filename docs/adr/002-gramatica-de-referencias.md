@@ -1,7 +1,7 @@
 # ADR-002 — Gramática de referencias
 
 **Estado:** Propuesto. Pasa a Aceptado cuando CI corra su verificación.
-**Fecha:** 19-10-2026 · **Plan:** `docs/plans/001-extract-token-string-uri-reference.md` §2.4
+**Fecha:** 18-10-2026 · **Plan:** `docs/plans/001-extract-token-string-uri-reference.md` §2.4
 
 ## Contexto
 

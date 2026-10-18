@@ -1,7 +1,7 @@
 # ADR-001 — Tipos de dato por tipo de parámetro de búsqueda
 
 **Estado:** Propuesto. Pasa a Aceptado cuando CI corra su verificación; el repo aún no tiene CI.
-**Fecha:** 19-10-2026 · **Plan:** `docs/plans/001-extract-token-string-uri-reference.md` §2.3
+**Fecha:** 18-10-2026 · **Plan:** `docs/plans/001-extract-token-string-uri-reference.md` §2.3
 
 ## Contexto
 

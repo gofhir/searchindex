@@ -1,9 +1,9 @@
 # Incremento 001b — Generador de recursos de prueba desde `StructureDefinition`
 
-**Estado:** aprobado por el usuario (19-10-2026), dividido en 001b y 001c; ajuste del paso 2 por el riesgo de `Location()` · **Fecha:** 19-10-2026 · **Proceso:** `NUCLEO.md` §10
+**Estado:** cerrado con hallazgos abiertos (R3-1 a R3-3) que pasan al 001b-2, por decisión del usuario (18-10-2026) · **Fecha:** 18-10-2026 · **Proceso:** `NUCLEO.md` §10
 **Origen:**
 - Al cerrar el incremento 001, los ejemplos oficiales ejercitan solo el ~80 % de los `SearchParameter` `token`, `string`, `uri` y `reference`: quedan 244, 240 y 201 sin datos en R4, R4B y R5.
-- Estrategia aprobada por el usuario el 19-10-2026: el generador vive aquí y se migra a `go-fhir-mutator`.
+- Estrategia aprobada por el usuario el 18-10-2026: el generador vive aquí y se migra a `go-fhir-mutator`.
 - **El trabajo se divide en dos incrementos** para que cada uno sea pequeño:
   - **001b:** generador, oráculos y cobertura de alcance.
   - **001c:** validez contra HL7 versionada, cobertura validada y diferencial contra `server` sobre lo generado.
@@ -81,17 +81,18 @@ El mismo package da las mismas instancias, byte a byte.
    - El resultado sale de un reporte generado, no se copia a mano.
 2. **Procedencia por hojas** (hallazgo H1): cada componente de texto de cada entrada del `Index` (System, Code, Text, Display, Exact, URI, URL e ID) es el valor de una hoja que generó `gen` **bajo el elemento de la ruta del parámetro**. Esto no reimplementa la composición de la ADR-001; solo exige que nada se invente.
 3. **Alcance por elemento:** cada elemento generado bajo una ruta simple y con un tipo que admite la ADR-001 produce al menos una entrada. Se cuentan elementos, no hojas: así no hay falsos rojos por `use`, `period` o `version`.
-4. **Filtros** (`where`, `ofType`, `resolve()`):
-   - La evaluación es de `fhirpath`, que tiene como referencia su suite oficial (carta §10).
-   - Aquí se comprueba con los datos de `gen`: en `relatedArtifact` con N códigos, solo el ítem cuyo código es el literal del `where` aporta valores. En `where(resolve() is X)`, solo las referencias cuyo destino es X. En `[x]`, solo el tipo elegido.
-   - El literal y el tipo se leen del nodo que generó `gen`.
-   - La ruta de la expresión no se analiza con texto propio. Se evalúa la expresión con `fhirpath` sobre la instancia y se lee la ubicación de cada resultado (`ObjectValue.Location()`, v1.16.5). `fhirpath` no está bajo prueba aquí, así que usarlo como fuente de la ubicación no contamina el oráculo del extractor.
-   - **Riesgo verificado el 19-10-2026: se confirmó.** Con `fhirpath` v1.16.5, `Patient.name` da `Patient.name[0]`, pero `Patient.name.given`, `Patient.active` y `Patient.id` (`types.String`, `types.Boolean`) no dan ubicación, ni directamente ni con `ElementOf`. No es un defecto: FHIRPath no define una API de ubicaciones. **Ajuste del paso 2:**
+4. **Filtros** (`where`, `ofType`, `resolve()`), ajuste del 18-10-2026 al diseñar los tests:
+   - La semántica de los filtros es de `fhirpath`, y su referencia es la suite oficial (carta §10).
+   - El oráculo de `searchindex` usa como conjunto de referencia **los resultados que `fhirpath` devuelve para la expresión** sobre la instancia generada. La ubicación de cada resultado sale de `Location()` si es complejo, o del valor único si es primitivo (ver el riesgo de abajo).
+   - **Procedencia:** cada componente de cada entrada del `Index` es una hoja generada **bajo alguno de esos resultados**.
+   - **Completitud:** cada resultado con contenido buscable (el mismo oráculo por tipo de parámetro del incremento 001) produce al menos una entrada cuyas hojas están bajo él.
+   - Así no se analiza la expresión como texto ni hace falta conocer el literal del `where`, y ninguna dirección depende de la ADR-001.
+   - **Riesgo verificado el 18-10-2026: se confirmó.** Con `fhirpath` v1.16.5, `Patient.name` da `Patient.name[0]`, pero `Patient.name.given`, `Patient.active` y `Patient.id` (`types.String`, `types.Boolean`) no dan ubicación, ni directamente ni con `ElementOf`. No es un defecto: FHIRPath no define una API de ubicaciones. **Ajuste del paso 2:**
      - **Resultado complejo:** se usa `Location()`.
      - **Resultado primitivo:** se busca su valor en la tabla de nodos de `gen`. Como cada valor generado es único por ruta (H2), el valor da la ruta.
      - **Excepciones:**
-       - Los `boolean` no son únicos (`true`/`false`): no entran en la procedencia y los cubren los tests de la ADR-001.
-       - Los códigos de un *binding* se repiten entre rutas (por ejemplo `status = active`), así que el valor da un conjunto de rutas candidatas. Se mide qué fracción de las entradas queda así.
+       - Los `boolean` no son únicos: no entran en la procedencia y los cubren los tests de la ADR-001.
+       - Los códigos de un *binding* se repiten entre rutas, así que el valor da un conjunto de rutas candidatas. Se mide qué fracción de las entradas queda así.
 5. **Mutaciones**, antes del review (carta §10). En una copia, cada una tiene que hacer fallar un test:
    - **en el extractor:** ignorar un filtro, perder el segundo `coding`, asignar los valores a otro parámetro, devolver un ID corrupto;
    - **en `gen`:** no generar un nodo, poner la ruta equivocada, quitar una variante de código.
@@ -119,7 +120,7 @@ Ninguna nueva. `ObjectValue.Location()` es de `fhirpath`, que ya se usa.
 
 **Revisión previa:** §1.
 
-**Ronda adversarial (19-10-2026)**, con un revisor independiente y sondas sobre los packages:
+**Ronda adversarial (18-10-2026)**, con un revisor independiente y sondas sobre los packages:
 
 | # | Sev. | Hallazgo | Resolución |
 | --- | --- | --- | --- |
@@ -136,3 +137,82 @@ Ninguna nueva. `ObjectValue.Location()` es de `fhirpath`, que ya se usa.
 | H11 | Baja | `serverdump` solo acepta un `.tgz`; `expected-gaps` cambiaba de semántica; los `value-canonical` de R5 son un defecto; `as` sobre `_l2` | **Aceptado:** `serverdump` con directorio (en el 001c), clave por fuente, los defectos como hueco con evidencia y la advertencia esperada |
 
 Ningún hallazgo se rechaza.
+
+**Implementación y validación (pasos 5-7, 18-10-2026).** La evidencia está en `docs/evidence/2026-10-18.md`, generada por `make evidence`; no se copian cifras aquí.
+
+- **Cambio de diseño durante la implementación:** el oráculo de filtros usa los resultados de `fhirpath` como referencia, sin leer el literal del `where` (§4.4).
+- **Generador:** se agregó una variante por destino de las referencias que no se repiten, y el índice del ítem de una lista se propaga a sus hijos (`relatedArtifact[k].type`). Ambos cambios salieron del primer reporte de alcance.
+- **Bugs encontrados en mi propio código:**
+  - El conteo de alcance excluía los `boolean` (mismo filtro que la procedencia).
+  - La variante de formas registraba una hoja `coding[0].display` inexistente; lo detectó `TestNodesResolve`.
+  - El verificador de ADRs no veía los tests de `internal/gen`, que está a dos niveles.
+- **Mutaciones de los oráculos**, corridas en una copia con `run.py` en el scratchpad de la sesión:
+
+| Mutación | Qué inyecta | La detecta |
+| --- | --- | --- |
+| E1 | El extractor quita los `.where(...)` de las expresiones | unitarios, ejemplos, generados |
+| E2 | El extractor pierde el segundo `coding` | unitarios, ejemplos (`gen` genera un solo `coding` por `CodeableConcept`) |
+| E3 | El extractor guarda los tokens en otro parámetro | unitarios, ejemplos, generados |
+| E4 | `ParseReference` corrompe el ID | unitarios, ejemplos (la procedencia de las referencias compara la URL) |
+| G1 | `gen` no registra las hojas `string` | generados |
+| G2 | `gen` registra la ubicación con un sufijo | **no se detectaba**. Se agregó `TestNodesResolve`, que ya la detecta |
+| G3 | `gen` expande solo el primer código | alcance de los generados |
+
+- **Necesidades para la migración al mutator,** anotadas en el backlog de `innovation` (§4b):
+  - variantes por destino y por código distribuidas en las listas;
+  - variante de formas;
+  - *hints* para `Reference(Resource)`;
+  - `CodeableReference` con el destino del padre;
+  - R4B y R5.
+
+**Code review, ronda 1 (paso 8, 18-10-2026)**, con un revisor independiente y 13 mutaciones nuevas en una copia:
+
+| # | Sev. | Hallazgo | Resolución |
+| --- | --- | --- | --- |
+| A1 | Alta | La procedencia comprobaba la ubicación pero no el campo. E5, E8, E9 y E13 pasaban; E9 no lo detectaba ninguna suite | Procedencia **por campo**, con un sufijo de hoja para cada campo. `gen` escribe `Coding.version` para que E9 tenga dónde fallar |
+| A2 | Alta | La completitud perdonaba un parámetro entero si había una advertencia cualquiera (E14 pasaba) | Ninguna advertencia en los generados, salvo `as` sobre listas en R5. Solo un `Unsupported` del mismo tipo de valor excusa un resultado |
+| A3 | Alta | En las referencias solo se comparaba la URL (E7 y E12 pasaban) | `Type`, `ID` y `Version` se reconstruyen desde la hoja con una regla independiente de `ParseReference` |
+| A4 | Alta | Valores no únicos: el `system` de relleno era constante; G4 no lo detectaba nadie | `system` único por ruta; `TestTextValuesUniquePerPath`; falla si hay resultados no rastreables |
+| M1 | Media | El alcance, unido con los ejemplos, escondía las regresiones de `gen` (G5) | Dorado de los generados con un digest por parámetro |
+| M2 | Media | `childrenOf` no veía los hijos de un *backbone* | Corregido. **Efecto secundario encontrado:** las listas anidadas explotaron (`Questionnaire_lists` llegó a 5,16 M de nodos); ahora solo se multiplica la lista más externa, como en el mutator |
+| M3 | Media | La ADR-003 decía que `catalog.go` era el único archivo con nombres FHIR, y no lo era | Los nombres pasaron a `catalog.go`; `isPrimitive` usa `kind` del package; `TestFHIRNamesOnlyInCatalog` lo verifica |
+| M4 | Media | `evidence.sh` no veía los archivos sin seguimiento y escondía los fallos | `git status --porcelain`, `make check` real, código de salida por comando y error final; dice cuando omite la diferencial |
+| B1-B4 | Baja | Regex de los números; envoltorios y parámetros sin usar; determinismo solo en R5; motivos generales | Corregidos. Los motivos de `gene-identifier` y `mothersMaidenName` citan `gofhir/fhirpath#214` y el defecto de la URL en R4 |
+
+**Errores míos encontrados al corregir:**
+- El oráculo de referencias reconstruía `Type/id` desde cualquier `uri` (`ConceptMap.source-uri`).
+- `gen` generaba `Resource/gen-…` para las referencias sin `targetProfile` en R5.
+- Las fechas de los documentos de hoy decían 19-10-2026, pero el reloj del sistema dice 18-10-2026. Se corrigieron en la carta, los planes, los ADR, el backlog y la memoria.
+
+**Mutaciones después de la ronda 1**, corridas de nuevo sobre el código final:
+- Las 18 del ciclo (E1-E9, E11-E14 y G1-G5) fallan en al menos una suite que comprueba valores. E10 ya la detectaban todas, según el revisor.
+- En G1 y G2 falla además `TestFHIRNamesOnlyInCatalog`, solo porque la mutación agrega un literal; los oráculos que importan son `TestGeneratedResources` y `TestNodesResolve`.
+- Reporte reemplazado por los del cierre de la ronda 2 (más abajo).
+
+**Toolchain:** el usuario actualizó Go a 1.27.2 durante el incremento. `searchindex` compila, pasa `vet` y todos los tests sin cambios.
+
+**Code review, ronda 2 (18-10-2026)**, con el mismo revisor y mutaciones nuevas (N1-N11). No convergió:
+
+| # | Sev. | Hallazgo | Resolución |
+| --- | --- | --- | --- |
+| R2-1 | Media | Casi todas las mutaciones las detectaba el dorado, no los oráculos. Los sufijos eran laxos (`\.system$` también aceptaba `.type.coding[k].system`), la completitud aceptaba un solo campo por resultado, y no se comparaban `Kind` ni la versión de un `canonical` por separado (N1-N5, E6, E11) | Oráculos por estructura del tipo de dato (`fieldPaths` en `generated_test.go`, la tabla de `search.html` escrita de nuevo): rutas ancladas al resultado. La completitud exige cada hoja buscable en su campo; `Kind` sale de `expectedRef`; URL y versión del canonical se comparan contra la hoja. La variante de listas lleva dos `coding`. El ejecutor de mutaciones tiene un modo **solo oráculos** (`SEARCHINDEX_SKIP_GOLDEN`) |
+| R2-2 | Media | La unicidad dependía de `FromBinding`, que nadie verificaba (N9 pasaba toda la suite; N10 solo lo veía el dorado) | `Node.Binding` y `TestBindingNodesComeFromTheirValueSet`; `ambiguous` entra en el dorado de los generados |
+| Bajos | Baja | `TestFHIRNamesOnlyInCatalog` solo miraba dos archivos y tenía código muerto; `TestGeneratedDeterministic` duplicado; `&&` en `evidence.sh` | Recorre todos los archivos de `gen`; duplicado eliminado; dos secciones separadas en `evidence.sh` |
+
+**Además:**
+- `TestInstancesHaveAllVariants`: que falte una variante (G5) no lo ve ningún oráculo del extractor, así que lo comprueba `gen`.
+- El verificador de ADRs detectó que la ADR-003 seguía nombrando el test eliminado.
+
+**Evidencia al cierre de la ronda 2**, generada por comando:
+- `docs/evidence/2026-10-18-1011.md` (`make evidence`).
+- `docs/evidence/2026-10-18-1010-mutations.md` (`make mutations`): las 25 mutaciones las detecta un oráculo sin los dorados. El ejecutor pasó del scratchpad al repo (`scripts/mutations.py`), para que la evidencia cuente (carta §10).
+
+**Code review, ronda 3 (18-10-2026): no convergió.** El revisor encontró cinco mutaciones nuevas (P1-P5) que ningún oráculo detecta sin los dorados; sí las detectan los dorados y los tests unitarios:
+- **R3-1:** los campos de un mismo token no se exigen del mismo `coding` (`system` de uno y `code` de otro, `display` cruzado, tokens duplicados).
+- **R3-2:** la completitud de un `string` complejo sigue siendo «al menos un valor» (perder `given[1]` pasa).
+- **R3-3:** la detección de E2 depende de que `gen` genere el segundo `coding`, y nada lo verifica.
+
+**Lectura del patrón:** en las tres rondas no apareció ningún bug del extractor; todos los hallazgos fueron debilidades del oráculo. Este se endureció con restricciones sueltas, y cada ronda encontró un hueco más fino. Es la señal de diseño que pide el tope de la carta (§10, paso 8).
+
+**Decisión del usuario (18-10-2026): opción A.** Rediseñar el oráculo como un cálculo independiente del índice esperado: entradas exactas por resultado, desde las hojas de `gen` y la estructura de los tipos de dato de la especificación, comparadas por igualdad exacta. Va como incremento propio, el **001b-2**, con su plan, su ronda adversarial y aprobación. El 001b queda cerrado en este estado: código y evidencia en verde, y R3-1 a R3-3 abiertos para el 001b-2. Es la última que permite la carta: si no converge, se consulta al usuario.
+

@@ -1,0 +1,217 @@
+package gen
+
+// ADR-003 (docs/adr/003-catalogo-del-generador.md): los valores que el
+// generador pone en cada tipo de dato y los elementos que no genera. La
+// especificación da la forma de cada tipo en prosa (datatypes.html) y en las
+// StructureDefinition; los valores concretos son una decisión del generador.
+// Es el único archivo de gen con nombres de tipos o elementos FHIR.
+
+import (
+	"fmt"
+	"hash/fnv"
+	"strings"
+)
+
+const (
+	// defaultMaxDepth: hay rutas de SearchParameter de R5 a profundidad 4
+	// (DeviceDefinition.classification.type.coding.display; plan 001b H7).
+	defaultMaxDepth = 4
+	// hardDepth acota la recursión por elementos obligatorios (mutator: 6).
+	hardDepth = 6
+	// maxListItems: ítems de una lista en la variante de listas, uno por
+	// código del binding o por tipo de destino (plan 001b H6).
+	maxListItems = 20
+
+	// placeholderSystem: un OID que IANA reserva para documentación, que
+	// ningún code system usa. HL7 rechaza example.org en Coding.system e
+	// Identifier.system (tomado de go-fhir-mutator, seed.PlaceholderSystem).
+	placeholderSystem = "urn:oid:1.3.6.1.4.1.32473.1"
+	// placeholderURL: HL7 rechaza example.org en los url y no intenta
+	// descargar de localhost (mutator, placeholderURL).
+	placeholderURL = "http://localhost/fhir/gen"
+	// canonicalBase: los canonical quedan en example.org, porque HL7 resuelve
+	// y reintenta largo un canonical en localhost (mutator).
+	canonicalBase = "http://example.org/fhir"
+)
+
+// systemFor: un system de relleno único por ruta (plan 001b H2): una rama del
+// OID de documentación por ubicación.
+func systemFor(loc string) string { return placeholderSystem + "." + pathNumber(loc) }
+
+// Cardinalidades de ElementDefinition.max.
+const (
+	maxZero      = "0"
+	maxOne       = "1"
+	maxUnbounded = "*"
+)
+
+// Valores del metamodelo (StructureDefinition, CodeSystem) que lee el generador.
+const (
+	kindResource         = "resource"
+	kindPrimitive        = "primitive-type"
+	derivationSpecial    = "specialization"
+	derivationConstraint = "constraint"
+	contentComplete      = "complete"
+	resourceStructure    = "StructureDefinition"
+	resourceValueSet     = "ValueSet"
+	resourceCodeSystem   = "CodeSystem"
+)
+
+// Propiedades de concepto que excluyen un código de la expansión (CodeSystem
+// notSelectable/abstract, status retired/deprecated), como profile.selectable
+// del mutator.
+var (
+	unselectableFlags  = map[string]bool{"notSelectable": true, "abstract": true}
+	unselectableStatus = map[string]bool{"retired": true, "deprecated": true}
+)
+
+const propertyStatus = "status"
+
+// Elementos y claves JSON que el generador escribe.
+const (
+	keyResourceType = "resourceType"
+	keyID           = "id"
+	keyContained    = "contained"
+	keyReference    = "reference"
+	keyIdentifier   = "identifier"
+	keyType         = "type"
+	keySystem       = "system"
+	keyValue        = "value"
+	keyCode         = "code"
+	keyDisplay      = "display"
+	keyVersion      = "version"
+	keyText         = "text"
+	keyCoding       = "coding"
+	keyConcept      = "concept"
+)
+
+// Primitivos con reglas propias en el generador.
+const (
+	typeString    = "string"
+	typeURI       = "uri"
+	typeCode      = "code"
+	typeCanonical = "canonical"
+	typeBoolean   = "boolean"
+)
+
+// Formas alternativas de referencia de la variante de formas
+// (references.html §2.3.0.1, §2.3.0.4; bundle.html §3.3.1.4.2).
+const (
+	historySuffix  = "/_history/1"
+	urnUUIDPrefix  = "urn:uuid:"
+	urnUUIDSuffix  = "-0000-4000-8000-000000000001"
+	containedIDPfx = "gen-c"
+	versionSuffix  = "-v" // Coding.version de relleno
+)
+
+// Tipos que el generador trata de forma especial.
+const (
+	typeReference         = "Reference"
+	typeCodeableReference = "CodeableReference"
+	typeCoding            = "Coding"
+	typeCodeableConcept   = "CodeableConcept"
+	typeBackbone          = "BackboneElement"
+	typeElement           = "Element"
+	typeResource          = "Resource"
+	systemTypePrefix      = "http://hl7.org/fhirpath/System."
+	fhirTypeExtension     = "http://hl7.org/fhir/StructureDefinition/structuredefinition-fhir-type"
+)
+
+// skippedEverywhere no se generan en ningún nivel: las extensiones tienen
+// reglas propias (sus StructureDefinition de contexto), fuera del 001b.
+var skippedEverywhere = map[string]bool{"extension": true, "modifierExtension": true}
+
+// skippedOnResource no se generan en la raíz del recurso: la narrativa (xhtml)
+// y los recursos contenidos, que necesitarían una instancia propia.
+var skippedOnResource = map[string]bool{"text": true, "contained": true}
+
+// skippedTypes no se generan: xhtml (narrativa) y los recursos embebidos
+// (Bundle.entry.resource, Parameters.parameter.resource), que son otra instancia.
+var skippedTypes = map[string]bool{"xhtml": true, typeResource: true}
+
+// pathHash es un identificador corto y estable de una ubicación: hace único
+// cada valor generado (plan 001b H2).
+func pathHash(loc string) string {
+	h := fnv.New32a()
+	h.Write([]byte(loc))
+	return fmt.Sprintf("%08x", h.Sum32())
+}
+
+// pathNumber es pathHash como número decimal, para los valores numéricos de
+// texto (teléfonos, OID).
+func pathNumber(loc string) string {
+	h := fnv.New32a()
+	h.Write([]byte(loc))
+	return fmt.Sprintf("%d", h.Sum32())
+}
+
+// primitive devuelve el valor de un primitivo en una ubicación y si el tipo se
+// genera. Los de texto llevan el hash de la ubicación (únicos por ruta) y los
+// strings un acento, para ejercitar la normalización. Cada valor cumple la
+// regex del tipo en su StructureDefinition (TestPrimitiveValuesMatchRegex).
+func primitive(typ, loc string) (any, bool) {
+	h := pathHash(loc)
+	switch typ {
+	case typeString, "markdown":
+		return "gen " + h + " Núñez", true
+	case typeCode:
+		return "gen-" + h, true
+	case "id":
+		return "gen-" + h, true
+	case typeURI:
+		return placeholderURL + "/" + h, true
+	case "url":
+		return placeholderURL + "/" + h, true
+	case typeCanonical:
+		return canonicalBase + "/StructureDefinition/gen-" + h + "|1.0", true
+	case "oid":
+		return "urn:oid:2.25." + pathNumber(loc), true
+	case "uuid":
+		return "urn:uuid:" + h + "-0000-4000-8000-000000000000", true
+	case typeBoolean:
+		return true, true
+	case "integer", "positiveInt", "unsignedInt":
+		return 1, true
+	case "integer64":
+		return "1", true // R5: integer64 se escribe como string JSON
+	case "decimal":
+		return 1.5, true
+	case "date":
+		return "2020-01-15", true
+	case "dateTime":
+		return "2020-01-15T10:30:00Z", true
+	case "instant":
+		return "2020-01-15T10:30:00.000Z", true
+	case "time":
+		return "10:30:00", true
+	case "base64Binary":
+		return "aGVsbG8=", true
+	}
+	return nil, false
+}
+
+// isPrimitive: el tipo es un primitivo según su StructureDefinition
+// (kind = primitive-type), no por cómo se escribe su nombre.
+func (g *Generator) isPrimitive(typ string) bool {
+	sd, ok := g.sds[typ]
+	return ok && sd.Kind == kindPrimitive
+}
+
+// reference arma una referencia relativa a un tipo de recurso, única por ruta.
+func reference(target, loc string) map[string]any {
+	return map[string]any{keyReference: target + "/gen-" + pathHash(loc)}
+}
+
+// canonicalTo arma un canonical a un recurso de un tipo, único por ruta.
+func canonicalTo(target, loc string) string {
+	return canonicalBase + "/" + target + "/gen-" + pathHash(loc) + "|1.0"
+}
+
+// typeOfProfile: el tipo que define una StructureDefinition, por su URL; si no
+// está en el package, el último segmento de la URL.
+func (g *Generator) typeOfProfile(url string) string {
+	if sd, ok := g.sds[url]; ok {
+		return sd.Type
+	}
+	return url[strings.LastIndex(url, "/")+1:]
+}

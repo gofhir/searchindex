@@ -7,6 +7,7 @@ package searchindex_test
 // puede declararse Aceptado si CI corre esa verificación en verde.
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -29,17 +30,30 @@ func TestADRsHaveVerification(t *testing.T) {
 	if err != nil || len(adrs) == 0 {
 		t.Fatalf("no ADR in docs/adr (%v)", err)
 	}
+	// Los tests de todo el repo, a cualquier profundidad (internal/gen está a
+	// dos niveles), sin los packages descargados ni git.
 	funcs := map[string]bool{}
-	tests, _ := filepath.Glob("*_test.go")
-	sub, _ := filepath.Glob(filepath.Join("*", "*_test.go"))
-	for _, f := range append(tests, sub...) {
-		b, err := os.ReadFile(f)
+	err = filepath.WalkDir(".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			t.Fatal(err)
+			return err
+		}
+		if d.IsDir() && (d.Name() == ".cache" || d.Name() == ".git") {
+			return filepath.SkipDir
+		}
+		if d.IsDir() || !strings.HasSuffix(p, "_test.go") {
+			return nil
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
 		}
 		for _, m := range goFunc.FindAllStringSubmatch(string(b), -1) {
 			funcs[m[1]] = true
 		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 	mk, err := os.ReadFile("Makefile")
 	if err != nil {

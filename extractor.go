@@ -39,7 +39,7 @@ const defaultCacheSize = 4096
 // (10.000), que dejaba sin patient a Provenance de Synthea con hasta 16.326
 // target. Las expresiones vienen de los packages oficiales, ninguna multiplica
 // elementos y el recurso ya está en memoria: el límite solo protege contra un
-// recurso absurdo (decisión del usuario, 19-10-2026, plan 001 §7).
+// recurso absurdo (decisión del usuario, 18-10-2026, plan 001 §7).
 const defaultMaxCollectionSize = 1_000_000
 
 // Extractor calcula los valores de búsqueda de un recurso. Es seguro para uso

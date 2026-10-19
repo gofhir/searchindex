@@ -4,11 +4,15 @@ package searchindex_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -92,7 +96,7 @@ func TestHL7Verdicts(t *testing.T) {
 			if err := hl7.CheckSummary(h.Packages, env.pkgs); err != nil {
 				t.Fatal(err)
 			}
-			want := hl7.Header{Jar: env.jarSHA, Env: hl7.EnvHash(env.pkgs, env.fhirVersion), FHIRVersion: env.fhirVersion, Policy: hl7.PolicyHash(hl7.ForVersion(ds, env.fhirVersion))}
+			want := hl7.Header{Jar: env.jarSHA, Env: hl7.EnvHash(env.pkgs, env.fhirVersion), FHIRVersion: env.fhirVersion, Policy: hl7.PolicyHash(hl7.ForVersion(ds, env.fhirVersion)), Protocol: hl7.Protocol}
 			current := make(map[string]string, len(ins))
 			for _, in := range ins {
 				current[in.key()] = contentHash(in.JSON())
@@ -203,7 +207,8 @@ func updateVerdicts(t *testing.T, dir string, v version, env hl7Env, ins []gener
 	if err != nil {
 		t.Fatal(err)
 	}
-	runner := hl7.Runner{Jar: jar, Version: env.fhirVersion, Home: home, CoreID: env.coreID, TxCache: tx}
+	runner := hl7.Runner{Jar: jar, Version: env.fhirVersion, Home: home, CoreID: env.coreID, TxCache: tx,
+		Workers: hl7Workers(t), JVMArgs: []string{"-Xmx2g"}}
 	ctx := context.Background()
 	summary, _, err := runner.Probe(ctx, work)
 	if err != nil {
@@ -228,11 +233,18 @@ func updateVerdicts(t *testing.T, dir string, v version, env hl7Env, ins []gener
 			t.Fatal(err)
 		}
 	}
+	// Probe ya corrió en serie y armó lo que validator_cli escribe en el home;
+	// las corridas en paralelo no pueden cambiarlo (Fable 3 del 001c-2).
+	before := treeDigest(t, home)
 	o, err := c.Validate(ctx, files, work)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if after := treeDigest(t, home); after != before {
+		t.Fatal("the parallel runs changed the validator_cli home")
+	}
 	checkRepros(ctx, t, runner, work, ds)
+	checkOrderIndependence(ctx, t, runner, work, ds)
 	ds = hl7.ForVersion(ds, env.fhirVersion)
 	keyed := make([]hl7.Keyed, len(ins))
 	for i, in := range ins {
@@ -242,7 +254,7 @@ func updateVerdicts(t *testing.T, dir string, v version, env hl7Env, ins []gener
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := hl7.Header{Jar: env.jarSHA, Env: hl7.EnvHash(env.pkgs, env.fhirVersion), FHIRVersion: env.fhirVersion, Packages: summary, Policy: hl7.PolicyHash(ds)}
+	h := hl7.Header{Jar: env.jarSHA, Env: hl7.EnvHash(env.pkgs, env.fhirVersion), FHIRVersion: env.fhirVersion, Packages: summary, Policy: hl7.PolicyHash(ds), Protocol: hl7.Protocol}
 	if err := os.MkdirAll(filepath.Dir(verdictsPath(v)), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -323,4 +335,76 @@ func reportValidatedCoverage(t *testing.T, v version, ins []generatedInstance, l
 		}
 	}
 	t.Logf("%s: parameters with values: %d by reach, %d validated without terminology", v.name, len(reach), len(validated))
+}
+
+// maxHL7Workers: cuántas JVM de validator_cli pueden correr a la vez.
+const maxHL7Workers = 2
+
+// hl7Workers: SEARCHINDEX_HL7_WORKERS, o 2 por defecto, como máximo 2: el
+// usuario fijó el máximo de JVM simultáneas en 2 (19-10-2026; plan 001c-2 §2).
+func hl7Workers(t *testing.T) int {
+	t.Helper()
+	if v := os.Getenv("SEARCHINDEX_HL7_WORKERS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > maxHL7Workers {
+			t.Fatalf("SEARCHINDEX_HL7_WORKERS=%q: want an integer from 1 to %d", v, maxHL7Workers)
+		}
+		return n
+	}
+	return maxHL7Workers
+}
+
+// treeDigest resume los nombres, tamaños y contenidos de un directorio.
+func treeDigest(t *testing.T, dir string) string {
+	t.Helper()
+	h := sha256.New()
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(h, "%s %d %x\n", p, len(b), sha256.Sum256(b))
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// checkOrderIndependence: dos copias de cada repro, validadas en el mismo
+// pool, dan el mismo veredicto (plan 001c-2 §3.2): el de un recurso no depende
+// de los otros.
+func checkOrderIndependence(ctx context.Context, t *testing.T, runner hl7.Runner, work string, ds []hl7.Divergence) {
+	t.Helper()
+	var files []string
+	for i, d := range ds {
+		b, err := os.ReadFile(filepath.Join("testdata", "hl7", d.Repro))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for n := range 2 {
+			f := filepath.Join(work, fmt.Sprintf("order-%d-%d.json", i, n))
+			if err := os.WriteFile(f, b, 0o644); err != nil { //nolint:gosec // G306: entrada de test
+				t.Fatal(err)
+			}
+			files = append(files, f)
+		}
+	}
+	o, err := runner.Validate(ctx, files, work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < len(files); i += 2 {
+		a, b := filepath.Clean(files[i]), filepath.Clean(files[i+1])
+		ja, _ := hl7.Judge(o.Errors[a], o.Exceptions[a], ds)
+		jb, _ := hl7.Judge(o.Errors[b], o.Exceptions[b], ds)
+		if ja != jb || len(o.Errors[a]) != len(o.Errors[b]) || o.Failed[a] != "" || o.Failed[b] != "" {
+			t.Errorf("two copies of %s got different verdicts: %+v (%d errors) and %+v (%d errors)",
+				ds[i/2].Repro, ja, len(o.Errors[a]), jb, len(o.Errors[b]))
+		}
+	}
 }

@@ -9,7 +9,7 @@ import (
 )
 
 func sampleVerdicts() (Header, []Line) {
-	h := Header{Jar: "jarsha", Env: "envsha", FHIRVersion: "4.0.1", Packages: "[hl7.fhir.r4.core#4.0.1]", Policy: "policysha"}
+	h := Header{Jar: "jarsha", Env: "envsha", FHIRVersion: "4.0.1", Packages: "[hl7.fhir.r4.core#4.0.1]", Policy: "policysha", Protocol: Protocol}
 	lines := []Line{
 		{Key: "Patient/Patient_x1", Hash: "h2", Judgement: Judgement{Class: ClassInvalid, Incomplete: true}, Errors: []string{"b", "divergence:a", "b"}},
 		{Key: "Account/Account", Hash: "h1", Judgement: Judgement{Class: ClassValid}},
@@ -55,7 +55,7 @@ func TestVerdictsRoundTrip(t *testing.T) {
 // TestReadVerdictsRejects: un archivo sin cabecera, con una clave repetida,
 // desordenado o con una clase desconocida no se lee (falla, no se ignora).
 func TestReadVerdictsRejects(t *testing.T) {
-	header := `{"header":{"jar":"j","env":"e","fhirVersion":"4.0.1","packages":"p","policy":"x"}}`
+	header := `{"header":{"jar":"j","env":"e","fhirVersion":"4.0.1","packages":"p","policy":"x","protocol":"q"}}`
 	line := func(key, class string) string {
 		return `{"key":"` + key + `","hash":"h","class":"` + class + `","incomplete":false}`
 	}
@@ -68,8 +68,11 @@ func TestReadVerdictsRejects(t *testing.T) {
 		"no hash":       {header, `{"key":"A/A","class":"valid"}`},
 		"two headers":   {header, header},
 		// Fable R2-1: la cabecera necesita su versión y su política.
-		"header without policy":  {`{"header":{"jar":"j","env":"e","fhirVersion":"4.0.1","packages":"p"}}`, line("A/A", "valid")},
-		"header without version": {`{"header":{"jar":"j","env":"e","packages":"p","policy":"x"}}`, line("A/A", "valid")},
+		"header without policy":  {`{"header":{"jar":"j","env":"e","fhirVersion":"4.0.1","packages":"p","protocol":"q"}}`, line("A/A", "valid")},
+		"header without version": {`{"header":{"jar":"j","env":"e","packages":"p","policy":"x","protocol":"q"}}`, line("A/A", "valid")},
+		// Ronda 2 del code review del 001c-2 (Fable 3); ronda 3 (Codex 1): sin
+		// protocol en la cabecera de los demás casos, todos se rechazaban por eso.
+		"header without protocol": {`{"header":{"jar":"j","env":"e","fhirVersion":"4.0.1","packages":"p","policy":"x"}}`, line("A/A", "valid")},
 		// Fable H2: la clase tiene que concordar con las identidades.
 		"valid with a real error":         {header, `{"key":"A/A","hash":"h","class":"valid","incomplete":false,"errors":["X"]}`},
 		"invalid without a real error":    {header, `{"key":"A/A","hash":"h","class":"invalid","incomplete":true,"errors":["divergence:X"]}`},
@@ -79,7 +82,13 @@ func TestReadVerdictsRejects(t *testing.T) {
 	}
 	for name, ls := range bad {
 		p := filepath.Join(t.TempDir(), "v.jsonl")
-		if err := os.WriteFile(p, []byte(strings.Join(ls, "\n")+"\n"), 0o600); err != nil {
+		// Sin líneas, el archivo queda de cero bytes: un salto de línea solo lo
+		// rechazaría la cabecera, no el archivo vacío (ronda final, Codex 1).
+		body := ""
+		if len(ls) > 0 {
+			body = strings.Join(ls, "\n") + "\n"
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if _, _, err := ReadVerdicts(p); err == nil {

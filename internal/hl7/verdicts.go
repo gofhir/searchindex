@@ -21,6 +21,9 @@ type Header struct {
 	// Policy: hash de las divergencias que se aplicaron (PolicyHash); otras
 	// divergencias clasifican distinto (ronda 1 del code review, Codex 2).
 	Policy string `json:"policy"`
+	// Protocol: cómo se juzgó (Protocol); un veredicto de lote no vale
+	// (ronda 2 del code review del 001c-2, Fable 3).
+	Protocol string `json:"protocol"`
 }
 
 // Line es el veredicto versionado de una instancia generada.
@@ -86,8 +89,8 @@ func ReadVerdicts(path string) (Header, map[string]Line, error) {
 				Header *Header `json:"header"`
 			}
 			if err := json.Unmarshal(sc.Bytes(), &w); err != nil || w.Header == nil || w.Header.Jar == "" || w.Header.Env == "" ||
-				w.Header.FHIRVersion == "" || w.Header.Policy == "" {
-				return Header{}, nil, fmt.Errorf("%s: line 1 is not a header with jar, env, fhirVersion and policy", path)
+				w.Header.FHIRVersion == "" || w.Header.Policy == "" || w.Header.Protocol == "" {
+				return Header{}, nil, fmt.Errorf("%s: line 1 is not a header with jar, env, fhirVersion, policy and protocol", path)
 			}
 			h = *w.Header
 			continue

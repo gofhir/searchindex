@@ -19,6 +19,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gofhir/searchindex/internal/verdict"
@@ -41,6 +42,13 @@ type Runner struct {
 	// TxCache es el directorio de la caché de terminología; vacío deja la de
 	// validator_cli, fuera del ambiente (mejora del 001c).
 	TxCache string
+	// Workers es cuántas corridas de un archivo corren a la vez; menos de 1
+	// cuenta como 1 (mejora del 001c-2).
+	Workers int
+	// JVMArgs van antes de -jar, p. ej. -Xmx1g (mejora del 001c-2).
+	JVMArgs []string
+	// FileTimeout acota una corrida; cero usa defaultFileTimeout.
+	FileTimeout time.Duration
 }
 
 func runJava(ctx context.Context, args []string) (string, error) {
@@ -101,15 +109,6 @@ func AppendNew(list []string, values ...string) []string {
 	return list
 }
 
-// batchSize bounds the files per JVM run: the paths go on the command line, which the OS limits
-// (about 1 MB on macOS).
-const batchSize = 1000
-
-// batchTimeout bounds one JVM run. validator_cli retries HTTP requests it cannot complete for a
-// long time (it tries to resolve URLs in instances even with -tx n/a); a run that hangs on one
-// must fail rather than wait.
-const batchTimeout = 15 * time.Minute
-
 // Outcome is what validator_cli reported on a set of files.
 type Outcome struct {
 	// Errors are the errors per file.
@@ -127,6 +126,10 @@ type Outcome struct {
 	// Covered are the files validator_cli wrote an outcome for. A file it threw on fatally is
 	// in Exceptions instead.
 	Covered map[string]bool
+	// Failed son los archivos cuya corrida falló por algo que no es del archivo
+	// (la JVM, un timeout, ninguna salida), con el motivo. No son un veredicto
+	// y no se registran (mejora del 001c-2).
+	Failed map[string]string
 }
 
 // Validator validates files and reports what validator_cli said about each: the Runner, or a
@@ -144,23 +147,12 @@ func (o *Outcome) note(file, packages string) {
 	o.Packages = AppendNew(o.Packages, packages)
 }
 
-// Validate validates files. Paths are cleaned absolute paths, and so are the keys. work is a
-// directory for the output file.
-func (r Runner) Validate(ctx context.Context, files []string, work string) (Outcome, error) {
-	o := newOutcome()
-	for start := 0; start < len(files); start += batchSize {
-		if err := r.batch(ctx, files[start:min(start+batchSize, len(files))], work, &o); err != nil {
-			return Outcome{}, err
-		}
-	}
-	return o, nil
-}
-
 // merge adds another run's outcome, on other files, to this one.
 func (o *Outcome) merge(other Outcome) {
 	maps.Copy(o.Errors, other.Errors)
 	maps.Copy(o.Exceptions, other.Exceptions)
 	maps.Copy(o.Covered, other.Covered)
+	maps.Copy(o.Failed, other.Failed)
 	for f, p := range other.FilePackages {
 		o.note(f, p)
 	}
@@ -172,52 +164,148 @@ func (o *Outcome) merge(other Outcome) {
 func newOutcome() Outcome {
 	return Outcome{
 		Errors: map[string][]verdict.Issue{}, Exceptions: map[string]string{},
-		FilePackages: map[string]string{}, Covered: map[string]bool{},
+		FilePackages: map[string]string{}, Covered: map[string]bool{}, Failed: map[string]string{},
 	}
 }
 
-// batch validates files into o. When validator_cli aborts on a file, it records the file as an
-// exception and validates the files left without it.
-func (r Runner) batch(ctx context.Context, files []string, work string, o *Outcome) error {
-	for len(files) > 0 {
-		errs, log, err := r.run(ctx, files, work)
-		parsed, perr := parseLog(log, files)
-		if perr != nil {
-			return perr
-		}
-		for f, l := range parsed.files {
-			if l.exception != "" {
-				o.Exceptions[f] = l.exception
-			}
-		}
-		if m := packageSummary.FindStringSubmatch(log); m != nil {
-			for _, f := range files {
-				o.note(f, m[1])
-			}
-		}
-		if err == nil {
-			for f, is := range errs {
-				o.Errors[f] = is
-			}
-			for _, f := range files { // run checked validator_cli wrote an outcome for each
-				o.Covered[f] = true
-			}
-			return nil
-		}
-		if parsed.culprit == "" || jvmState(parsed.fatal) {
-			// No file was being validated when it aborted (or it did not abort), or the JVM ran
-			// out of memory, which says nothing about the file in flight: nothing to blame, and
-			// nothing to record as that file's outcome.
-			return err
-		}
-		o.Exceptions[parsed.culprit] = "fatal: " + parsed.fatal
-		files = slices.DeleteFunc(slices.Clone(files), func(f string) bool { return f == parsed.culprit })
+// Protocol nombra cómo se juzgó cada veredicto: un recurso por corrida de
+// validator_cli (plan 001c-2). Va en el nombre de la caché y en la cabecera
+// de los veredictos versionados: los juzgados en lote no se reproducen.
+const Protocol = "per-file-1"
+
+// unknownException: validator_cli anunció una excepción durante el archivo
+// sin imprimir cuál.
+const unknownException = "unknown exception (validator_cli printed none)"
+
+// errFileTimeout: la corrida venció su plazo. Es un fallo operativo, no una
+// excepción del archivo (Fable 3 de la ronda 1 del code review del 001c-2).
+var errFileTimeout = errors.New("validator_cli did not finish")
+
+// defaultFileTimeout acota una corrida de un archivo (≈6 s medidos; plan
+// 001c-2 §1.2).
+const defaultFileTimeout = 5 * time.Minute
+
+func (r Runner) workers() int {
+	if r.Workers < 1 {
+		return 1
 	}
-	return nil
+	return r.Workers
+}
+
+// Validate valida cada archivo en su propia corrida de validator_cli, con
+// hasta Workers corridas a la vez (plan 001c-2). validator_cli arrastra estado
+// de un recurso al siguiente dentro de una corrida (anexo A del 001c, punto
+// 3), así que el veredicto de un archivo no puede depender de sus vecinos. Un
+// fallo de la corrida que no es del archivo (la JVM, un timeout, ninguna
+// salida) va a Failed: no es un veredicto.
+func (r Runner) Validate(ctx context.Context, files []string, work string) (Outcome, error) {
+	o := newOutcome()
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, r.workers())
+	for i, f := range files {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			res := r.one(ctx, f, filepath.Join(work, fmt.Sprintf("run-%06d", i)))
+			mu.Lock()
+			defer mu.Unlock()
+			res.into(&o, f)
+		}()
+	}
+	wg.Wait()
+	return o, ctx.Err()
+}
+
+// single es lo que dio la corrida de un archivo.
+type single struct {
+	errs      []verdict.Issue
+	exception string
+	packages  string
+	failed    string
+	covered   bool
+}
+
+func (s single) into(o *Outcome, file string) {
+	if s.failed != "" {
+		o.Failed[file] = s.failed
+		return
+	}
+	if s.covered {
+		o.Covered[file] = true
+		if s.errs != nil {
+			o.Errors[file] = s.errs
+		}
+	}
+	if s.exception != "" {
+		o.Exceptions[file] = s.exception
+	}
+	o.note(file, s.packages)
+}
+
+// one valida un archivo en su propio directorio de trabajo (su -output).
+func (r Runner) one(ctx context.Context, file, dir string) single {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return single{failed: err.Error()}
+	}
+	errs, log, err := r.run(ctx, []string{file}, dir)
+	// Un plazo vencido o un contexto cancelado no dicen nada del archivo. La
+	// corrida pudo terminar bien después de la cancelación (err nulo; ronda 2
+	// del code review, Codex 1 y Fable 1): queda para retomarla.
+	if errors.Is(err, errFileTimeout) {
+		return single{failed: err.Error()}
+	}
+	if cerr := ctx.Err(); cerr != nil {
+		return single{failed: cerr.Error()}
+	}
+	// Un fallo de la máquina no es un veredicto, aunque validator_cli haya
+	// escrito una salida (Codex 1): va a Failed y no se registra.
+	if mark := operational(log, file, dir); mark != "" {
+		return single{failed: "operational failure: " + mark}
+	}
+	var s single
+	if m := packageSummary.FindStringSubmatch(log); m != nil {
+		s.packages = m[1]
+	}
+	parsed, perr := parseLog(log, []string{file})
+	if perr != nil {
+		return single{failed: perr.Error()}
+	}
+	if err == nil {
+		s.errs, s.covered = errs[file], true
+		if fl := parsed.files[file]; fl != nil && fl.exception != "" {
+			s.exception = fl.exception // lanzó y siguió: sus errores pueden estar incompletos
+		}
+		// Una excepción fatal durante el archivo también es suya aunque haya
+		// salida (ronda 2, Fable 2), y también cuando validator_cli no imprimió
+		// su clase (ronda 3, Fable 3): el archivo no quedó juzgado limpio.
+		if parsed.culprit == file {
+			switch {
+			case parsed.fatal != "":
+				s.exception = "fatal: " + parsed.fatal
+			case s.exception == "":
+				s.exception = "fatal: " + unknownException
+			}
+		}
+		return s
+	}
+	// Abortó: la excepción es del único archivo de la corrida. Las del estado
+	// de la máquina (memoria, disco) ya salieron arriba, por operational.
+	if parsed.culprit == file && parsed.fatal != "" {
+		s.exception = "fatal: " + parsed.fatal
+		return s
+	}
+	return single{failed: err.Error()}
 }
 
 func (r Runner) run(ctx context.Context, files []string, work string) (map[string][]verdict.Issue, string, error) {
-	ctx, cancel := context.WithTimeout(ctx, batchTimeout)
+	timeout := r.FileTimeout
+	if timeout <= 0 {
+		timeout = defaultFileTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	out := filepath.Join(work, "hl7-output.json") // validator_cli picks the format from the extension
 	_ = os.Remove(out)
@@ -230,6 +318,7 @@ func (r Runner) run(ctx context.Context, files []string, work string) (map[strin
 		}
 		args = append(args, "-Duser.home="+r.Home)
 	}
+	args = append(args, r.JVMArgs...)
 	args = append(args, "-jar", r.Jar, "-version", r.Version, "-tx", "n/a", "-output", out)
 	// Mejora del 001c (plan §3.3): sin red (el home trae los packages
 	// fijados) y con la caché de terminología dentro del ambiente.
@@ -243,8 +332,8 @@ func (r Runner) run(ctx context.Context, files []string, work string) (map[strin
 	}
 	log, runErr := run(ctx, append(args, files...))
 	if ctx.Err() == context.DeadlineExceeded {
-		return nil, log, fmt.Errorf("validator_cli did not finish %d files in %s (hung on a network request?)\n%s",
-			len(files), batchTimeout, tail(log, 20))
+		return nil, log, fmt.Errorf("%w: %d files in %s (hung on a network request?)\n%s",
+			errFileTimeout, len(files), timeout, tail(log, 20))
 	}
 	errs, covered, err := Read(out)
 	if err != nil {
@@ -300,10 +389,21 @@ type parsedLog struct {
 //
 // An abort is charged to a file only if validator_cli had not finished it; one after the last
 // file finished (writing the output, say) belongs to no file.
-// jvmState reports whether an abort comes from the JVM's own state, not from the file it was
-// validating.
-func jvmState(fatal string) bool {
-	return strings.Contains(fatal, "java.lang.OutOfMemoryError")
+// operationalMarks: señales en el log de un fallo de la máquina (memoria,
+// disco, E/S), no del recurso. Mejora del 001c-2 (Codex 1 y 2 de la ronda 1
+// del code review): antes solo se reconocía la falta de memoria, y además
+// solo cuando la corrida abortaba.
+var operationalMarks = regexp.MustCompile(`java\.lang\.OutOfMemoryError|No space left on device|\bjava\.io\.[A-Za-z]*Exception\b`)
+
+// operational devuelve la señal de un fallo de la máquina en el log, o "".
+// Las rutas que el runner le pasó a validator_cli (el archivo y su directorio
+// de trabajo) no cuentan: un archivo llamado como una excepción no es un
+// fallo de la máquina (ronda 2 del code review, Codex 2).
+func operational(log string, paths ...string) string {
+	for _, p := range paths {
+		log = strings.ReplaceAll(log, p, "")
+	}
+	return operationalMarks.FindString(log)
 }
 
 func parseLog(log string, files []string) (parsedLog, error) {

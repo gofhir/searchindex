@@ -21,5 +21,25 @@
       "4.0.1",
       "4.3.0"
     ]
+  },
+  {
+    "messageId": "UNABLE_TO_INFER_CODESYSTEM",
+    "pattern": "^The System URI could not be determined for the code '[^']+' in the ValueSet 'http://hl7\\.org/fhir/ValueSet/mimetypes\\|5\\.0\\.0'$",
+    "reason": "validator_cli 7.0.2 fails the second check of the same code against mimetypes within one run, even inside one resource (repro: a Measure with its group duplicated; the first group passes, the second fails). A code that is really not a media type gives no error offline (validator_cli does not check urn:ietf:bcp:13 with -tx n/a), so this message only comes from the defect; it marks the judgement incomplete (ADR-004). Plan 001c-2 §5; issue draft: plan 001c, anexo A, item 3.",
+    "repro": "repro/mimetypes-repeat.json",
+    "issue": "draft: docs/plans/001c-validez-hl7.md, anexo A, item 3",
+    "fhirVersions": [
+      "5.0.0"
+    ]
+  },
+  {
+    "messageId": "Terminology_TX_NoValid_16",
+    "pattern": "^The value provided \\('[^']+'\\) was not found in the value set 'Mime Types' \\(http://hl7\\.org/fhir/ValueSet/mimetypes\\|5\\.0\\.0\\)( specified in an additional binding)?, and a code is required from this value set  \\(error message = The System URI could not be determined for the code '[^']+' in the ValueSet 'http://hl7\\.org/fhir/ValueSet/mimetypes\\|5\\.0\\.0'; The provided code '#[^']+' was not found in the value set 'http://hl7\\.org/fhir/ValueSet/mimetypes\\|5\\.0\\.0'\\)$",
+    "reason": "validator_cli 7.0.2 fails the second check of the same code against mimetypes within one run, even inside one resource (repro: a Measure with its group duplicated; the first group passes, the second fails). A code that is really not a media type gives no error offline (validator_cli does not check urn:ietf:bcp:13 with -tx n/a), so this message only comes from the defect; it marks the judgement incomplete (ADR-004). Plan 001c-2 §5; issue draft: plan 001c, anexo A, item 3.",
+    "repro": "repro/mimetypes-repeat.json",
+    "issue": "draft: docs/plans/001c-validez-hl7.md, anexo A, item 3",
+    "fhirVersions": [
+      "5.0.0"
+    ]
   }
 ]

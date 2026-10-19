@@ -15,6 +15,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/gofhir/searchindex/internal/verdict"
 )
@@ -67,8 +68,13 @@ func envKey(env, key string) string { return env + "\x00" + key }
 // validator_cli runs with ("" for the real home).
 func CachePath(dir, jarID, version, home string) string {
 	h := sha256.Sum256([]byte(home))
-	return filepath.Join(dir, fmt.Sprintf("hl7-%s-%s-%s.jsonl", jarID, version, hex.EncodeToString(h[:])[:8]))
+	// Mejora del 001c-2: el protocolo va en el nombre (veredictos de lote fuera).
+	return filepath.Join(dir, fmt.Sprintf("hl7-%s-%s-%s-%s.jsonl", jarID, version, hex.EncodeToString(h[:])[:8], Protocol))
 }
+
+// chunkSize: cuántos archivos se validan antes de registrarlos (mejora del
+// 001c-2: un fallo pierde a lo sumo un tramo).
+const chunkSize = 64
 
 // JarID is the first 12 hex digits of the jar's SHA-256: which validator_cli build ran.
 func JarID(jar string) (string, error) {
@@ -190,25 +196,41 @@ func (c *Cache) Validate(ctx context.Context, files []string, work string) (Outc
 	if c.Runner == nil {
 		return Outcome{}, fmt.Errorf("%s (%d files, first %s): %w", c.path, len(misses), misses[0], ErrNotRecorded)
 	}
-	// One JVM batch at a time, recorded as it ends: a batch that fails later (a timeout, an
-	// abort with no file to blame) does not take the finished ones with it, and a rerun resumes.
+	// Mejora del 001c-2: se registra por tramos chicos a medida que terminan, y
+	// un archivo cuya corrida falló (Failed) no se registra ni se da por
+	// juzgado: Validate lo informa al final, y la corrida siguiente lo retoma.
 	got := newOutcome()
-	for start := 0; start < len(misses); start += batchSize {
-		chunk := misses[start:min(start+batchSize, len(misses))]
-		part, err := c.Runner.Validate(ctx, chunk, work)
-		if err != nil {
-			return Outcome{}, err
-		}
-		// A file the oracle gave no outcome for is not valid: it was not judged.
+	var failed []string
+	for start := 0; start < len(misses); start += chunkSize {
+		chunk := misses[start:min(start+chunkSize, len(misses))]
+		part, runErr := c.Runner.Validate(ctx, chunk, work)
+		var judged []string
 		for _, f := range chunk {
-			if !part.Covered[f] && part.Exceptions[f] == "" {
-				return Outcome{}, fmt.Errorf("the oracle gave no outcome for %s", f)
+			switch {
+			case part.Failed[f] != "":
+				failed = append(failed, filepath.Base(f)+": "+part.Failed[f])
+			case !part.Covered[f] && part.Exceptions[f] == "":
+				// A file the oracle gave no outcome for is not valid: it was not judged.
+				// Con la corrida cancelada es lo esperado: se retoma después.
+				if runErr == nil {
+					return Outcome{}, fmt.Errorf("the oracle gave no outcome for %s", f)
+				}
+			default:
+				judged = append(judged, f)
 			}
 		}
-		if err := c.record(chunk, keys, part); err != nil {
+		if err := c.record(judged, keys, part); err != nil {
 			return Outcome{}, err
 		}
+		// Lo terminado ya quedó registrado; recién ahora se propaga la
+		// cancelación (Codex 3 de la ronda 1 del code review del 001c-2).
+		if runErr != nil {
+			return Outcome{}, runErr
+		}
 		got.merge(part)
+	}
+	if len(failed) > 0 {
+		return Outcome{}, fmt.Errorf("%d runs failed and were not recorded (rerun to resume): %s", len(failed), strings.Join(failed[:min(5, len(failed))], "; "))
 	}
 	// What was just validated is answered from the validation itself.
 	for _, f := range misses {

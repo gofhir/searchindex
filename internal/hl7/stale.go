@@ -15,7 +15,7 @@ import (
 // cabecera se verifica aparte, con CheckSummary.
 func Stale(want, h Header, lines map[string]Line, current map[string]string) []string {
 	var out []string
-	if h.Jar != want.Jar || h.Env != want.Env || h.FHIRVersion != want.FHIRVersion || h.Policy != want.Policy {
+	if h.Jar != want.Jar || h.Env != want.Env || h.FHIRVersion != want.FHIRVersion || h.Policy != want.Policy || h.Protocol != want.Protocol {
 		out = append(out, fmt.Sprintf("header %+v does not match the pinned environment %+v", h, want))
 	}
 	for k, hash := range current {

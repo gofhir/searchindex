@@ -10,10 +10,10 @@ import (
 // TestStale: el archivo de veredictos coincide con la población y el
 // ambiente, o se dice qué falta (plan 001c §3.4). Casos escritos a mano.
 func TestStale(t *testing.T) {
-	want := Header{Jar: "j", Env: "e", FHIRVersion: "4.0.1", Policy: "p"}
+	want := Header{Jar: "j", Env: "e", FHIRVersion: "4.0.1", Policy: "p", Protocol: "q"}
 	lines := map[string]Line{"A/A": {Key: "A/A", Hash: "1"}, "B/B": {Key: "B/B", Hash: "2"}}
 	current := map[string]string{"A/A": "1", "B/B": "2"}
-	if s := Stale(want, Header{Jar: "j", Env: "e", FHIRVersion: "4.0.1", Policy: "p", Packages: "x"}, lines, current); len(s) != 0 {
+	if s := Stale(want, Header{Jar: "j", Env: "e", FHIRVersion: "4.0.1", Policy: "p", Packages: "x", Protocol: "q"}, lines, current); len(s) != 0 {
 		t.Fatalf("matching file reported stale: %v", s)
 	}
 	cases := map[string]struct {
@@ -21,13 +21,16 @@ func TestStale(t *testing.T) {
 		current map[string]string
 		want    string
 	}{
-		"other jar":     {Header{Jar: "x", Env: "e", FHIRVersion: "4.0.1", Policy: "p"}, current, "header"},
-		"other env":     {Header{Jar: "j", Env: "x", FHIRVersion: "4.0.1", Policy: "p"}, current, "header"},
-		"other version": {Header{Jar: "j", Env: "e", FHIRVersion: "5.0.0", Policy: "p"}, current, "header"},
+		"other jar":     {Header{Jar: "x", Env: "e", FHIRVersion: "4.0.1", Policy: "p", Protocol: "q"}, current, "header"},
+		"other env":     {Header{Jar: "j", Env: "x", FHIRVersion: "4.0.1", Policy: "p", Protocol: "q"}, current, "header"},
+		"other version": {Header{Jar: "j", Env: "e", FHIRVersion: "5.0.0", Policy: "p", Protocol: "q"}, current, "header"},
 		// Codex 2: otras divergencias clasifican distinto.
-		"other policy": {Header{Jar: "j", Env: "e", FHIRVersion: "4.0.1", Policy: "x"}, current, "header"},
+		"other policy": {Header{Jar: "j", Env: "e", FHIRVersion: "4.0.1", Policy: "x", Protocol: "q"}, current, "header"},
 		// Fable R2-1: un archivo de antes de Policy.
-		"empty policy":    {Header{Jar: "j", Env: "e", FHIRVersion: "4.0.1"}, current, "header"},
+		"empty policy": {Header{Jar: "j", Env: "e", FHIRVersion: "4.0.1", Protocol: "q"}, current, "header"},
+		// Ronda 2 del code review del 001c-2 (Fable 3): veredictos de otro protocolo.
+		"other protocol":  {Header{Jar: "j", Env: "e", FHIRVersion: "4.0.1", Policy: "p", Protocol: "batch"}, current, "header"},
+		"empty protocol":  {Header{Jar: "j", Env: "e", FHIRVersion: "4.0.1", Policy: "p"}, current, "header"},
 		"changed content": {want, map[string]string{"A/A": "9", "B/B": "2"}, "A/A (changed)"},
 		"new instance":    {want, map[string]string{"A/A": "1", "B/B": "2", "C/C": "3"}, "C/C (no verdict)"},
 		"pruned instance": {want, map[string]string{"A/A": "1"}, "B/B (no longer generated)"},

@@ -252,3 +252,8 @@ Está en inglés, como en el repo destino. El texto queda tal como se redactó.
 > It reproduces with `-version 4.0.1`, `4.3.0` and `5.0.0`. Expected: an error or warning saying the ValueSet could not be resolved.
 >
 > Found while validating generated test instances for gofhir/searchindex.
+>
+> ### 3. Repeating a mimetypes code poisons the validation session
+>
+> Within one run, the first time a code is checked again against `http://hl7.org/fhir/ValueSet/mimetypes`, it fails, and from then on every `urn:ietf:bcp:13` and `urn:ietf:bcp:47` code in the run fails too. It happens inside a single resource. A Measure with `group[0].population[0].criteria.language = text/cql` passes, but with that group duplicated, `group[1]` gets `UNABLE_TO_INFER_CODESYSTEM` and `Terminology_TX_NoValid_16`, `-version 5.0.0 -tx n/a -no-http-access`. It also happens across files of the same run. Repeating `image/png` or `en` does not trigger it, and it does not appear with `-version 4.0.1`. Expected: the same code gets the same verdict every time.
+

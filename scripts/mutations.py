@@ -78,7 +78,7 @@ muts = {
  "H3-exception-keeps-verdict": [("internal/hl7/judge.go", '	case exception != "":', '	case false:')],
  "H4-divergence-suppresses-error": [("internal/hl7/judge.go", '	case unexplained > 0:', '	case unexplained > 0 && !j.Incomplete:')],
  "H5-unanchored-pattern": [("internal/hl7/judge.go", 'case !strings.HasPrefix(d.Pattern, "^") || !strings.HasSuffix(d.Pattern, "$"):', 'case (!strings.HasPrefix(d.Pattern, "^") || !strings.HasSuffix(d.Pattern, "$")) && false:')],
- "H6-header-not-compared": [("internal/hl7/stale.go", 'if h.Jar != want.Jar || h.Env != want.Env || h.FHIRVersion != want.FHIRVersion || h.Policy != want.Policy {', 'if h.Policy != want.Policy {')],
+ "H6-header-not-compared": [("internal/hl7/stale.go", 'if h.Jar != want.Jar || h.Env != want.Env || h.FHIRVersion != want.FHIRVersion || h.Policy != want.Policy || h.Protocol != want.Protocol {', 'if h.Policy != want.Policy || h.Protocol != want.Protocol {')],
  "H7-prune-ignored": [("internal/hl7/stale.go", 'out = append(out, k+" (no longer generated)")', '_ = k')],
  "H8-unpinned-package-accepted": [("internal/hl7/env.go", 'return fmt.Errorf("validator_cli loaded %s, which is not pinned", id)', 'continue')],
  "H9-sha-not-verified": [("internal/hl7/env.go", '		if sum != p.SHA256 {', '		if sum != p.SHA256 && false {')],
@@ -88,22 +88,37 @@ muts = {
  "H13-verdict-file-unsorted-accepted": [("internal/hl7/verdicts.go", 'case l.Key <= prev:', 'case l.Key <= prev && false:')],
  "H14-read-accepts-issueless-outcome": [("internal/hl7/hl7.go", '		if len(oo.Issue) == 0 {', '		if len(oo.Issue) == 0 && false {')],
  "H15-read-accepts-issue-without-code": [("internal/hl7/hl7.go", '			if i.Code == "" {', '			if i.Code == "" && false {')],
- "H16-policy-not-compared": [("internal/hl7/stale.go", ' || h.Policy != want.Policy {', ' {')],
+ "H16-policy-not-compared": [("internal/hl7/stale.go", ' || h.Policy != want.Policy || h.Protocol != want.Protocol {', ' || h.Protocol != want.Protocol {')],
  "H17-batch-env-not-checked": [("internal/hl7/stale.go", '		if got := o.FilePackages[f]; got != summary {', '		if got := o.FilePackages[f]; got != summary && false {')],
  "H18-home-not-rebuilt": [("internal/hl7/env.go", '	if err := os.RemoveAll(filepath.Join(home, ".fhir", "packages")); err != nil {', '	if err := os.RemoveAll(filepath.Join(home, ".fhir", "no-such-dir")); err != nil {')],
  "H19-class-not-checked-against-errors": [("internal/hl7/verdicts.go", '		if err := consistent(l); err != nil {', '		if err := consistent(l); err != nil && false {')],
  "H20-infra-exception-swallowed": [("internal/hl7/hl7.go", '				p.fatal = strings.TrimSpace(m[1])\n\t\t\t}\n\t\t}', '				p.fatal = strings.TrimSpace(m[1])\n\t\t\t\tcontinue\n\t\t\t}\n\t\t}')],
- "H21-header-without-policy-accepted": [("internal/hl7/verdicts.go", '||\n\t\t\t\tw.Header.FHIRVersion == "" || w.Header.Policy == "" {', ' {')],
+ "H21-header-without-policy-accepted": [("internal/hl7/verdicts.go", '||\n\t\t\t\tw.Header.FHIRVersion == "" || w.Header.Policy == "" || w.Header.Protocol == "" {', ' || w.Header.Protocol == "" {')],
+ "Q15-header-without-protocol-accepted": [("internal/hl7/verdicts.go", ' || w.Header.Protocol == "" {', ' {')],
  "H22-cache-replays-entry-without-packages": [("internal/hl7/cache.go", '	if ok && e.Packages == "" {', '	if ok && e.Packages == "" && false {')],
  "H23-policy-hash-ignores-message-id": [("internal/hl7/stale.go", 'fmt.Fprintf(h, "%s\\x00%s\\x00%v\\n", d.MessageID, d.Pattern, d.FHIRVersions)', 'fmt.Fprintf(h, "%s\\x00%v\\n", d.Pattern, d.FHIRVersions)')],
- "H24-stale-accepts-empty-policy": [("internal/hl7/stale.go", ' || h.Policy != want.Policy {', ' || (h.Policy != "" && h.Policy != want.Policy) {')],
+ "H24-stale-accepts-empty-policy": [("internal/hl7/stale.go", ' || h.Policy != want.Policy || ', ' || (h.Policy != "" && h.Policy != want.Policy) || ')],
+ "Q1-runs-share-output": [("internal/hl7/hl7.go", 'res := r.one(ctx, f, filepath.Join(work, fmt.Sprintf("run-%06d", i)))', 'res := r.one(ctx, f, filepath.Join(work, fmt.Sprintf("run-%06d", i*0)))')],
+ "Q2-pool-without-limit": [("internal/hl7/hl7.go", '	sem := make(chan struct{}, r.workers())', '	sem := make(chan struct{}, len(files)+1)')],
+ "Q4-no-output-counted-valid": [("internal/hl7/hl7.go", '	return single{failed: err.Error()}\n}', '	return single{covered: true}\n}')],
+ "Q5-cache-records-failed-runs": [("internal/hl7/cache.go", '			case part.Failed[f] != "":', '			case part.Failed[f] != "" && false:')],
+ "Q6-cache-without-protocol": [("internal/hl7/cache.go", 'hex.EncodeToString(h[:])[:8], Protocol))', 'hex.EncodeToString(h[:])[:8], ""))')],
+ "Q7-operational-failure-ignored": [("internal/hl7/hl7.go", '	if mark := operational(log, file, dir); mark != "" {', '	if mark := operational(log, file, dir); mark != "" && false {')],
+ "Q8-cancel-before-recording": [("internal/hl7/cache.go", '		part, runErr := c.Runner.Validate(ctx, chunk, work)\n', '		part, runErr := c.Runner.Validate(ctx, chunk, work)\n\t\tif runErr != nil {\n\t\t\treturn Outcome{}, runErr\n\t\t}\n')],
+ "Q9-two-files-per-run": [("internal/hl7/hl7.go", '	errs, log, err := r.run(ctx, []string{file}, dir)', '	errs, log, err := r.run(ctx, []string{file, file}, dir)')],
+ "Q10-timeout-blamed-on-file": [("internal/hl7/hl7.go", '	if errors.Is(err, errFileTimeout) {', '	if false {')],
+ "Q11-cancel-after-healthy-run-judged": [("internal/hl7/hl7.go", '	if cerr := ctx.Err(); cerr != nil {', '	if cerr := ctx.Err(); cerr != nil && err != nil {')],
+ "Q12-file-name-taken-as-operational": [("internal/hl7/hl7.go", '		log = strings.ReplaceAll(log, p, "")', '		_ = p')],
+ "Q13-fatal-class-with-output-lost": [("internal/hl7/hl7.go", '\t\t\tcase parsed.fatal != "":', '\t\t\tcase false:')],
+ "Q16-announced-exception-without-class-dropped": [("internal/hl7/hl7.go", '\t\t\tcase s.exception == "":', '\t\t\tcase false:')],
+ "Q14-stale-ignores-protocol": [("internal/hl7/stale.go", ' || h.Protocol != want.Protocol {', ' {')],
  "W1-urn-type-not-resource-plus-X8": [("internal/gen/build.go", '		r[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, true)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)', '		if b.edge == EdgeReferenceURNType {\n\t\t\ttarget = "http://example.org/gen/" + pathHash(loc)\n\t\t}\n\t\tr[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, b.edge != EdgeReferenceURNType)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)'), ("adr001.go", 'r.Kind != KindContained && r.Kind != KindUnknown {', 'r.Kind != KindContained && r.Kind != KindUnknown && r.Kind != KindURN {')],
  "W2-urn-type-not-resource": [("internal/gen/build.go", '		r[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, true)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)', '		if b.edge == EdgeReferenceURNType {\n\t\t\ttarget = "http://example.org/gen/" + pathHash(loc)\n\t\t}\n\t\tr[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, b.edge != EdgeReferenceURNType)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)')],
  "W3-singleton-path-adds-entry": [("extractor.go", '		res.warn(sp, "evaluation error: "+err.Error())\n\t\treturn', '		res.warn(sp, "evaluation error: "+err.Error())\n\t\tres.Index.addToken(sp.Code, Token{Code: "x"})\n\t\treturn')],
  "W4-edgeat-parent": [("internal/gen/build.go", '		defer func() { b.edge, b.edgeAt = "", "" }()\n\t\tb.edgeAt = loc\n\t\tb.edgeIndex++', '		defer func() { b.edge, b.edgeAt = "", "" }()\n\t\tb.edgeAt = loc[:strings.LastIndex(loc, ".")]\n\t\tb.edgeIndex++')],
 }
 
-ORACLES = "TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm|TestJudgeFixture|TestLoadDivergencesRejects|TestForVersion|TestIdentity|TestParseCoreManifest|TestCoreOfOfficialPackages|TestReadIsStrict|TestReadKeepsRawLocation|TestVerdictsRoundTrip|TestReadVerdictsRejects|TestParsePinnedPackages|TestEnvHash|TestBuildHome|TestCheckSummary|TestStale|TestLines|TestParseLog|TestHL7Verdicts|TestPolicyHash|TestCache"
+ORACLES = "TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm|TestJudgeFixture|TestLoadDivergencesRejects|TestForVersion|TestIdentity|TestParseCoreManifest|TestCoreOfOfficialPackages|TestReadIsStrict|TestReadKeepsRawLocation|TestVerdictsRoundTrip|TestReadVerdictsRejects|TestParsePinnedPackages|TestEnvHash|TestBuildHome|TestCheckSummary|TestStale|TestLines|TestParseLog|TestHL7Verdicts|TestPolicyHash|TestCache|TestRunner|TestReview"
 
 
 def failed(out):
@@ -112,6 +127,11 @@ def failed(out):
 
 def main():
     only = sys.argv[1:]
+    # Antes de la línea base, que tarda: un id mal escrito falla al tiro
+    # (ronda final del code review del 001c-2, Fable 1).
+    unknown = [o for o in only if not any(n.split("-")[0] == o for n in muts)]
+    if unknown:
+        sys.exit("unknown mutation ids (use the prefix, e.g. Q6): " + ", ".join(unknown))
     env = dict(os.environ, SEARCHINDEX_PACKAGES=os.path.join(R, ".cache/packages"))
     rows, undetected = [], []
     # Línea base: sin mutar, los oráculos corren y pasan; si no, todo FAIL

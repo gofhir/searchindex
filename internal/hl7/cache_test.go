@@ -440,10 +440,11 @@ func TestCacheDoesNotRecordUnscopedOutcomes(t *testing.T) {
 }
 
 // Each batch is recorded as it ends: a later batch that fails keeps the finished ones.
+// Mejora del 001c-2: los tramos de la caché son de chunkSize archivos.
 func TestCacheKeepsFinishedBatches(t *testing.T) {
 	dir := t.TempDir()
 	var files []string
-	for i := range batchSize + 1 {
+	for i := range chunkSize + 1 {
 		files = append(files, writeFile(t, dir, fmt.Sprintf("f%04d.json", i), fmt.Sprintf(`{"resourceType":"Basic","id":"b%d"}`, i)))
 	}
 	c, err := OpenCache(filepath.Join(dir, "cache.jsonl"), &fakeRunner{env: "env", failOn: 2})
@@ -454,8 +455,8 @@ func TestCacheKeepsFinishedBatches(t *testing.T) {
 	if _, err := c.Validate(context.Background(), files, dir); err == nil {
 		t.Fatal("the second batch failed, and Validate did not say so")
 	}
-	if c.Entries() != batchSize {
-		t.Fatalf("%d entries recorded, want the %d of the first batch", c.Entries(), batchSize)
+	if c.Entries() != chunkSize {
+		t.Fatalf("%d entries recorded, want the %d of the first batch", c.Entries(), chunkSize)
 	}
 }
 

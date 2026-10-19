@@ -168,8 +168,9 @@ func TestRunnerRetriesWithoutTheFileThatCrashed(t *testing.T) {
 	if !o.Covered[a] || !o.Covered[c] || o.Covered[b] {
 		t.Errorf("covered = %v, want a and c, not b", o.Covered)
 	}
-	if calls != 2 {
-		t.Errorf("%d runs, want 2: one aborted, one without the culprit", calls)
+	// Mejora del 001c-2: un archivo por corrida, así que tres corridas.
+	if calls != 3 {
+		t.Errorf("%d runs, want 3: one per file", calls)
 	}
 }
 
@@ -182,8 +183,10 @@ func TestRunnerFailsOnACrashNoFileExplains(t *testing.T) {
 		calls++
 		return "  Validate " + a + "\nValidate Basic against x|\n 00:00.010\nException in thread \"main\" java.lang.OutOfMemoryError\n", errors.New("exit status 1")
 	}}
-	if _, err := r.Validate(context.Background(), []string{a}, dir); err == nil {
-		t.Fatal("a crash after the last file finished was not an error")
+	// Mejora del 001c-2: un fallo de la JVM no es del archivo: va a Failed.
+	o, err := r.Validate(context.Background(), []string{a}, dir)
+	if err != nil || o.Failed[a] == "" || o.Exceptions[a] != "" || o.Covered[a] {
+		t.Fatalf("err %v, outcome %+v: want an operational failure only", err, o)
 	}
 	if calls != 1 {
 		t.Errorf("%d runs: it retried without anyone to blame", calls)
@@ -229,9 +232,10 @@ func TestRunnerDoesNotBlameAFileForTheJVM(t *testing.T) {
 	r := Runner{Jar: "x.jar", Version: "4.0.1", exec: func(context.Context, []string) (string, error) {
 		return "  Validate " + a + "\nException in thread \"main\" java.lang.OutOfMemoryError: Java heap space\n", errors.New("exit status 1")
 	}}
+	// Mejora del 001c-2: el fallo queda en Failed, sin culpar al archivo.
 	o, err := r.Validate(context.Background(), []string{a}, dir)
-	if err == nil || o.Exceptions[a] != "" {
-		t.Fatalf("err %v, exceptions %v: want the run to fail with no file blamed", err, o.Exceptions)
+	if err != nil || o.Exceptions[a] != "" || o.Failed[a] == "" {
+		t.Fatalf("err %v, exceptions %v, failed %v: want the run to fail with no file blamed", err, o.Exceptions, o.Failed)
 	}
 }
 

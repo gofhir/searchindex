@@ -1,0 +1,1 @@
+{"resourceType": "Measure", "id": "c", "status": "draft", "group": [{"population": [{"criteria": {"language": "text/cql", "expression": "x"}}], "stratifier": [{"criteria": {"language": "text/fhirpath", "expression": "y"}}]}, {"population": [{"criteria": {"language": "text/cql", "expression": "x"}}], "stratifier": [{"criteria": {"language": "text/fhirpath", "expression": "y"}}]}]}

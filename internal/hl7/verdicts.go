@@ -32,8 +32,37 @@ type Line struct {
 	Hash string `json:"hash"` // SHA-256 del JSON de la instancia
 	Judgement
 	// Errors: las identidades de sus errores (message-id, o el texto
-	// normalizado si no hay), ordenadas y sin duplicados.
-	Errors []string `json:"errors,omitempty"`
+	// normalizado si no hay), ordenadas y sin duplicados, cada una con sus
+	// ubicaciones (plan 001d §3.2).
+	Errors []ErrorAt `json:"errors,omitempty"`
+}
+
+// ErrorAt es una identidad de error y las ubicaciones, con índices, donde el
+// validador la dio: la location de cada issue y sus also. La ruta sin
+// índices se calcula solo para agrupar.
+type ErrorAt struct {
+	ID string   `json:"id"`
+	At []string `json:"at"`
+}
+
+// mergeErrors junta las ubicaciones de una identidad repetida y ordena
+// identidades y ubicaciones, sin duplicados.
+func mergeErrors(es []ErrorAt) []ErrorAt {
+	if len(es) == 0 {
+		return nil
+	}
+	at := map[string][]string{}
+	for _, e := range es {
+		at[e.ID] = append(at[e.ID], e.At...)
+	}
+	out := make([]ErrorAt, 0, len(at))
+	for id, locs := range at {
+		locs = slices.Clone(locs)
+		slices.Sort(locs)
+		out = append(out, ErrorAt{ID: id, At: slices.Compact(locs)})
+	}
+	slices.SortFunc(out, func(a, b ErrorAt) int { return strings.Compare(a.ID, b.ID) })
+	return out
 }
 
 // WriteVerdicts escribe la cabecera y las líneas ordenadas por clave, con las
@@ -42,9 +71,7 @@ type Line struct {
 func WriteVerdicts(path string, h Header, lines []Line) error {
 	ls := slices.Clone(lines)
 	for i := range ls {
-		e := slices.Clone(ls[i].Errors)
-		slices.Sort(e)
-		ls[i].Errors = slices.Compact(e)
+		ls[i].Errors = mergeErrors(ls[i].Errors)
 	}
 	slices.SortFunc(ls, func(a, b Line) int { return strings.Compare(a.Key, b.Key) })
 	for i := 1; i < len(ls); i++ {
@@ -127,19 +154,35 @@ func ReadVerdicts(path string) (Header, map[string]Line, error) {
 // consistent: la clase de una línea concuerda con sus identidades (ronda 1
 // del code review, Fable H2). Inválida si y solo si tiene un error que no
 // explica una divergencia; incompleta si y solo si tiene alguna explicada; sin
-// veredicto, sin identidades.
+// veredicto, sin identidades. Cada identidad tiene ubicaciones, y unas y otras
+// van ordenadas y sin repetir.
 func consistent(l Line) error {
 	unexplained, div := 0, 0
-	for _, e := range l.Errors {
-		if strings.HasPrefix(e, divergencePrefix) {
+	for i, e := range l.Errors {
+		switch {
+		case e.ID == "":
+			return errors.New("an error with an empty identity")
+		case i > 0 && e.ID <= l.Errors[i-1].ID:
+			return fmt.Errorf("identity %s is repeated or out of order", e.ID)
+		case len(e.At) == 0:
+			return fmt.Errorf("%s has no location", e.ID)
+		}
+		for j := 1; j < len(e.At); j++ {
+			if e.At[j] <= e.At[j-1] {
+				return fmt.Errorf("the locations of %s are repeated or out of order", e.ID)
+			}
+		}
+		if strings.HasPrefix(e.ID, divergencePrefix) {
 			div++
 		} else {
 			unexplained++
 		}
 	}
 	switch {
-	case l.Class == ClassNoVerdict && (len(l.Errors) > 0 || l.Incomplete):
-		return errors.New("a no-verdict line has errors or is incomplete")
+	// Sin veredicto, incomplete dice que una divergencia declarada explica la
+	// excepción (ADR-004 §3); los errores no se registran.
+	case l.Class == ClassNoVerdict && len(l.Errors) > 0:
+		return errors.New("a no-verdict line has errors")
 	case l.Class == ClassNoVerdict:
 		return nil
 	case (l.Class == ClassInvalid) != (unexplained > 0):

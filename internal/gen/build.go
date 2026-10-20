@@ -14,6 +14,9 @@ type variant struct {
 	lists  bool // las listas con varios ítems (un código o un destino por ítem)
 	forms  bool // las formas alternativas de referencias y códigos (plan 001b H10)
 	edges  bool // los bordes de la ADR-001 que las demás variantes no escriben (plan 001b-2 M1)
+	// unsourced: los opcionales con binding required sin ningún código, que
+	// las demás variantes no escriben (plan 001d C9).
+	unsourced bool
 }
 
 type builder struct {
@@ -21,15 +24,21 @@ type builder struct {
 	hints      Hints
 	v          variant
 	nodes      []Node
-	maxChoices int    // el máximo de tipos de un elemento [x] visto
-	maxTargets int    // el máximo de destinos de una referencia que no se repite
-	contained  []any  // recursos contenidos que pide la variante de formas
-	formIndex  int    // rota las formas de referencia
-	edgeIndex  int    // rota los bordes de coding de la variante de bordes
-	identIndex int    // rota los bordes de Identifier
-	refIndex   int    // rota los bordes de Reference
-	edge       string // la clase de borde que se está escribiendo
-	edgeAt     string // la ubicación del elemento que tiene esa forma
+	maxChoices int             // el máximo de tipos de un elemento [x] visto
+	maxTargets int             // el máximo de destinos de una referencia que no se repite
+	contained  []any           // recursos contenidos que pide la variante de formas
+	formIndex  int             // rota las formas de referencia
+	edgeIndex  int             // rota los bordes de coding de la variante de bordes
+	skipped    map[string]bool // ubicaciones de los opcionales sin código omitidos (C9)
+	unbounded  int             // > 0: los opcionales van hasta hardDepth (completar un obligatorio)
+	identIndex int             // rota los bordes de Identifier
+	refIndex   int             // rota los bordes de Reference
+	root       string          // el tipo del recurso, para ubicar los contenidos
+	// mandatoryRoot: en la raíz, solo los elementos obligatorios (un
+	// recurso contenido, C12); debajo, la profundidad de siempre.
+	mandatoryRoot bool
+	edge          string // la clase de borde que se está escribiendo
+	edgeAt        string // la ubicación del elemento que tiene esa forma
 	// inList: se está llenando un ítem de una lista ya multiplicada. Solo la
 	// lista más externa se multiplica, como en el mutator: multiplicar las
 	// anidadas explota (Questionnaire.item.item llegó a 5,1 M de nodos).
@@ -38,8 +47,9 @@ type builder struct {
 
 // Instances genera las instancias de un tipo de recurso: la base, una por
 // cada tipo k de los elementos [x], una por cada destino k de las referencias
-// que no se repiten, la de listas y la de formas. El orden y el contenido son
-// deterministas.
+// que no se repiten, la de listas, la de formas, la de bordes y, por cada
+// tipo k que omitió elementos sin código, una _unsourced (C9). El orden y el
+// contenido son deterministas.
 func (g *Generator) Instances(resourceType string, hints Hints) ([]Instance, error) {
 	sd, ok := g.sds[resourceType]
 	if !ok || sd.Kind != kindResource {
@@ -47,9 +57,14 @@ func (g *Generator) Instances(resourceType string, hints Hints) ([]Instance, err
 	}
 	base, b := g.build(sd, hints, variant{name: resourceType})
 	out := []Instance{base}
+	// skipped[k]: los opcionales sin código que omitió el tipo k. Un elemento
+	// que solo existe bajo otro tipo de un [x] (Coverage.costToBeneficiary
+	// .valueMoney.currency en R5) se recupera en la _unsourced de ese tipo.
+	skipped := []map[string]bool{b.skipped}
 	for k := 1; k < b.maxChoices; k++ {
-		in, _ := g.build(sd, hints, variant{name: fmt.Sprintf("%s_x%d", resourceType, k), choice: k})
+		in, bk := g.build(sd, hints, variant{name: fmt.Sprintf("%s_x%d", resourceType, k), choice: k})
 		out = append(out, in)
+		skipped = append(skipped, bk.skipped)
 	}
 	// Un where(resolve() is X) necesita que el elemento apunte a X (plan 001b).
 	for k := 1; k < b.maxTargets && k < maxListItems; k++ {
@@ -59,11 +74,46 @@ func (g *Generator) Instances(resourceType string, hints Hints) ([]Instance, err
 	lists, _ := g.build(sd, hints, variant{name: resourceType + "_lists", lists: true})
 	forms, _ := g.build(sd, hints, variant{name: resourceType + "_forms", forms: true})
 	edges, _ := g.build(sd, hints, variant{name: resourceType + "_edges", edges: true})
-	return append(out, lists, forms, edges), nil
+	out = append(out, lists, forms, edges)
+	// Una _unsourced por tipo k solo si recupera una ubicación que las
+	// anteriores no recuperan.
+	recovered := map[string]bool{}
+	for k, locs := range skipped {
+		added := false
+		for loc := range locs {
+			if !recovered[loc] {
+				recovered[loc] = true
+				added = true
+			}
+		}
+		if !added {
+			continue
+		}
+		name := resourceType + "_unsourced"
+		if k > 0 {
+			name = fmt.Sprintf("%s_x%d", name, k)
+		}
+		unsourced, _ := g.build(sd, hints, variant{name: name, unsourced: true, choice: k})
+		out = append(out, unsourced)
+	}
+	return out, nil
+}
+
+// unsourced: un elemento opcional de un tipo codificado, con binding required
+// a un ValueSet que gen no puede expandir con ningún código (C9).
+func (g *Generator) unsourced(e element, t elementType) bool {
+	if e.Min > 0 || e.Binding == nil || e.Binding.Strength != bindingRequired || e.Binding.ValueSet == "" {
+		return false
+	}
+	switch t.Code {
+	case typeCode, typeCoding, typeCodeableConcept:
+		return len(g.expandAll(e.Binding.ValueSet)) == 0
+	}
+	return false
 }
 
 func (g *Generator) build(sd *structureDefinition, hints Hints, v variant) (Instance, *builder) {
-	b := &builder{g: g, hints: hints, v: v}
+	b := &builder{g: g, hints: hints, v: v, root: sd.Type}
 	res := map[string]any{keyResourceType: sd.Type}
 	b.fill(sd, sd.Type, sd.Type, res, 0, 0)
 	if len(b.contained) > 0 {
@@ -141,16 +191,19 @@ func (b *builder) buildable(e element) []elementType {
 // que se está llenando: un hijo que no se repite elige su código o su destino
 // con él, así los ítems de una lista difieren en sus hijos (p. ej.
 // relatedArtifact[k].type, el filtro de where(type='…')).
-func (b *builder) fill(sd *structureDefinition, path, loc string, obj map[string]any, depth, item int) {
+// fill escribe los hijos de path en obj. Devuelve si escribió todos los
+// obligatorios que sabe construir.
+func (b *builder) fill(sd *structureDefinition, path, loc string, obj map[string]any, depth, item int) bool {
 	if depth > hardDepth {
-		return
+		return false
 	}
+	complete := true
 	for _, e := range sd.children(path) {
 		name := e.name()
 		if skippedEverywhere[name] || (depth == 0 && skippedOnResource[name]) {
 			continue
 		}
-		if e.Min == 0 && depth > b.g.MaxDepth {
+		if e.Min == 0 && ((depth > b.g.MaxDepth && b.unbounded == 0) || (depth == 0 && b.mandatoryRoot)) {
 			continue
 		}
 		var types []elementType
@@ -175,6 +228,15 @@ func (b *builder) fill(sd *structureDefinition, path, loc string, obj map[string
 		key := name
 		if choice {
 			key = strings.TrimSuffix(name, "[x]") + strings.ToUpper(t.Code[:1]) + t.Code[1:]
+		}
+		if !b.v.unsourced && b.g.unsourced(e, t) {
+			// Por el nombre con el tipo: cada tipo de un [x] omite su propia
+			// ubicación (hallazgo 2 de Codex, ronda 2 del code review).
+			if b.skipped == nil {
+				b.skipped = map[string]bool{}
+			}
+			b.skipped[loc+"."+key] = true
+			continue
 		}
 		n := 1
 		if e.repeats() && b.v.lists && b.inList == 0 {
@@ -202,19 +264,24 @@ func (b *builder) fill(sd *structureDefinition, path, loc string, obj map[string
 		}
 		switch {
 		case len(items) == 0:
+			if e.Min > 0 {
+				complete = false
+			}
 		case e.repeats():
 			obj[key] = items
 		default:
 			obj[key] = items[0]
 		}
 	}
+	return complete
 }
 
 // listItems: cuántos ítems lleva una lista en la variante de listas: uno por
 // código del binding del elemento o de un hijo, uno por tipo de destino, o dos.
 func (b *builder) listItems(sd *structureDefinition, e element, t elementType) int {
 	n := 2
-	if codes := b.g.expand(e); len(codes) > n {
+	codes := b.g.expand(e)
+	if len(codes) > n {
 		n = len(codes)
 	}
 	for _, c := range b.childrenOf(sd, e, t) {
@@ -227,6 +294,11 @@ func (b *builder) listItems(sd *structureDefinition, e element, t elementType) i
 	}
 	if n > maxListItems {
 		n = maxListItems
+	}
+	// Una lista con binding no repite códigos: a lo sumo uno por código
+	// distinto (plan 001d C11).
+	if len(codes) > 0 && len(codes) < n {
+		n = len(codes)
 	}
 	return n
 }
@@ -308,12 +380,23 @@ func (b *builder) boundLeaf(loc, typ string, v any, valueSet string) {
 	b.nodes = append(b.nodes, Node{Location: loc, Type: typ, DeclaredType: typ, Value: fmt.Sprint(v), FromBinding: true, Binding: valueSet, Edge: b.edge, EdgeAt: b.edgeAt})
 }
 
+// displayLeaf: el display de un código del binding, si su concepto tiene
+// uno (plan 001d C5); lo agrega a coding.
+func (b *builder) displayLeaf(codingLoc string, c coded, coding map[string]any) {
+	display, of := b.g.display(c.system, c.version, c.code)
+	if display == "" {
+		return
+	}
+	coding[keyDisplay] = display
+	b.nodes = append(b.nodes, Node{Location: codingLoc + "." + keyDisplay, Type: typeString, DeclaredType: typeString, Value: display, DisplayOf: of, Edge: b.edge, EdgeAt: b.edgeAt})
+}
+
 // value construye el valor de un elemento de un tipo en una ubicación; i es
 // el índice del ítem en la variante de listas.
 func (b *builder) value(sd *structureDefinition, e element, t elementType, loc string, depth, i int) (any, bool) {
 	switch code := t.Code; {
 	case e.ContentReference != "":
-		return b.object(sd, e.contentPath(), loc, depth, i)
+		return b.object(sd, e.contentPath(), loc, depth, i, e.Min > 0)
 	case code == typeCanonical && len(t.TargetProfile) > 0:
 		targets := b.targets(t)
 		v := canonicalTo(targets[i%len(targets)], loc)
@@ -330,7 +413,14 @@ func (b *builder) value(sd *structureDefinition, e element, t elementType, loc s
 		}
 		fallthrough
 	case b.g.isPrimitive(code):
-		v, ok := primitive(code, loc)
+		grammar := code
+		if depth == 0 && e.name() == keyID {
+			// ADR-005: Resource.id es del tipo id (R4 resource.html
+			// §2.26.3), aunque el package R4 lo declare string. Cambia el
+			// valor, no el tipo del nodo.
+			grammar = typeID
+		}
+		v, ok := primitive(grammar, loc)
 		if !ok {
 			return nil, false
 		}
@@ -370,20 +460,88 @@ func (b *builder) value(sd *structureDefinition, e element, t elementType, loc s
 		b.edge = EdgeContactPointNoValue
 		defer func() { b.edge, b.edgeAt = "", "" }()
 		b.edgeAt = loc
+		// El use, con un código de su binding (plan 001d C7); un relleno
+		// solo si el binding no da ninguno.
+		for _, ce := range b.g.sds[code].children(code) {
+			if ce.name() != keyUse {
+				continue
+			}
+			if codes := b.g.expand(ce); len(codes) > 0 {
+				u := codes[i%len(codes)].code
+				b.boundLeaf(loc+"."+keyUse, typeCode, u, ce.Binding.ValueSet)
+				return map[string]any{keyUse: u}, true
+			}
+		}
 		u := "gen-" + pathHash(loc)
 		b.leaf(loc+"."+keyUse, typeCode, u, false)
 		return map[string]any{keyUse: u}, true
 	case code == typeBackbone || code == typeElement:
-		return b.object(sd, e.Path, loc, depth, i)
+		return b.object(sd, e.Path, loc, depth, i, e.Min > 0)
 	}
 	tsd := b.g.sds[t.Code]
-	return b.object(tsd, tsd.Type, loc, depth, i)
+	return b.object(tsd, tsd.Type, loc, depth, i, e.Min > 0)
 }
 
-func (b *builder) object(sd *structureDefinition, path, loc string, depth, item int) (any, bool) {
+// definesContained: la StructureDefinition del recurso define
+// <tipo>.contained (resource.html: DomainResource.contained).
+func (g *Generator) definesContained(resourceType string) bool {
+	sd, ok := g.sds[resourceType]
+	if !ok {
+		return false
+	}
+	for _, e := range sd.children(sd.Type) {
+		if e.name() == keyContained {
+			return true
+		}
+	}
+	return false
+}
+
+// containedResource: un recurso contenido con sus elementos obligatorios,
+// con el mismo constructor que una instancia (plan 001d C12). Sin opcionales
+// en su raíz: ni meta ni narrativa, que dom-4 y dom-5 restringen en los
+// contenidos. Sus nodos se ubican en el contained que ocupa.
+func (b *builder) containedResource(target, id string) map[string]any {
+	res := map[string]any{keyResourceType: target}
+	if sd, ok := b.g.sds[target]; ok {
+		loc := b.root + "." + keyContained + "[" + strconv.Itoa(len(b.contained)) + "]"
+		sub := &builder{g: b.g, hints: b.hints, v: variant{name: b.v.name}, root: b.root, mandatoryRoot: true}
+		sub.fill(sd, sd.Type, loc, res, 0, 0)
+		b.nodes = append(b.nodes, sub.nodes...)
+	}
+	res[keyID] = id
+	return res
+}
+
+// object: un objeto con sus hijos. Si el corte de profundidad lo deja vacío
+// o solo con Element.id, no se escribe, y sus nodos se descartan (ele-1,
+// element.html; plan 001d C10).
+//
+// Un objeto al que le falta un hijo obligatorio tampoco se escribe si es
+// opcional. Si es obligatorio, se vuelve a llenar con sus opcionales hasta
+// hardDepth, que pueden completarlo (un Ratio con sus Quantity).
+func (b *builder) object(sd *structureDefinition, path, loc string, depth, item int, mandatory bool) (any, bool) {
+	nodes, contained := len(b.nodes), len(b.contained)
 	obj := map[string]any{}
-	b.fill(sd, path, loc, obj, depth+1, item)
-	return obj, len(obj) > 0
+	complete := b.fill(sd, path, loc, obj, depth+1, item)
+	if (!complete || onlyID(obj)) && mandatory && b.unbounded == 0 {
+		b.nodes, b.contained = b.nodes[:nodes], b.contained[:contained]
+		b.unbounded++
+		obj = map[string]any{}
+		complete = b.fill(sd, path, loc, obj, depth+1, item)
+		b.unbounded--
+	}
+	if onlyID(obj) || (!complete && !mandatory) {
+		b.nodes, b.contained = b.nodes[:nodes], b.contained[:contained]
+		return nil, false
+	}
+	return obj, true
+}
+
+// onlyID: el objeto está vacío o solo tiene Element.id.
+func onlyID(obj map[string]any) bool {
+	_, hasID := obj[keyID]
+	return len(obj) == 0 || (len(obj) == 1 && hasID)
 }
 
 // reference: relativa a un tipo de destino; en la variante de formas rota
@@ -433,8 +591,14 @@ func (b *builder) reference(e element, t elementType, loc string, i int) map[str
 		case 1:
 			ref = urnUUIDPrefix + pathHash(loc) + urnUUIDSuffix
 		case 2:
+			// Solo un recurso que define contained (DomainResource) puede
+			// contener; si no, la forma de la URL absoluta.
+			if !b.g.definesContained(b.root) {
+				ref = placeholderURL + "/" + ref
+				break
+			}
 			id := containedIDPfx + pathHash(loc)
-			b.contained = append(b.contained, map[string]any{keyResourceType: target, keyID: id})
+			b.contained = append(b.contained, b.containedResource(target, id))
 			ref = "#" + id
 		case 3:
 			delete(r, keyReference)
@@ -480,9 +644,10 @@ func (b *builder) coded(e element, typ, loc string, i int) any {
 		codingLoc = loc + "." + keyCoding + "[0]"
 	}
 	system, code, bound := systemFor(codingLoc), "gen-"+h, false
+	var picked coded
 	if codes := b.g.expand(e); len(codes) > 0 {
-		c := codes[i%len(codes)]
-		system, code, bound = c.system, c.code, true
+		picked = codes[i%len(codes)]
+		system, code, bound = picked.system, picked.code, true
 	}
 	display := "gen " + h + " Ñandú"
 	text := "gen " + h + " Ñandú text"
@@ -530,19 +695,23 @@ func (b *builder) coded(e element, typ, loc string, i int) any {
 		b.leaf(loc+"."+keyText, typeString, text, false)
 		return map[string]any{keyText: text}
 	}
-	// Coding.version: un elemento que la búsqueda token no lee; si un bug lo
-	// indexara, la procedencia por campo lo detecta (mutación E9 del 001b).
-	version := "gen-" + h + versionSuffix
-	coding := map[string]any{keySystem: system, keyCode: code, keyDisplay: display, keyVersion: version}
+	coding := map[string]any{keySystem: system, keyCode: code}
 	if bound {
 		b.boundLeaf(codingLoc+"."+keySystem, typeURI, system, e.Binding.ValueSet)
 		b.boundLeaf(codingLoc+"."+keyCode, typeCode, code, e.Binding.ValueSet)
+		b.displayLeaf(codingLoc, picked, coding)
 	} else {
 		b.leaf(codingLoc+"."+keySystem, typeURI, system, false)
 		b.leaf(codingLoc+"."+keyCode, typeCode, code, false)
+		coding[keyDisplay] = display
+		b.leaf(codingLoc+"."+keyDisplay, typeString, display, false)
+		// La versión, solo en el system de relleno (plan 001d C3): en un
+		// system real, una inventada es un error. La mutación E9 del 001b
+		// la usa para ver que no se indexa.
+		version := "gen-" + h + versionSuffix
+		coding[keyVersion] = version
+		b.leaf(codingLoc+"."+keyVersion, typeString, version, false)
 	}
-	b.leaf(codingLoc+"."+keyDisplay, typeString, display, false)
-	b.leaf(codingLoc+"."+keyVersion, typeString, version, false)
 	if typ == typeCoding {
 		return coding
 	}
@@ -563,65 +732,20 @@ func (b *builder) secondCoding(e element, loc string, i int) map[string]any {
 	h := pathHash(codingLoc)
 	system, code := systemFor(codingLoc), "gen-"+h
 	display := "gen " + h + " Ñandú"
-	if codes := b.g.expand(e); len(codes) > 0 {
+	// Con un solo código, el segundo coding lo repetiría: va de relleno (C11).
+	if codes := b.g.expand(e); len(codes) > 1 {
 		c := codes[(i+1)%len(codes)]
 		system, code = c.system, c.code
 		b.boundLeaf(codingLoc+"."+keySystem, typeURI, system, e.Binding.ValueSet)
 		b.boundLeaf(codingLoc+"."+keyCode, typeCode, code, e.Binding.ValueSet)
-	} else {
-		b.leaf(codingLoc+"."+keySystem, typeURI, system, false)
-		b.leaf(codingLoc+"."+keyCode, typeCode, code, false)
+		coding := map[string]any{keySystem: system, keyCode: code}
+		b.displayLeaf(codingLoc, c, coding)
+		return coding
 	}
+	version := "gen-" + h + versionSuffix
+	b.leaf(codingLoc+"."+keySystem, typeURI, system, false)
+	b.leaf(codingLoc+"."+keyCode, typeCode, code, false)
 	b.leaf(codingLoc+"."+keyDisplay, typeString, display, false)
-	return map[string]any{keySystem: system, keyCode: code, keyDisplay: display}
-}
-
-type coded struct{ system, code string }
-
-// expand: los códigos del binding del elemento, si su ValueSet se puede
-// expandir desde el package (conceptos enumerados o CodeSystem completo, sin
-// filtros), hasta maxListItems. Vacío si no se puede.
-func (g *Generator) expand(e element) []coded {
-	if e.Binding == nil || e.Binding.ValueSet == "" {
-		return nil
-	}
-	return g.expandValueSet(e.Binding.ValueSet, 0)
-}
-
-func (g *Generator) expandValueSet(url string, depth int) []coded {
-	if depth > 3 {
-		return nil
-	}
-	if i := strings.Index(url, "|"); i >= 0 {
-		url = url[:i]
-	}
-	vs, ok := g.valueSet[url]
-	if !ok || vs.Compose == nil {
-		return nil
-	}
-	var out []coded
-	for _, inc := range vs.Compose.Include {
-		if len(inc.Filter) > 0 {
-			continue
-		}
-		for _, sub := range inc.ValueSet {
-			out = append(out, g.expandValueSet(sub, depth+1)...)
-		}
-		if inc.System == "" {
-			continue
-		}
-		if len(inc.Concept) > 0 {
-			for _, c := range inc.Concept {
-				out = append(out, coded{inc.System, c.Code})
-			}
-			continue
-		}
-		for _, c := range g.codes[inc.System] {
-			out = append(out, coded{inc.System, c})
-		}
-	}
-	if len(out) > maxListItems {
-		out = out[:maxListItems]
-	}
-	return out
+	b.leaf(codingLoc+"."+keyVersion, typeString, version, false)
+	return map[string]any{keySystem: system, keyCode: code, keyDisplay: display, keyVersion: version}
 }

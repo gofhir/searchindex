@@ -70,8 +70,9 @@ func Lines(in []Keyed, o Outcome, ds []Divergence, summary string) ([]Line, erro
 				if slices.ContainsFunc(ds, func(d Divergence) bool { return d.explains(i) }) {
 					id = divergencePrefix + id
 				}
-				l.Errors = append(l.Errors, id)
+				l.Errors = append(l.Errors, ErrorAt{ID: id, At: append([]string{i.Location}, i.Also...)})
 			}
+			l.Errors = mergeErrors(l.Errors)
 		}
 		lines = append(lines, l)
 	}
@@ -79,11 +80,12 @@ func Lines(in []Keyed, o Outcome, ds []Divergence, summary string) ([]Line, erro
 }
 
 // PolicyHash identifica las divergencias que clasifican una versión: su
-// message-id, su patrón y sus versiones, en el orden del archivo.
+// message-id, si es de excepción, su patrón y sus versiones, en el orden del
+// archivo.
 func PolicyHash(ds []Divergence) string {
 	h := sha256.New()
 	for _, d := range ds {
-		fmt.Fprintf(h, "%s\x00%s\x00%v\n", d.MessageID, d.Pattern, d.FHIRVersions)
+		fmt.Fprintf(h, "%s\x00%t\x00%s\x00%v\n", d.MessageID, d.Exception, d.Pattern, d.FHIRVersions)
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }

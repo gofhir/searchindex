@@ -1,0 +1,12 @@
+[
+  {
+    "path": "MolecularSequence.structureVariant.variantType",
+    "min": 0,
+    "valueSet": "http://loinc.org/vs/LL379-9|4.0.1"
+  },
+  {
+    "path": "Money.currency",
+    "min": 0,
+    "valueSet": "http://hl7.org/fhir/ValueSet/currencies|4.0.1"
+  }
+]

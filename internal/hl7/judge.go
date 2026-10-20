@@ -27,10 +27,13 @@ type Judgement struct {
 }
 
 // Divergence es un defecto declarado del validador (ADR-004 §3): explica un
-// issue por su message-id y un patrón anclado sobre el texto. Nunca suprime
-// otro error.
+// issue por su message-id y un patrón anclado sobre el texto, o, con
+// Exception, la excepción que abortó el juicio, por un patrón sobre su texto.
+// Nunca suprime otro error ni da un veredicto.
 type Divergence struct {
 	MessageID string `json:"messageId"`
+	// Exception: el patrón es sobre el texto de la excepción (sin message-id).
+	Exception bool   `json:"exception,omitempty"`
 	Pattern   string `json:"pattern"`
 	Reason    string `json:"reason"`
 	Repro     string `json:"repro"`
@@ -51,6 +54,8 @@ func CompileDivergences(ds []Divergence) ([]Divergence, error) {
 			return nil, fmt.Errorf("divergence %d: reason, repro and fhirVersions are required", i)
 		case !strings.HasPrefix(d.Pattern, "^") || !strings.HasSuffix(d.Pattern, "$"):
 			return nil, fmt.Errorf("divergence %d: pattern %q must be anchored with ^ and $", i, d.Pattern)
+		case d.Exception && d.MessageID != "":
+			return nil, fmt.Errorf("divergence %d: an exception has no message id", i)
 		}
 		re, err := regexp.Compile(d.Pattern)
 		if err != nil {
@@ -74,7 +79,11 @@ func ForVersion(ds []Divergence, fhirVersion string) []Divergence {
 }
 
 func (d Divergence) explains(i verdict.Issue) bool {
-	return d.MessageID == i.MessageID && d.re.MatchString(i.Text)
+	return !d.Exception && d.MessageID == i.MessageID && d.re.MatchString(i.Text)
+}
+
+func (d Divergence) explainsException(exception string) bool {
+	return d.Exception && d.re.MatchString(exception)
 }
 
 var errUnknownSeverity = errors.New("unknown issue severity")
@@ -108,8 +117,10 @@ func Judge(issues []verdict.Issue, exception string, ds []Divergence) (Judgement
 	}
 	switch {
 	case exception != "":
-		// Una excepción deja el juicio sin veredicto aunque haya errores.
-		return Judgement{Class: ClassNoVerdict}, nil
+		// Una excepción deja el juicio sin veredicto aunque haya errores. Si
+		// la explica una divergencia, el juicio queda además incompleto.
+		explained := slices.ContainsFunc(ds, func(d Divergence) bool { return d.explainsException(exception) })
+		return Judgement{Class: ClassNoVerdict, Incomplete: explained}, nil
 	case unexplained > 0:
 		j.Class = ClassInvalid
 	default:

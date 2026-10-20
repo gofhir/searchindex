@@ -25,7 +25,7 @@ func TestPrimitiveValuesMatchRegex(t *testing.T) {
 	}
 	for _, pkg := range corePackages {
 		t.Run(pkg, func(t *testing.T) {
-			g, err := Load(filepath.Join(dir, pkg))
+			g, err := loadCore(t, dir, pkg)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -89,7 +89,7 @@ func TestNodesResolve(t *testing.T) {
 	}
 	for _, pkg := range corePackages {
 		t.Run(pkg, func(t *testing.T) {
-			g, err := Load(filepath.Join(dir, pkg))
+			g, err := loadCore(t, dir, pkg)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -161,7 +161,7 @@ func TestTextValuesUniquePerPath(t *testing.T) {
 	text := map[string]bool{typeString: true, "markdown": true, typeURI: true, "url": true, "id": true, "oid": true, "uuid": true, typeCanonical: true, typeCode: true}
 	for _, pkg := range corePackages {
 		t.Run(pkg, func(t *testing.T) {
-			g, err := Load(filepath.Join(dir, pkg))
+			g, err := loadCore(t, dir, pkg)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -173,7 +173,7 @@ func TestTextValuesUniquePerPath(t *testing.T) {
 				for _, in := range ins {
 					seen := map[string]string{}
 					for _, n := range in.Nodes {
-						if n.FromBinding || !text[n.Type] {
+						if n.FromBinding || n.DisplayOf != "" || !text[n.Type] {
 							continue
 						}
 						if other, dup := seen[n.Value]; dup {
@@ -195,11 +195,11 @@ func TestDeterministic(t *testing.T) {
 		t.Skip("SEARCHINDEX_PACKAGES not set (make check-packages)")
 	}
 	for _, pkg := range corePackages {
-		a, err := Load(filepath.Join(dir, pkg))
+		a, err := loadCoreFresh(t, dir, pkg)
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, err := Load(filepath.Join(dir, pkg))
+		b, err := loadCoreFresh(t, dir, pkg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -226,7 +226,7 @@ func TestFHIRNamesOnlyInCatalog(t *testing.T) {
 	allowed := map[string]bool{
 		`""`: true, `"."`: true, `"["`: true, `"]"`: true, `"|"`: true, `"#"`: true, `"/"`: true,
 		`"[x]"`: true, `"[0]"`: true, `"[1]"`: true, `"[0]."`: true, `"gen-"`: true, `"gen "`: true, `" Ñandú"`: true, `" Ñandú text"`: true,
-		`"%s_x%d"`: true, `"%s_t%d"`: true, `"_lists"`: true, `"_forms"`: true, `"_edges"`: true, `" edge"`: true,
+		`"%s_x%d"`: true, `"%s_t%d"`: true, `"_lists"`: true, `"_unsourced"`: true, `"_forms"`: true, `"_edges"`: true, `" edge"`: true,
 		`"gen: unknown resource type %q"`: true, `"gen: no package"`: true, `"gen: %s: %w"`: true, `"%s: %w"`: true,
 		`".json"`: true, `"package"`: true,
 	}
@@ -275,7 +275,7 @@ func TestBindingNodesComeFromTheirValueSet(t *testing.T) {
 	}
 	for _, pkg := range corePackages {
 		t.Run(pkg, func(t *testing.T) {
-			g, err := Load(filepath.Join(dir, pkg))
+			g, err := loadCore(t, dir, pkg)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -302,7 +302,7 @@ func TestBindingNodesComeFromTheirValueSet(t *testing.T) {
 							continue
 						}
 						ok := false
-						for _, c := range g.expandValueSet(n.Binding, 0) {
+						for _, c := range g.expandAll(n.Binding) {
 							ok = ok || c.code == n.Value || (n.Type == typeURI && c.system == n.Value)
 						}
 						if !ok {
@@ -327,7 +327,7 @@ func TestInstancesHaveAllVariants(t *testing.T) {
 		t.Skip("SEARCHINDEX_PACKAGES not set (make check-packages)")
 	}
 	for _, pkg := range corePackages {
-		g, err := Load(filepath.Join(dir, pkg))
+		g, err := loadCore(t, dir, pkg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -359,7 +359,7 @@ func TestListsVariantHasSecondCoding(t *testing.T) {
 	}
 	first := regexp.MustCompile(`^(.*\.` + keyCoding + `)\[0\]\.` + keyCode + `$`)
 	for _, pkg := range corePackages {
-		g, err := Load(filepath.Join(dir, pkg))
+		g, err := loadCore(t, dir, pkg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -406,7 +406,7 @@ func TestEdgesHaveEveryForm(t *testing.T) {
 	all := []string{EdgeIdentifierTypeTextOnly, EdgeIdentifierEmptyTypeCode, EdgeCodingSystemOnly, EdgeCodingNoCode,
 		EdgeCodingVersionOnly, EdgeConceptNoText, EdgeContactPointNoValue, EdgeReferenceAll, EdgeReferenceURNType}
 	for _, pkg := range corePackages {
-		g, err := Load(filepath.Join(dir, pkg))
+		g, err := loadCore(t, dir, pkg)
 		if err != nil {
 			t.Fatal(err)
 		}

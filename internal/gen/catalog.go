@@ -29,9 +29,6 @@ const (
 	// placeholderURL: HL7 rechaza example.org en los url y no intenta
 	// descargar de localhost (mutator, placeholderURL).
 	placeholderURL = "http://localhost/fhir/gen"
-	// canonicalBase: los canonical quedan en example.org, porque HL7 resuelve
-	// y reintenta largo un canonical en localhost (mutator).
-	canonicalBase = "http://example.org/fhir"
 )
 
 // systemFor: un system de relleno único por ruta (plan 001b H2): una rama del
@@ -55,6 +52,22 @@ const (
 	resourceStructure    = "StructureDefinition"
 	resourceValueSet     = "ValueSet"
 	resourceCodeSystem   = "CodeSystem"
+)
+
+// bindingRequired: la fuerza de binding que obliga a tomar un código del
+// ValueSet (terminologies.html, ElementDefinition.binding.strength). C9 del
+// plan 001d deja fuera de las variantes sanas los opcionales sin código.
+const bindingRequired = "required"
+
+// La estructura de un package FHIR (.tgz) y de sus referencias canónicas.
+const (
+	packageDir      = "package"
+	packageManifest = "package.json"
+	jsonSuffix      = ".json"
+	versionSep      = "#" // «nombre#versión», como lo nombra validator_cli
+	canonicalSep    = "|" // «url|versión» (references.html, canonical)
+	versionAny      = "*" // include.version: todas las versiones (valueset.html §4.9.5)
+	errNoManifest   = "no package/package.json"
 )
 
 // Propiedades de concepto que excluyen un código de la expansión (CodeSystem
@@ -91,6 +104,7 @@ const (
 	typeString    = "string"
 	typeURI       = "uri"
 	typeCode      = "code"
+	typeID        = "id"
 	typeCanonical = "canonical"
 	typeBoolean   = "boolean"
 )
@@ -139,9 +153,9 @@ var skippedEverywhere = map[string]bool{"extension": true, "modifierExtension": 
 // y los recursos contenidos, que necesitarían una instancia propia.
 var skippedOnResource = map[string]bool{"text": true, "contained": true}
 
-// skippedTypes no se generan: xhtml (narrativa) y los recursos embebidos
-// (Bundle.entry.resource, Parameters.parameter.resource), que son otra instancia.
-var skippedTypes = map[string]bool{"xhtml": true, typeResource: true}
+// skippedTypes no se generan: los recursos embebidos (Bundle.entry.resource,
+// Parameters.parameter.resource), que son otra instancia.
+var skippedTypes = map[string]bool{typeResource: true}
 
 // pathHash es un identificador corto y estable de una ubicación: hace único
 // cada valor generado (plan 001b H2).
@@ -170,14 +184,14 @@ func primitive(typ, loc string) (any, bool) {
 		return "gen " + h + " Núñez", true
 	case typeCode:
 		return "gen-" + h, true
-	case "id":
+	case typeID:
 		return "gen-" + h, true
 	case typeURI:
 		return placeholderURL + "/" + h, true
 	case "url":
 		return placeholderURL + "/" + h, true
 	case typeCanonical:
-		return canonicalBase + "/StructureDefinition/gen-" + h + "|1.0", true
+		return placeholderURL + "/StructureDefinition/gen-" + h + "|1.0", true
 	case "oid":
 		return "urn:oid:2.25." + pathNumber(loc), true
 	case "uuid":
@@ -200,6 +214,10 @@ func primitive(typ, loc string) (any, bool) {
 		return "10:30:00", true
 	case "base64Binary":
 		return "aGVsbG8=", true
+	case "xhtml":
+		// Narrative.div: un div de XHTML con su namespace y texto
+		// (narrative.html; plan 001d C10).
+		return `<div xmlns="http://www.w3.org/1999/xhtml">gen ` + h + `</div>`, true
 	}
 	return nil, false
 }
@@ -218,7 +236,7 @@ func reference(target, loc string) map[string]any {
 
 // canonicalTo arma un canonical a un recurso de un tipo, único por ruta.
 func canonicalTo(target, loc string) string {
-	return canonicalBase + "/" + target + "/gen-" + pathHash(loc) + "|1.0"
+	return placeholderURL + "/" + target + "/gen-" + pathHash(loc) + "|1.0"
 }
 
 // typeOfProfile: el tipo que define una StructureDefinition, por su URL; si no

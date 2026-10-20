@@ -36,10 +36,23 @@ check-hl7:
 	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -v ./internal/hl7/ ./internal/verdict/
 	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -tags hl7 -count=1 -run TestHL7Verdicts -v .
 
+# HL7_TIMEOUT: desde cero, con 2 JVM, el 001d midió unos 3,3 s por recurso
+# (5.312 recursos: cerca de 5 h). HL7_WORKERS: JVM simultáneas, de 1 a 2.
+HL7_TIMEOUT ?= 8h
+HL7_WORKERS ?= 2
+
 hl7:
 	scripts/fetch-packages.sh
 	scripts/fetch-hl7.sh
-	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages SEARCHINDEX_HL7_UPDATE=1 go test -tags hl7 -count=1 -timeout 4h -run TestHL7Verdicts -v .
+	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages SEARCHINDEX_HL7_UPDATE=1 SEARCHINDEX_HL7_WORKERS=$(HL7_WORKERS) go test -tags hl7 -count=1 -timeout $(HL7_TIMEOUT) -run TestHL7Verdicts -v .
+
+# C8 del plan 001d: las causas que quedan en testdata/hl7, las transiciones
+# respecto de la corrida base y la proyección. Sin Java; necesita la caché de
+# .cache/hl7 y la historia de git.
+.PHONY: hl7-causes
+hl7-causes:
+	scripts/fetch-packages.sh
+	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -tags hl7 -count=1 -run 'TestHL7Causes|TestForbiddenRulesJudgeLocations' -v .
 
 # Regenera los archivos dorados (testdata/golden) desde los ejemplos oficiales.
 # Revisar siempre el diff antes de aceptarlo.
@@ -47,6 +60,7 @@ hl7:
 golden:
 	scripts/fetch-packages.sh
 	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages SEARCHINDEX_UPDATE_GOLDEN=1 go test -count=1 -run 'TestOfficialExamples$$|TestGeneratedResources' .
+	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages SEARCHINDEX_UPDATE_GOLDEN=1 go test -count=1 -run 'TestUnresolvedBindingsGolden' ./internal/gen
 
 # Regenera definitions/data desde los packages oficiales.
 gendefs:
@@ -67,7 +81,7 @@ evidence:
 
 # Mutaciones de los oráculos (carta §10): inyecta defectos en copias del repo y
 # exige que un oráculo los detecte sin los dorados. Escribe su reporte en
-# docs/evidence/. Tarda unos 15 minutos.
+# docs/evidence/. Con 3 workers (MUTATION_WORKERS), unos 30 minutos.
 .PHONY: mutations
 mutations:
 	scripts/fetch-packages.sh >/dev/null

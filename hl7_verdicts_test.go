@@ -104,6 +104,7 @@ func TestHL7Verdicts(t *testing.T) {
 			if stale := hl7.Stale(want, h, lines, current); len(stale) > 0 {
 				t.Fatalf("%d verdicts are stale (run make hl7), e.g. %v", len(stale), stale[:min(5, len(stale))])
 			}
+			checkForbidden(t, v, ins, lines)
 			reportVerdicts(t, v, lines)
 			reportValidatedCoverage(t, v, ins, lines)
 		})
@@ -142,8 +143,8 @@ func reportVerdicts(t *testing.T, v version, lines map[string]hl7.Line) {
 			c += " (incomplete)"
 		}
 		classes[c]++
-		for _, id := range l.Errors {
-			ids[id]++
+		for _, e := range l.Errors {
+			ids[e.ID]++
 		}
 	}
 	var cs []string

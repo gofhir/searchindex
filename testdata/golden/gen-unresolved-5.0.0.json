@@ -1,0 +1,27 @@
+[
+  {
+    "path": "Account.currency",
+    "min": 0,
+    "valueSet": "http://hl7.org/fhir/ValueSet/currencies|5.0.0"
+  },
+  {
+    "path": "Appointment.recurrenceTemplate.timezone",
+    "min": 0,
+    "valueSet": "http://hl7.org/fhir/ValueSet/timezones|5.0.0"
+  },
+  {
+    "path": "MolecularSequence.relative.startingSequence.chromosome",
+    "min": 0,
+    "valueSet": "http://loinc.org/LL2938-0/|5.0.0"
+  },
+  {
+    "path": "Money.currency",
+    "min": 0,
+    "valueSet": "http://hl7.org/fhir/ValueSet/currencies|5.0.0"
+  },
+  {
+    "path": "SubstanceDefinition.sourceMaterial.countryOfOrigin",
+    "min": 0,
+    "valueSet": "http://hl7.org/fhir/ValueSet/country|5.0.0"
+  }
+]

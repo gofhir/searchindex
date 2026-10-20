@@ -28,6 +28,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -44,6 +45,40 @@ var corePackages = map[string]string{
 	"R4":  "hl7.fhir.r4.core-4.0.1.tgz",
 	"R4B": "hl7.fhir.r4b.core-4.3.0.tgz",
 	"R5":  "hl7.fhir.r5.core-5.0.0.tgz",
+}
+
+// loadGen carga gen con los packages que testdata/gen-packages.json declara
+// para el core de la versión (plan 001d §2.1): el core y, encima, los de
+// terminología.
+func loadGen(t testing.TB, dir string, v version) *gen.Generator {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("testdata", "gen-packages.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sets []struct {
+		Core        string   `json:"core"`
+		Terminology []string `json:"terminology"`
+	}
+	if err := json.Unmarshal(raw, &sets); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range sets {
+		if s.Core != corePackages[v.name] {
+			continue
+		}
+		var term []string
+		for _, f := range s.Terminology {
+			term = append(term, filepath.Join(dir, f))
+		}
+		g, err := gen.Load(filepath.Join(dir, s.Core), term...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+	t.Fatalf("%s: testdata/gen-packages.json does not declare %s", v.name, corePackages[v.name])
+	return nil
 }
 
 // Primitivos de texto (search.html §3.1.1.4.8-10: string, code, id, uri y sus
@@ -185,6 +220,39 @@ func kindOf(t string) string {
 		return "boolean"
 	}
 	return t
+}
+
+// primitive: la expectativa de un resultado primitivo, desde las hojas que
+// tienen su valor y su tipo, y cuántas son. Si son varias, todas tienen que dar la
+// misma expectativa completa; si no, el oráculo no elige una y lo marca
+// inválido (plan 001d §4).
+func (lv leaves) primitive(paramType string, v types.Value, isResource func(string) bool) (expectation, int) {
+	nodes := lv.byValue[v.String()]
+	if len(nodes) == 0 {
+		return expectation{}, 0
+	}
+	// El tipo FHIR del valor, si fhirpath lo da, descarta las hojas de otro
+	// tipo con el mismo texto (un display igual a un código).
+	var typed []gen.Node
+	for _, n := range nodes {
+		if n.Type == kindOf(v.Type()) {
+			typed = append(typed, n)
+		}
+	}
+	if len(typed) > 0 {
+		nodes = typed
+	}
+	x := lv.expected(paramType, v, nodes[0].Location, isResource)
+	for _, n := range nodes[1:] {
+		if y := lv.expected(paramType, v, n.Location, isResource); !sameExpectation(x, y) {
+			return expectation{invalid: fmt.Sprintf("ambiguous value %q: %s and %s expect different entries", v.String(), nodes[0].Location, n.Location)}, len(nodes)
+		}
+	}
+	return x, len(nodes)
+}
+
+func sameExpectation(a, b expectation) bool {
+	return a.unsupported == b.unsupported && a.warning == b.warning && a.invalid == b.invalid && slices.Equal(a.entries, b.entries)
 }
 
 // expected calcula las entradas de un resultado. loc es su ubicación (de
@@ -410,10 +478,7 @@ func TestGeneratedResources(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			g, err := gen.Load(filepath.Join(dir, corePackages[v.name]))
-			if err != nil {
-				t.Fatal(err)
-			}
+			g := loadGen(t, dir, v)
 			e := newExtractor(t, v)
 			res := testResolver{isResource: v.model.IsResource}
 			cache := fhirpath.NewExpressionCache(4096)
@@ -554,21 +619,22 @@ func checkExpected(st *generatedStats, fail func(string, ...any), e *searchindex
 	var want []string
 	empties := 0
 	for _, val := range col {
-		loc := ""
+		var x expectation
 		if o, ok := val.(*types.ObjectValue); ok {
-			loc = o.Location()
-		} else if _, isBool := val.(types.Boolean); !isBool {
-			nodes := lv.byValue[val.String()]
+			x = lv.expected(sp.Type, val, o.Location(), v.model.IsResource)
+		} else if _, isBool := val.(types.Boolean); isBool {
+			x = lv.expected(sp.Type, val, "", v.model.IsResource)
+		} else {
+			var n int
+			x, n = lv.primitive(sp.Type, val, v.model.IsResource)
 			switch {
-			case len(nodes) == 0:
+			case n == 0:
 				st.untraceable++
 				continue
-			case len(nodes) > 1:
+			case n > 1:
 				st.ambiguous++
 			}
-			loc = nodes[0].Location // los candidatos comparten valor y tipo
 		}
-		x := lv.expected(sp.Type, val, loc, v.model.IsResource)
 		if x.invalid != "" {
 			fail("%s %s: oracle: %s", in.Name, sp.Code, x.invalid)
 			continue
@@ -706,6 +772,9 @@ func checkGeneratedReach(t *testing.T, version string, defs interface {
 type generatedInstance struct {
 	resourceType string
 	gen.Instance
+	// typeOf: el tipo FHIR de una ubicación de la instancia, desde las
+	// StructureDefinition del generador que la creó (gen.TypeOf).
+	typeOf func(loc string) string
 }
 
 func (g generatedInstance) key() string { return g.resourceType + "/" + g.Name }
@@ -716,10 +785,7 @@ func generatedInstances(t testing.TB, dir string, v version) []generatedInstance
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := gen.Load(filepath.Join(dir, corePackages[v.name]))
-	if err != nil {
-		t.Fatal(err)
-	}
+	g := loadGen(t, dir, v)
 	var out []generatedInstance
 	for _, rt := range g.ResourceTypes() {
 		ins, err := g.Instances(rt, hintsFor(defs, rt))
@@ -727,7 +793,8 @@ func generatedInstances(t testing.TB, dir string, v version) []generatedInstance
 			t.Fatal(err)
 		}
 		for _, in := range ins {
-			out = append(out, generatedInstance{rt, in})
+			res := in.Resource
+			out = append(out, generatedInstance{rt, in, func(loc string) string { return g.TypeOf(res, loc) }})
 		}
 	}
 	return out

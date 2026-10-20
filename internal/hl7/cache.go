@@ -67,6 +67,18 @@ func envKey(env, key string) string { return env + "\x00" + key }
 // CachePath is the cache file under dir for a jar (by its JarID), a FHIR version and the home
 // validator_cli runs with ("" for the real home).
 func CachePath(dir, jarID, version, home string) string {
+	// Un home dentro de dir cuenta por su ruta relativa: la caché sigue
+	// sirviendo si el checkout se mueve o se copia (hallazgo 1 de Fable, ronda
+	// 1 del code review del 001d).
+	// Los dos van a absolutos: los tests pasan dir relativo y home absoluto,
+	// y filepath.Rel no relaciona esa mezcla.
+	absDir, errDir := filepath.Abs(dir)
+	absHome, errHome := filepath.Abs(home)
+	if home != "" && errDir == nil && errHome == nil {
+		if rel, err := filepath.Rel(absDir, absHome); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			home = rel
+		}
+	}
 	h := sha256.Sum256([]byte(home))
 	// Mejora del 001c-2: el protocolo va en el nombre (veredictos de lote fuera).
 	return filepath.Join(dir, fmt.Sprintf("hl7-%s-%s-%s-%s.jsonl", jarID, version, hex.EncodeToString(h[:])[:8], Protocol))
@@ -136,6 +148,13 @@ func OpenCache(path string, runner Validator) (*Cache, error) {
 		}
 	}
 	return c, nil
+}
+
+// Recorded returns what the cache recorded for a content hash in an environment: for reports on
+// past runs (plan 001d C8), not for judging.
+func (c *Cache) Recorded(env, key string) (issues []verdict.Issue, exception string, ok bool) {
+	e, ok := c.entries[envKey(env, key)]
+	return e.Errors, e.Exception, ok
 }
 
 // Entries is the number of outcomes the cache holds.

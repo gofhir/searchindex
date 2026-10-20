@@ -1,0 +1,5 @@
+[
+  {"fhirVersion": "4.0.1", "core": "hl7.fhir.r4.core-4.0.1.tgz", "terminology": ["hl7.terminology-7.4.0.tgz"]},
+  {"fhirVersion": "4.3.0", "core": "hl7.fhir.r4b.core-4.3.0.tgz", "terminology": ["hl7.terminology-7.4.0.tgz"]},
+  {"fhirVersion": "5.0.0", "core": "hl7.fhir.r5.core-5.0.0.tgz", "terminology": ["hl7.terminology-7.4.0.tgz"]}
+]

@@ -8,6 +8,16 @@
       "fhirVersions": [
         "4.0.1"
       ]
+    },
+    {
+      "messageId": "",
+      "exception": true,
+      "pattern": "^fatal: java\\.lang\\.NullPointerException: Cannot invoke \"String\\.equals\\(Object\\)\" because \"d\" is null$",
+      "reason": "fixture",
+      "repro": "fixture",
+      "fhirVersions": [
+        "4.0.1"
+      ]
     }
   ],
   "cases": [
@@ -159,6 +169,63 @@
         }
       ],
       "wantErr": true
+    },
+    {
+      "name": "explained exception",
+      "errors": [],
+      "exception": "fatal: java.lang.NullPointerException: Cannot invoke \"String.equals(Object)\" because \"d\" is null",
+      "want": {
+        "class": "no-verdict",
+        "incomplete": true
+      }
+    },
+    {
+      "name": "explained exception with a real error",
+      "errors": [
+        {
+          "location": "Patient.id",
+          "messageId": "Resource_RES_ID_Malformed_Chars",
+          "severity": "error",
+          "text": "Invalid Resource id"
+        }
+      ],
+      "exception": "fatal: java.lang.NullPointerException: Cannot invoke \"String.equals(Object)\" because \"d\" is null",
+      "want": {
+        "class": "no-verdict",
+        "incomplete": true
+      }
+    },
+    {
+      "name": "unexplained exception",
+      "errors": [],
+      "exception": "fatal: java.lang.NullPointerException: Cannot invoke \"java.util.List.add(Object)\" because \"errList\" is null",
+      "want": {
+        "class": "no-verdict",
+        "incomplete": false
+      }
+    },
+    {
+      "name": "an exception divergence does not explain an issue",
+      "errors": [
+        {
+          "location": "Patient",
+          "severity": "error",
+          "text": "fatal: java.lang.NullPointerException: Cannot invoke \"String.equals(Object)\" because \"d\" is null"
+        }
+      ],
+      "want": {
+        "class": "invalid",
+        "incomplete": false
+      }
+    },
+    {
+      "name": "an issue divergence does not explain an exception",
+      "errors": [],
+      "exception": "Unexpected internal condition - unsupported code system could be supported? (url = {0})",
+      "want": {
+        "class": "no-verdict",
+        "incomplete": false
+      }
     }
   ]
 }

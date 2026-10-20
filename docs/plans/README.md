@@ -2,28 +2,17 @@
 
 Se actualiza al terminar cada paso (carta `NUCLEO.md` §10). **Leer primero al reanudar.**
 
-**Actualizado:** 19-10-2026
+**Actualizado:** 20-10-2026
 
 ## Ahora
 
-**Actualizado:** 19-10-2026, al cerrar el 001c-2.
+**Actualizado:** 20-10-2026, en la ronda 1 del code review del 001d.
 
-- **Incremento activo:** **001c-2**, cada recurso se valida en su propia corrida. Plan: [001c-2-validacion-por-recurso.md](001c-2-validacion-por-recurso.md). Registro completo en su §5.
-- **Paso:** 9, cerrado el 19-10-2026. El code review converge en la ronda final, que el usuario pidió por encima del tope de 3. El registro de las cuatro rondas está en el plan §5. Evidencia: `docs/evidence/2026-10-19-1514.md`; el último `make mutations` completo, `2026-10-19-1454-mutations.md`, dio 103 de 103.
-- **Estado del árbol:** sin commit. Los cambios del 001c-2 están en el árbol de trabajo (`git status`). Los veredictos de `testdata/hl7/` ya se regeneraron con una corrida por recurso: `make hl7` en verde.
-- **Reportes intermedios de mutaciones** (`0448`, `0528`, `1132`, `1305`, `1458`): son pasos de las rondas y los cita el plan §5. El que vale para el cierre es `1454`.
-- **Próximo paso concreto:**
-  1. Pedirle al usuario el commit local del 001c-2. Sin commit hasta que lo pida.
-  2. Pendiente menor que dejó el review (Fable 4 de la ronda final): en `judge_test.go`, el caso «no message or pat» lo rechaza la regla de anclaje. Falta una regla propia de la ADR-004.
-  3. Después, **retomar el 001d** (plan `001d-gen-valido.md`, en pausa). El plan se rehace con su §6, la ronda adversarial con Codex y Fable:
-     - sin C6;
-     - códigos de gramática tomados de los ValueSet del package;
-     - terminología `hl7.terminology#7.4.0` por encima del core, en las tres versiones;
-     - procedencia y versiones en `gen.Load`;
-     - el oráculo con displays ambiguos;
-     - las causas sistémicas que faltaban.
-
-     Dato del 001c-2: los errores de R5 vienen del `Resource.language` de relleno, no del defecto del validador.
+- **Incremento activo:** **001d**, `gen` sin causas sistémicas de invalidez contra HL7. Plan: [001d-gen-valido.md](001d-gen-valido.md), rehecho el 19-10-2026 con las causas medidas en los veredictos del 001c-2 (§1.1).
+- **Paso:** 001d cerrado el 20-10-2026 (commit local, sin push). Siguiente incremento: 001d-2, por planificar (paso 1, revisión previa).
+- **Estado del árbol:** el 001d está en el commit local «Generate resources free of systemic HL7 invalidity causes (001d)», sin push.
+- **Próximo paso concreto:** el usuario decide sobre los borradores de issues del plan 001d (anexo A, 1 a 6) y la limpieza de las copias de review. Después, el plan del 001d-2 con la skill `fhir-incremento`.
+- **Pendiente menor del 001c-2:** en `judge_test.go`, el caso «no message or pat» lo rechaza la regla de anclaje. La ADR-004 no tiene una regla propia para exigir messageId o pattern.
 - **Reglas acordadas en esta sesión** (también en la memoria):
   - a lo sumo **2 Java** a la vez;
   - todo lo que se le escribe al usuario va **en español**, incluida la descripción de los comandos;
@@ -33,7 +22,7 @@ Se actualiza al terminar cada paso (carta `NUCLEO.md` §10). **Leer primero al r
 
 ## Decisiones pendientes del usuario
 
-- Las anteriores siguen sin decisiones abiertas. La comparación de las filas «decisión ADR-001» contra HAPI va en la tajada 3: se tomó la recomendación, porque el usuario aprobó el plan sin elegir.
+- Ninguna. El 20-10-2026 el usuario eligió el arreglo de raíz (`gen.TypeOf`) con una ronda 4 acotada, y `From` con la versión.
 
 ## Incrementos
 
@@ -43,8 +32,9 @@ Se actualiza al terminar cada paso (carta `NUCLEO.md` §10). **Leer primero al r
 | 001b | Generador de recursos de prueba | Cerrado con R3-1 a R3-3 abiertos, que pasan al 001b-2 (commit `832c68f`) | [001b](001b-generador-de-recursos.md) |
 | 001b-2 | Oráculo de índice esperado | Cerrado (converge en la ronda 3; commit `a6ef4ad`) | [001b-2](001b-2-oraculo-de-indice-esperado.md) |
 | 001c | Runner de HL7, caché de veredictos, veredicto por instancia | Cerrado (commit `91e00af`) | [001c](001c-validez-hl7.md) |
-| 001c-2 | Un recurso por corrida del validador | Cerrado, sin commit | [001c-2](001c-2-validacion-por-recurso.md) |
-| 001d | Correcciones de `gen` por causa sistémica | En pausa: plan por rehacer | [001d](001d-gen-valido.md) |
+| 001c-2 | Un recurso por corrida del validador | Cerrado (commit `00e798e`) | [001c-2](001c-2-validacion-por-recurso.md) |
+| 001d | Correcciones de `gen` por causa sistémica | Cerrado (converge en la ronda 4; commit local «Generate resources… (001d)») | [001d](001d-gen-valido.md) |
+| 001d-2 | Reglas propias de cada tipo o recurso (Attachment, SimpleQuantity, invariantes FHIRPath, StructureDefinition y StructureMap, semántica por recurso), más C6 con CodeSystem `not-present` | Por hacer | — |
 | 001e | Cobertura validada por nodo | Por hacer | — |
 | 001f | Diferencial con `server` sobre los generados | Por hacer | — |
 | 002 | Fechas | Por hacer | — |

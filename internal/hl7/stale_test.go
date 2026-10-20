@@ -1,6 +1,7 @@
 package hl7
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -54,7 +55,11 @@ func TestLines(t *testing.T) {
 	}
 	o := Outcome{
 		Errors: map[string][]verdict.Issue{
-			"/w/a.json": {{Location: "X.y", MessageID: "M", Severity: "error", Text: "d"}, {Location: "X.z", MessageID: "R", Severity: "error", Text: "r"}},
+			"/w/a.json": {
+				{Location: "X.y", MessageID: "M", Severity: "error", Text: "d"},
+				{Location: "X.z[1]", MessageID: "R", Severity: "error", Text: "r"},
+				{Location: "X.z[0]", Also: []string{"X.w"}, MessageID: "R", Severity: "error", Text: "r"},
+			},
 		},
 		Exceptions:   map[string]string{"/w/c.json": "fatal: boom"},
 		Covered:      map[string]bool{"/w/a.json": true, "/w/b.json": true},
@@ -69,12 +74,14 @@ func TestLines(t *testing.T) {
 		t.Fatalf("want one line per instance, got %+v", got)
 	}
 	want := []Line{
-		{Key: "X/a", Hash: "1", Judgement: Judgement{Class: ClassInvalid, Incomplete: true}, Errors: []string{"divergence:M", "R"}},
+		{Key: "X/a", Hash: "1", Judgement: Judgement{Class: ClassInvalid, Incomplete: true}, Errors: []ErrorAt{
+			{ID: "R", At: []string{"X.w", "X.z[0]", "X.z[1]"}}, {ID: "divergence:M", At: []string{"X.y"}},
+		}},
 		{Key: "X/b", Hash: "2", Judgement: Judgement{Class: ClassValid}},
 		{Key: "X/c", Hash: "3", Judgement: Judgement{Class: ClassNoVerdict}},
 	}
 	for i := range want {
-		if got[i].Key != want[i].Key || got[i].Hash != want[i].Hash || got[i].Judgement != want[i].Judgement || strings.Join(got[i].Errors, ",") != strings.Join(want[i].Errors, ",") {
+		if got[i].Key != want[i].Key || got[i].Hash != want[i].Hash || got[i].Judgement != want[i].Judgement || !reflect.DeepEqual(got[i].Errors, want[i].Errors) {
 			t.Errorf("line %d: got %+v, want %+v", i, got[i], want[i])
 		}
 	}
@@ -109,5 +116,17 @@ func TestPolicyHash(t *testing.T) {
 	}
 	if PolicyHash(a) != PolicyHash(a) {
 		t.Error("policy hash is not deterministic")
+	}
+}
+
+// TestPolicyHashSeesExceptionFlag: dos divergencias que solo difieren en si
+// son de excepción clasifican distinto, así que su política también difiere
+// (ADR-004 §5).
+func TestPolicyHashSeesExceptionFlag(t *testing.T) {
+	issue := Divergence{Pattern: "^x$", Reason: "r", Repro: "p", FHIRVersions: []string{"5.0.0"}}
+	exception := issue
+	exception.Exception = true
+	if PolicyHash([]Divergence{issue}) == PolicyHash([]Divergence{exception}) {
+		t.Error("the policy does not change when a divergence becomes an exception divergence")
 	}
 }

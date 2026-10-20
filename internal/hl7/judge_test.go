@@ -49,8 +49,9 @@ func TestJudgeFixture(t *testing.T) {
 	}
 }
 
-// TestLoadDivergencesRejects: una divergencia sin motivo, sin reproducción o
-// con un patrón sin anclar no se carga (ADR-004 §3).
+// TestLoadDivergencesRejects: una divergencia sin motivo, sin reproducción,
+// con un patrón sin anclar o de excepción con message-id no se carga (ADR-004
+// §3).
 func TestLoadDivergencesRejects(t *testing.T) {
 	ok := Divergence{Pattern: "^x$", Reason: "r", Repro: "p", FHIRVersions: []string{"4.0.1"}}
 	if _, err := CompileDivergences([]Divergence{ok}); err != nil {
@@ -64,6 +65,9 @@ func TestLoadDivergencesRejects(t *testing.T) {
 		"invalid regexp":    {Pattern: "^($", Reason: "r", Repro: "p", FHIRVersions: []string{"4.0.1"}},
 		"no message or pat": {Reason: "r", Repro: "p", FHIRVersions: []string{"4.0.1"}},
 		"no versions":       {Pattern: "^x$", Reason: "r", Repro: "p"},
+		// Una divergencia de excepción explica el texto de la excepción, que
+		// no tiene message-id (ADR-004 §3).
+		"exception with id": {MessageID: "M", Exception: true, Pattern: "^x$", Reason: "r", Repro: "p", FHIRVersions: []string{"4.0.1"}},
 	}
 	for name, d := range bad {
 		if _, err := CompileDivergences([]Divergence{d}); err == nil {

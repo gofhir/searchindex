@@ -6,7 +6,7 @@
 # y termina con error si alguna mutación no la detecta ningún oráculo.
 #
 # Uso: python3 -I scripts/mutations.py [prefijo ...]   (p. ej. E1 G4)
-import datetime, os, shutil, subprocess, sys, tempfile
+import concurrent.futures, datetime, os, queue, shutil, subprocess, sys, tempfile
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 muts = {
@@ -26,9 +26,9 @@ muts = {
  "E14-contactpoint-no-token": [("adr001.go", '			if value, ok := val.ReadString("value"); ok {\n\t\t\t\tadd(Token{Code: value, Kind: t})', '			if value, ok := val.ReadString("value"); ok && false {\n\t\t\t\tadd(Token{Code: value, Kind: t})')],
  "G1-gen-skips-string-leaves": [("internal/gen/build.go", 'func (b *builder) leaf(loc, typ string, v any, fromBinding bool) {', 'func (b *builder) leaf(loc, typ string, v any, fromBinding bool) {\n\tif typ == "string" {\n\t\treturn\n\t}')],
  "G2-gen-wrong-location": [("internal/gen/build.go", 'b.nodes = append(b.nodes, Node{Location: loc,', 'b.nodes = append(b.nodes, Node{Location: loc + ".x",')],
- "G3-gen-first-code-only": [("internal/gen/build.go", '	if len(out) > maxListItems {\n\t\tout = out[:maxListItems]\n\t}\n\treturn out', '	if len(out) > 1 {\n\t\tout = out[:1]\n\t}\n\treturn out')],
+ "G3-gen-first-code-only": [("internal/gen/valueset.go", '	if len(out) > maxListItems {\n\t\tout = out[:maxListItems]\n\t}\n\treturn out', '	if len(out) > 1 {\n\t\tout = out[:1]\n\t}\n\treturn out')],
  "G4-gen-constant-hash": [("internal/gen/catalog.go", '	return fmt.Sprintf("%08x", h.Sum32())', '	return "00000000"')],
- "G5-gen-no-forms-variant": [("internal/gen/build.go", '	return append(out, lists, forms, edges), nil', '	_ = forms\n\treturn append(out, lists, edges), nil')],
+ "G5-gen-no-forms-variant": [("internal/gen/build.go", '\tout = append(out, lists, forms, edges)\n', '\t_ = forms\n\tout = append(out, lists, edges)\n')],
  "N1-identifier-system-from-type": [("adr001.go", '			add(tok)\n\t\t\treturn produced', '			if len(tok.Types) > 0 {\n\t\t\t\ttok.System = tok.Types[0].System\n\t\t\t}\n\t\t\tadd(tok)\n\t\t\treturn produced')],
  "N2-identifier-code-from-type": [("adr001.go", '			add(tok)\n\t\t\treturn produced', '			if len(tok.Types) > 0 {\n\t\t\t\ttok.Code = tok.Types[0].Code\n\t\t\t}\n\t\t\tadd(tok)\n\t\t\treturn produced')],
  "N3-string-includes-code-children": [("adr001.go", 'if x.model.TypeOf(path+"."+name) != typeString {', 'if t := x.model.TypeOf(path + "." + name); t != typeString && t != "code" {')],
@@ -50,7 +50,7 @@ muts = {
  "X6-cc-empty-token-without-text": [("adr001.go", 'if result == empty && text != "" {', 'if result == empty {')],
  "X7-logical-loses-type": [("adr001.go", 'r.Kind != KindContained && r.Kind != KindUnknown {', 'r.Kind != KindContained && r.Kind != KindUnknown && r.Kind != KindLogical {')],
  "X8-urn-ignores-type": [("adr001.go", 'r.Kind != KindContained && r.Kind != KindUnknown {', 'r.Kind != KindContained && r.Kind != KindUnknown && r.Kind != KindURN {')],
- "X9-gen-no-edges-variant": [("internal/gen/build.go", '	return append(out, lists, forms, edges), nil', '	_ = edges\n\treturn append(out, lists, forms), nil')],
+ "X9-gen-no-edges-variant": [("internal/gen/build.go", '\tout = append(out, lists, forms, edges)\n', '\t_ = edges\n\tout = append(out, lists, forms)\n')],
  "X10-gen-declared-equals-code": [("internal/gen/build.go", '	declared := t.declared\n', '	declared := t.Code\n')],
  "X11-coding-system-only-dropped": [("adr001.go", 'if !hasSystem && !hasCode && display == "" {', '_ = hasSystem\n\tif !hasCode && display == "" {')],
  "X12-literal-drops-identifier": [("adr001.go", '	r.IdentifierSystem, r.IdentifierValue = system, value\n\tadd(r)', '	if !hasLiteral {\n\t\tr.IdentifierSystem, r.IdentifierValue = system, value\n\t}\n\tadd(r)')],
@@ -96,7 +96,7 @@ muts = {
  "H21-header-without-policy-accepted": [("internal/hl7/verdicts.go", '||\n\t\t\t\tw.Header.FHIRVersion == "" || w.Header.Policy == "" || w.Header.Protocol == "" {', ' || w.Header.Protocol == "" {')],
  "Q15-header-without-protocol-accepted": [("internal/hl7/verdicts.go", ' || w.Header.Protocol == "" {', ' {')],
  "H22-cache-replays-entry-without-packages": [("internal/hl7/cache.go", '	if ok && e.Packages == "" {', '	if ok && e.Packages == "" && false {')],
- "H23-policy-hash-ignores-message-id": [("internal/hl7/stale.go", 'fmt.Fprintf(h, "%s\\x00%s\\x00%v\\n", d.MessageID, d.Pattern, d.FHIRVersions)', 'fmt.Fprintf(h, "%s\\x00%v\\n", d.Pattern, d.FHIRVersions)')],
+ "H23-policy-hash-ignores-message-id": [("internal/hl7/stale.go", 'fmt.Fprintf(h, "%s\\x00%t\\x00%s\\x00%v\\n", d.MessageID, d.Exception, d.Pattern, d.FHIRVersions)', 'fmt.Fprintf(h, "%t\\x00%s\\x00%v\\n", d.Exception, d.Pattern, d.FHIRVersions)')],
  "H24-stale-accepts-empty-policy": [("internal/hl7/stale.go", ' || h.Policy != want.Policy || ', ' || (h.Policy != "" && h.Policy != want.Policy) || ')],
  "Q1-runs-share-output": [("internal/hl7/hl7.go", 'res := r.one(ctx, f, filepath.Join(work, fmt.Sprintf("run-%06d", i)))', 'res := r.one(ctx, f, filepath.Join(work, fmt.Sprintf("run-%06d", i*0)))')],
  "Q2-pool-without-limit": [("internal/hl7/hl7.go", '	sem := make(chan struct{}, r.workers())', '	sem := make(chan struct{}, len(files)+1)')],
@@ -111,6 +111,70 @@ muts = {
  "Q12-file-name-taken-as-operational": [("internal/hl7/hl7.go", '		log = strings.ReplaceAll(log, p, "")', '		_ = p')],
  "Q13-fatal-class-with-output-lost": [("internal/hl7/hl7.go", '\t\t\tcase parsed.fatal != "":', '\t\t\tcase false:')],
  "Q16-announced-exception-without-class-dropped": [("internal/hl7/hl7.go", '\t\t\tcase s.exception == "":', '\t\t\tcase false:')],
+ "D1-exclude-ignored": [("internal/gen/valueset.go", '\tfor _, ex := range vs.Compose.Exclude {', '\tfor _, ex := range vs.Compose.Exclude[:0] {')],
+ "D2-valuesets-only-union": [("internal/gen/valueset.go", '\t\tif r.System == "" && i == 0 {\n\t\t\tcodes = sub\n', '\t\tif r.System == "" && i >= 0 {\n\t\t\tcodes = append(codes, sub...)\n')],
+ "D3-first-package-wins": [("internal/gen/valueset.go", '\treturn all[len(all)-1]\n}\n\n// codeSystemAt', '\treturn all[0]\n}\n\n// codeSystemAt')],
+ "D4-version-fallback-unrecorded": [("internal/gen/valueset.go", '\t\treturn all[len(all)-1], true', '\t\treturn all[len(all)-1], false')],
+ "D5-system-ignores-its-valuesets": [("internal/gen/valueset.go", '\tfor i, ref := range r.ValueSet {', '\tfor i, ref := range r.ValueSet[:0] {')],
+ "D6-filler-display-on-real-code": [("internal/gen/build.go", '\tdisplay, of := b.g.display(c.system, c.version, c.code)\n', '\tdisplay, of := b.g.display(c.system, c.version, c.code)\n\tif display != "" {\n\t\tdisplay = "gen " + c.code + " Ñandú"\n\t}\n')],
+ "D7-display-is-the-code": [("internal/gen/valueset.go", '\treturn cs.displays[code], cs.URL + canonicalSep + cs.Version', '\treturn code, cs.URL + canonicalSep + cs.Version')],
+ "D8-no-display-written": [("internal/gen/build.go", '\tdisplay, of := b.g.display(c.system, c.version, c.code)\n\tif display == "" {', '\tdisplay, of := b.g.display(c.system, c.version, c.code)\n\tif display == "" || true {')],
+ "D9-display-of-first-package": [("internal/gen/valueset.go", '\tcs, _ := g.codeSystemAt(system, version)\n\tif cs == nil || cs.displays[code] == "" {', '\tcs, _ := g.codeSystemAt(system, version)\n\tif all := g.codeSystems[system]; len(all) > 0 {\n\t\tcs = all[0]\n\t}\n\tif cs == nil || cs.displays[code] == "" {')],
+ "D10-oracle-ignores-value-type": [("generated_test.go", '\t\tif n.Type == kindOf(v.Type()) {', '\t\tif n.Type == kindOf(v.Type()) && false {')],
+ "D11-oracle-picks-first-candidate": [("generated_test.go", '!sameExpectation(x, y) {', '!sameExpectation(x, y) && false {')],
+ "D12-c6-accepts-valueset-include": [("internal/gen/valueset.go", '\treturn r.System != "" && len(r.Concept) == 0 && len(r.Filter) == 0 && len(r.ValueSet) == 0 && r.Version == ""', '\treturn r.System != "" && len(r.Concept) == 0 && len(r.Filter) == 0 && r.Version == ""')],
+ "D13-c6-takes-versioned-enumerations": [("internal/gen/valueset.go", '\t\t\tif inc.System == "" || inc.Version != "" {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tfor _, c := range inc.Concept {', '\t\t\tif inc.System == "" {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tfor _, c := range inc.Concept {')],
+ "D14-c6-disabled": [("internal/gen/valueset.go", '\t\t\tif cs == nil && wholeSystem(r) {', '\t\t\tif cs == nil && wholeSystem(r) && false {')],
+ "D15-c6-codes-unsorted": [("internal/gen/valueset.go", '\t\t\tsort.Strings(codes)\n', '')],
+ "D16-c9-writes-the-filler": [("internal/gen/build.go", '\t\tif !b.v.unsourced && b.g.unsourced(e, t) {', '\t\tif !b.v.unsourced && b.g.unsourced(e, t) && false {')],
+ "D17-c9-no-unsourced-variant": [("internal/gen/build.go", '\t\tif !added {', '\t\tif !added || true {')],
+ "D18-c9-ignores-strength": [("internal/gen/build.go", '\tif e.Min > 0 || e.Binding == nil || e.Binding.Strength != bindingRequired || e.Binding.ValueSet == "" {', '\tif e.Min > 0 || e.Binding == nil || e.Binding.ValueSet == "" {')],
+ "D19-c9-skips-mandatory": [("internal/gen/build.go", '\tif e.Min > 0 || e.Binding == nil || e.Binding.Strength != bindingRequired || e.Binding.ValueSet == "" {', '\tif e.Binding == nil || e.Binding.Strength != bindingRequired || e.Binding.ValueSet == "" {')],
+ "D20-c1-text-resource-id": [("internal/gen/build.go", '\t\t\tgrammar = typeID\n', '\t\t\tgrammar = code\n')],
+ "D21-c2-canonical-on-example-org": [("internal/gen/catalog.go", '\treturn placeholderURL + "/" + target + "/gen-" + pathHash(loc) + "|1.0"', '\treturn "http://example.org/fhir/" + target + "/gen-" + pathHash(loc) + "|1.0"')],
+ "D22-c3-version-on-real-code": [("internal/gen/build.go", '\tcoding := map[string]any{keySystem: system, keyCode: code}\n\tif bound {\n', '\tcoding := map[string]any{keySystem: system, keyCode: code}\n\tif bound {\n\t\tcoding[keyVersion] = "gen-" + h + versionSuffix\n\t\tb.leaf(codingLoc+"."+keyVersion, typeString, "gen-"+h+versionSuffix, false)\n')],
+ "D23-c7-filler-use": [("internal/gen/build.go", '\t\t\tif codes := b.g.expand(ce); len(codes) > 0 {\n\t\t\t\tu := codes[i%len(codes)].code', '\t\t\tif codes := b.g.expand(ce); len(codes) < 0 {\n\t\t\t\tu := codes[i%len(codes)].code')],
+ "D24-c10-object-only-with-id": [("internal/gen/build.go", '\treturn len(obj) == 0 || (len(obj) == 1 && hasID)', '\treturn len(obj) == 0 || (len(obj) == 1 && hasID && false)')],
+ "D25-c10-narrative-without-div": [("internal/gen/catalog.go", 'var skippedTypes = map[string]bool{typeResource: true}', 'var skippedTypes = map[string]bool{"xhtml": true, typeResource: true}')],
+ "D26-c11-list-repeats-codes": [("internal/gen/build.go", '\tif len(codes) > 0 && len(codes) < n {\n\t\tn = len(codes)\n\t}', '')],
+ "D27-c11-second-coding-repeats": [("internal/gen/build.go", '\tif codes := b.g.expand(e); len(codes) > 1 {\n\t\tc := codes[(i+1)%len(codes)]', '\tif codes := b.g.expand(e); len(codes) > 0 {\n\t\tc := codes[(i+1)%len(codes)]')],
+ "D28-c12-empty-contained": [("internal/gen/build.go", '\tif sd, ok := b.g.sds[target]; ok {\n\t\tloc := b.root', '\tif sd, ok := b.g.sds[target]; ok && false {\n\t\tloc := b.root')],
+ "D29-c12-optional-root": [("internal/gen/build.go", 'root: b.root, mandatoryRoot: true}', 'root: b.root}')],
+ "D30-c10-mandatory-not-refilled": [("internal/gen/build.go", '\tif (!complete || onlyID(obj)) && mandatory && b.unbounded == 0 {', '\tif (!complete || onlyID(obj)) && mandatory && b.unbounded < 0 {')],
+ "D31-c10-incomplete-optional-written": [("internal/gen/build.go", '\tif onlyID(obj) || (!complete && !mandatory) {', '\tif onlyID(obj) {')],
+ "D32-forbidden-system-as-code": [("hl7_causes_test.go", '\t\tif n.FromBinding && n.Binding != "" && n.Type == "code" {', '\t\tif n.FromBinding && n.Binding != "" {')],
+ "D36-forbidden-edges-exempt": [("hl7_causes_test.go", '\t\tif n.FromBinding && n.Binding != "" && n.Type == "code" {', '\t\tif n.FromBinding && n.Binding != "" && n.Edge == "" && n.Type == "code" {')],
+ "D35-forbidden-c7-anywhere": [("hl7_causes_test.go", '\treturn ok && n.Edge == gen.EdgeContactPointNoValue && strings.HasSuffix(loc, ".use")', '\treturn ok && n.Type != "" && strings.HasSuffix(loc, ".use")')],
+ "D37-c5-repeated-code-display": [("internal/gen/gen.go", '\t\tif n > 1 {\n\t\t\tdelete(out, code)', '\t\tif n > 99 {\n\t\t\tdelete(out, code)')],
+ "D38-exception-never-explained": [("internal/hl7/judge.go", '\treturn d.Exception && d.re.MatchString(exception)', '\treturn false && d.re.MatchString(exception)')],
+ "D39-exception-divergence-explains-issue": [("internal/hl7/judge.go", '\treturn !d.Exception && d.MessageID == i.MessageID && d.re.MatchString(i.Text)', '\treturn d.MessageID == i.MessageID && d.re.MatchString(i.Text)')],
+ "D40-issue-divergence-explains-exception": [("internal/hl7/judge.go", '\treturn d.Exception && d.re.MatchString(exception)', '\treturn d.re.MatchString(exception)')],
+ "D41-no-verdict-with-errors-read": [("internal/hl7/verdicts.go", '\tcase l.Class == ClassNoVerdict && len(l.Errors) > 0:', '\tcase l.Class == ClassNoVerdict && len(l.Errors) > 99:')],
+ "D42-exception-with-message-id-loaded": [("internal/hl7/judge.go", '\t\tcase d.Exception && d.MessageID != "":', '\t\tcase d.Exception && d.MessageID == "-":')],
+ "D43-policy-ignores-exception-flag": [("internal/hl7/stale.go", 'd.MessageID, d.Exception, d.Pattern, d.FHIRVersions)', 'd.MessageID, false, d.Pattern, d.FHIRVersions)')],
+ "D45-exclude-of-partial-keeps-codes": [("internal/gen/valueset.go", '\t\t\tif drop[c.key()] || p.covers(c.system) {', '\t\t\tif drop[c.key()] {')],
+ "D46-code-in-empty-official-expansion": [("internal/gen/valueset.go", '\tvisiting[id] = true\n', '\tif strings.HasSuffix(url, "/message-events") {\n\t\treturn []coded{{system: "http://mutation.test/cs", code: "outside"}}, nil\n\t}\n\tvisiting[id] = true\n')],
+ "D47-binding-fallback-unrecorded": [("internal/gen/valueset.go", '\t\t\tif vs := g.valueSetAt(u, v); vs != nil && vs.Version != v {', '\t\t\tif vs := g.valueSetAt(u, v); vs != nil && vs.Version != v && false {')],
+ "D48-unsourced-only-for-base": [("internal/gen/build.go", '\tfor k, locs := range skipped {', '\tfor k, locs := range skipped[:1] {')],
+ "D49-c7-rule-needs-bound-use": [("hl7_causes_test.go", '\treturn ok && n.Edge == gen.EdgeContactPointNoValue', '\treturn ok && n.FromBinding && n.Edge == gen.EdgeContactPointNoValue')],
+ "D50-c5-rule-by-display-mark": [("hl7_causes_test.go", 'NO_VALID_DISPLAY_FOUND_NONE_FOR_LANG_ERR)$`), boundCoding, true},', 'NO_VALID_DISPLAY_FOUND_NONE_FOR_LANG_ERR)$`), func(ix nodeIndex, loc string) bool {\n\t\tnodes, _ := ix.codesAt(loc)\n\t\tfor _, n := range nodes {\n\t\t\tif n.DisplayOf != "" {\n\t\t\t\treturn true\n\t\t\t}\n\t\t}\n\t\treturn false\n\t}, true},')],
+ "D51-cache-path-absolute-home": [("internal/hl7/cache.go", '\t\thome = rel\n', '\t\t_ = rel\n')],
+ "D52-direct-filtered-exclude-kept": [("internal/gen/valueset.go", '\t\t\treturn nil, partial{r.System: true}\n\t\tcase len(r.Concept) > 0:', '\t\t\treturn nil, nil\n\t\tcase len(r.Concept) > 0:')],
+ "D53-cycle-by-url-only": [("internal/gen/valueset.go", '\tid := vs.URL + canonicalSep + vs.Version\n', '\tid := vs.URL\n')],
+ "D54-unsourced-skip-by-element-name": [("internal/gen/build.go", '\t\t\tb.skipped[loc+"."+key] = true', '\t\t\tb.skipped[loc+"."+name] = true')],
+ "D55-unprovenanced-code-with-terminology": [("internal/gen/valueset.go", '\tvisiting[id] = true\n', '\tif len(g.overrides) > 0 && strings.HasSuffix(url, "/message-events") {\n\t\treturn []coded{{system: "http://mutation.test/cs", code: "outside"}}, nil\n\t}\n\tvisiting[id] = true\n')],
+ "D56-fallbacks-of-winner-only": [("internal/gen/valueset.go", '\t\tfor _, vs := range all {\n', '\t\tfor _, vs := range all[len(all)-1:] {\n')],
+ "D57-coding-of-any-code-suffix": [("hl7_causes_test.go", '\tif i := strings.LastIndexByte(loc, \'.\'); i > 0 && ix.typeOf(loc[:i]) == codingType {', '\tif i := strings.LastIndexByte(loc, \'.\'); i > 0 {')],
+ "D59-leaf-judged-by-its-parent": [("hl7_causes_test.go", '\tif i := strings.LastIndexByte(loc, \'.\'); i > 0 && ix.typeOf(loc[:i]) == codingType {', '\tif i := strings.LastIndexByte(loc, \'.\'); i > 0 && ix.typeOf(loc[:i]) == codingType && false {')],
+ "D58-own-exclude-not-partial": [("internal/gen/valueset.go", '\t\t// Quitar de más deja fuera miembros: la expansión queda parcial ahí.\n\t\tpart = part.add(p)\n', '')],
+ "D60-typeof-ignores-content-reference": [("internal/gen/typeof.go", '\t\tcase e.ContentReference != "":', '\t\tcase false:')],
+ "D61-typeof-ignores-contained-type": [("internal/gen/typeof.go", '\t\t\tsd, path, typ = g.sds[ct], ct, ct\n', '\t\t\t_ = ct\n')],
+ "D62-fallback-from-without-version": [("internal/gen/valueset.go", 'add(VersionFallback{From: url + canonicalSep + vs.Version, System: r.System,', 'add(VersionFallback{From: url, System: r.System,')],
+ "D63-typeof-contained-collection": [("internal/gen/typeof.go", '\t\tif name == keyContained && index >= 0 {', '\t\tif name == keyContained {')],
+ "D64-codeless-coding-judged": [("hl7_causes_test.go", '\t\t// por su código: sale como sin juzgar, no en silencio (Fable, ronda 4).\n\t\treturn nil, false', '\t\t// por su código: sale como sin juzgar, no en silencio (Fable, ronda 4).\n\t\treturn nil, true')],
+ "D44-c12-contained-anywhere": [("internal/gen/build.go", '\t\t\tif !b.g.definesContained(b.root) {', '\t\t\tif false && !b.g.definesContained(b.root) {')],
+ "D33-forbidden-leaf-not-stripped": [("hl7_causes_test.go", '\t\tif c, ok := ix.nodes[loc[:i]+".code"]; ok {', '\t\tif c, ok := ix.nodes[loc[:i]+".code"]; ok && false {')],
+ "D34-forbidden-unjudged-ignored": [("hl7_causes_test.go", '\t\t\t\t\t\tunjudged = append(unjudged, fmt.Sprintf("%s %s at %s", key, e.ID, loc))', '\t\t\t\t\t\t_ = fmt.Sprintf("%s %s at %s", key, e.ID, loc)')],
  "Q14-stale-ignores-protocol": [("internal/hl7/stale.go", ' || h.Protocol != want.Protocol {', ' {')],
  "W1-urn-type-not-resource-plus-X8": [("internal/gen/build.go", '		r[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, true)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)', '		if b.edge == EdgeReferenceURNType {\n\t\t\ttarget = "http://example.org/gen/" + pathHash(loc)\n\t\t}\n\t\tr[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, b.edge != EdgeReferenceURNType)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)'), ("adr001.go", 'r.Kind != KindContained && r.Kind != KindUnknown {', 'r.Kind != KindContained && r.Kind != KindUnknown && r.Kind != KindURN {')],
  "W2-urn-type-not-resource": [("internal/gen/build.go", '		r[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, true)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)', '		if b.edge == EdgeReferenceURNType {\n\t\t\ttarget = "http://example.org/gen/" + pathHash(loc)\n\t\t}\n\t\tr[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, b.edge != EdgeReferenceURNType)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)')],
@@ -118,7 +182,38 @@ muts = {
  "W4-edgeat-parent": [("internal/gen/build.go", '		defer func() { b.edge, b.edgeAt = "", "" }()\n\t\tb.edgeAt = loc\n\t\tb.edgeIndex++', '		defer func() { b.edge, b.edgeAt = "", "" }()\n\t\tb.edgeAt = loc[:strings.LastIndex(loc, ".")]\n\t\tb.edgeIndex++')],
 }
 
-ORACLES = "TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm|TestJudgeFixture|TestLoadDivergencesRejects|TestForVersion|TestIdentity|TestParseCoreManifest|TestCoreOfOfficialPackages|TestReadIsStrict|TestReadKeepsRawLocation|TestVerdictsRoundTrip|TestReadVerdictsRejects|TestParsePinnedPackages|TestEnvHash|TestBuildHome|TestCheckSummary|TestStale|TestLines|TestParseLog|TestHL7Verdicts|TestPolicyHash|TestCache|TestRunner|TestReview"
+ORACLES = "TestContainedOnlyWhereDefined|TestExcludeOfAPartialValueSet|TestBindingVersionFallbackIsRecorded|TestUnsourcedRecoversEveryCodedChoice|TestExcludeOfAnotherVersionIsNoCycle|TestFallbackOfANonWinningVersionIsRecorded|TestTypeOf|TestTypeOfMatchesGeneratedLeaves|TestCachePathFollowsAMovedCheckout|TestReadVerdictsAcceptsExplainedNoVerdict|TestPolicyHashSeesExceptionFlag|TestRepeatedCodeHasNoDisplay|TestForbiddenRulesJudgeLocations|TestMandatoryChildrenWritten|TestContainedHaveTheirMandatoryElements|TestListsDoNotRepeatCodes|TestNoObjectOnlyWithID|TestNarrativeHasDiv|TestContactPointEdgeUseFromBinding|TestResourceIDHasTheIDGrammar|TestCanonicalsUseThePlaceholderBase|TestCodingVersionOnlyOnFillers|TestUnsourcedOnlyOptionalRequired|TestUnsourcedElementsOnlyInTheirVariant|TestUnsourcedVariantAddsSomething|TestUnresolvedBindingsGolden|TestWholeSystemOfUnloadedCodeSystem|TestLanguageAndMimeTypeFromEnumeratedCodes|TestNotWholeSystem|TestOracleAmbiguousValue|TestDisplayFromConcept|TestDisplayNodesMatchTheirConcept|TestLoadPrecedence|TestTerminologyDefinesNoTypes|TestVersionedIncludeFallsBack|TestExpansionWithinOfficialExpansion|TestExcludeIsApplied|TestIncludeIntersectsItsValueSets|TestIncludeOfValueSetsOnlyIntersects|TestGenPackagesArePinned|TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm|TestJudgeFixture|TestLoadDivergencesRejects|TestForVersion|TestIdentity|TestParseCoreManifest|TestCoreOfOfficialPackages|TestReadIsStrict|TestReadKeepsRawLocation|TestVerdictsRoundTrip|TestReadVerdictsRejects|TestParsePinnedPackages|TestEnvHash|TestBuildHome|TestCheckSummary|TestStale|TestLines|TestParseLog|TestHL7Verdicts|TestPolicyHash|TestCache|TestRunner|TestReview"
+
+
+MODULE = "github.com/gofhir/searchindex"
+
+
+def test_dependents(tags):
+    """Por paquete del módulo, los paquetes cuyos tests lo importan (directa o
+    transitivamente, incluidos los de test) y él mismo. Una mutación en un
+    paquete solo puede cambiar el resultado de esos tests: correr los demás
+    cuesta sin detectar nada (medido: 30 a 40 s de compilación por mutación)."""
+    pkgs = subprocess.run(["go", "list", *tags, "./..."], cwd=R, capture_output=True, text=True, check=True).stdout.split()
+    dependents = {}
+    for p in pkgs:
+        deps = subprocess.run(["go", "list", *tags, "-test", "-deps", p], cwd=R, capture_output=True, text=True, check=True).stdout.split()
+        for d in deps:
+            if d.startswith(MODULE) and " " not in d:
+                dependents.setdefault(d.split(" [")[0], set()).add(p)
+    return dependents
+
+
+def packages_for(pairs, dependents, candidates):
+    """Los paquetes de candidates que pueden ver la mutación; todos si muta
+    un archivo que no es Go."""
+    out = set()
+    for f, _, _ in pairs:
+        if not f.endswith(".go"):
+            return list(candidates)
+        d = os.path.dirname(f)
+        pkg = MODULE + ("/" + d if d else "")
+        out |= dependents.get(pkg, {pkg})
+    return ["./" + p[len(MODULE) + 1:] if p != MODULE else "." for p in candidates if p in out] or ["."]
 
 
 def failed(out):
@@ -132,7 +227,11 @@ def main():
     unknown = [o for o in only if not any(n.split("-")[0] == o for n in muts)]
     if unknown:
         sys.exit("unknown mutation ids (use the prefix, e.g. Q6): " + ", ".join(unknown))
-    env = dict(os.environ, SEARCHINDEX_PACKAGES=os.path.join(R, ".cache/packages"))
+    tmp = tempfile.mkdtemp()
+    # Una caché de compilación propia, que se borra al terminar: cada mutación
+    # compila paquetes nuevos y la caché del usuario crecía unos 17 MB por
+    # mutación (medido en el 001d).
+    env = dict(os.environ, SEARCHINDEX_PACKAGES=os.path.join(R, ".cache/packages"), GOCACHE=os.path.join(tmp, "gocache"))
     rows, undetected = [], []
     # Línea base: sin mutar, los oráculos corren y pasan; si no, todo FAIL
     # contaría como detección (ronda 2 del review del 001b-2).
@@ -141,43 +240,59 @@ def main():
     lines = base.stdout.splitlines()
     if base.returncode != 0 or not any(l.startswith("--- PASS") for l in lines) or any(l.startswith("--- SKIP") for l in lines):
         sys.exit("baseline: the oracles do not run and pass without mutations:\n" + base.stdout[-2000:] + base.stderr[-2000:])
-    tmp = tempfile.mkdtemp()
-    for name, pairs in muts.items():
-        if only and name.split("-")[0] not in only:
-            continue
-        repo = os.path.join(tmp, "repo")
+    unit_deps, oracle_deps = test_dependents([]), test_dependents(["-tags", "hl7"])
+    oracle_pkgs = [MODULE, MODULE + "/internal/gen", MODULE + "/internal/hl7"]
+    unit_pkgs = sorted({p for ps in unit_deps.values() for p in ps})
+
+    def run(name, pairs, repo):
+        """Aplica una mutación en una copia del repo y la juzga: (fila, detectada)."""
         shutil.rmtree(repo, ignore_errors=True)
         shutil.copytree(R, repo, ignore=shutil.ignore_patterns(".cache", ".git"))
         os.symlink(os.path.join(R, ".cache"), os.path.join(repo, ".cache"))
-        applied = True
         for f, old, new in pairs:
             p = os.path.join(repo, f)
             text = open(p).read()
             if old not in text:
-                applied = False
-                break
+                return (name, "-", "**NOT APPLIED** (the code changed; update the mutation)", ""), False
             open(p, "w").write(text.replace(old, new, 1))
-        if not applied:
-            rows.append((name, "-", "**NOT APPLIED** (the code changed; update the mutation)", ""))
-            undetected.append(name)
-            continue
-        vet = subprocess.run(["go", "vet", "./..."], cwd=repo, capture_output=True, text=True)
+        # Con el tag hl7: si no, una mutación en un archivo de ese tag que no
+        # compila pasa por «sin detectar» en vez de «no compila».
+        vet = subprocess.run(["go", "vet", "-tags", "hl7", "./..."], cwd=repo, capture_output=True, text=True, env=env)
         if vet.returncode != 0:
             why = " ".join((vet.stderr or vet.stdout).strip().splitlines()[:2])[:200].replace("|", "/")
-            rows.append((name, "-", f"**DOES NOT COMPILE** (fix the mutation): {why}", ""))
-            undetected.append(name)
-            continue
-        unit = failed(subprocess.run(["go", "test", "-count=1", "./..."], cwd=repo, capture_output=True, text=True).stdout)
-        out = subprocess.run(["go", "test", "-tags", "hl7", "-count=1", "-v", "-run", ORACLES, ".", "./internal/gen", "./internal/hl7"], cwd=repo,
+            return (name, "-", f"**DOES NOT COMPILE** (fix the mutation): {why}", ""), False
+        unit_env = {k: v for k, v in env.items() if k != "SEARCHINDEX_PACKAGES"}
+        unit = failed(subprocess.run(["go", "test", "-count=1", *packages_for(pairs, unit_deps, unit_pkgs)], cwd=repo, capture_output=True, text=True, env=unit_env).stdout)
+        out = subprocess.run(["go", "test", "-tags", "hl7", "-count=1", "-v", "-run", ORACLES, *packages_for(pairs, oracle_deps, oracle_pkgs)], cwd=repo,
                              capture_output=True, text=True, env=dict(env, SEARCHINDEX_SKIP_GOLDEN="1")).stdout
         # El repo sin mutar pasa todos los oráculos, así que cualquier --- FAIL
         # de un oráculo que corrió es una detección; un skip no corre.
         ran = any(l.startswith(("--- PASS", "--- FAIL")) for l in out.splitlines())
         oracles = [] if not ran else [l.split()[2] for l in out.splitlines() if l.startswith("--- FAIL") and "/" not in l.split()[2]]
-        rows.append((name, str(len(unit)), ", ".join(oracles) or "**none**", ""))
-        if not oracles:
-            undetected.append(name)
         print(f"{name}: unit tests failing {len(unit)}; oracles failing {oracles}", flush=True)
+        return (name, str(len(unit)), ", ".join(oracles) or "**none**", ""), bool(oracles)
+
+    # Cada worker usa siempre la misma ruta de copia, para que la caché de
+    # compilación de Go sirva entre mutaciones (medido: una ruta nueva
+    # recompila todo, unos 40 s).
+    workers = int(os.environ.get("MUTATION_WORKERS", "3"))
+    free = queue.Queue()
+    for w in range(workers):
+        free.put(os.path.join(tmp, f"repo{w}"))
+
+    def job(item):
+        repo = free.get()
+        try:
+            return run(*item, repo)
+        finally:
+            free.put(repo)
+
+    todo = [(n, ps) for n, ps in muts.items() if not only or n.split("-")[0] in only]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        for row, detected in pool.map(job, todo):
+            rows.append(row)
+            if not detected:
+                undetected.append(row[0])
     shutil.rmtree(tmp, ignore_errors=True)
     stamp = datetime.datetime.now().strftime("%Y-%m-%d-%H%M")
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=R, capture_output=True, text=True).stdout.strip()

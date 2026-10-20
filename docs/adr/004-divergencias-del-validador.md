@@ -20,10 +20,12 @@ El principio 10 prohíbe los workarounds de librerías: un defecto de otro se re
    - Es **válida** si no tiene ninguno.
    - Queda **sin veredicto** si el validador lanzó cualquier excepción mientras la juzgaba, aunque haya seguido.
    - La **completitud** es un atributo aparte: se marca cuando algún issue coincide con una divergencia. Una instancia válida con la completitud marcada se reporta aparte y no cuenta como «válida» en la cobertura.
+   - En una instancia sin veredicto, la completitud marcada dice que una divergencia declarada explica la excepción (plan 001d). La instancia sigue sin veredicto: la divergencia solo dice que el aborto es un defecto declarado del validador, no de la instancia.
 2. **Una divergencia nunca suprime un error real ni reemplaza una regla FHIR.** Solo explica *ese* issue. Si la instancia tiene otro error, sigue siendo inválida. Es la misma regla de mutator `verdict.Declare` («a divergence never changes a verdict on gofhir»). De mutator se toma el concepto, no la estructura, porque la suya está atada a los operadores de mutación.
 3. **Forma de una divergencia**, versionada en `testdata/hl7/divergences.json`:
    - `messageId`: el message-id exacto del validador, o vacío si el issue no trae uno;
-   - `pattern`: una expresión regular anclada (`^…$`) sobre el texto del issue, nunca un «contiene»;
+   - `exception`: si es `true`, la divergencia explica la excepción que abortó el juicio, y `pattern` es sobre el texto de la excepción. Una excepción no tiene message-id, así que `messageId` va vacío. Una divergencia de excepción nunca explica un issue, y una de issue nunca explica una excepción (plan 001d);
+   - `pattern`: una expresión regular anclada (`^…$`) sobre el texto del issue o de la excepción, nunca un «contiene»;
    - `reason`: qué hace el validador y por qué es un defecto suyo, con la sección de la especificación;
    - `repro`: la ruta de una entrada mínima versionada que lo reproduce;
    - `issue`: el borrador (anexo A del plan) o la URL, una vez publicado.
@@ -41,6 +43,7 @@ El principio 10 prohíbe los workarounds de librerías: un defecto de otro se re
 ## Verificación
 
 - `TestJudgeFixture` (`internal/hl7`) recorre el fixture de clases, `internal/hl7/testdata/judge-fixture.json`. Tiene una instancia por cada combinación de clases, y la clase esperada está escrita a mano.
-- `TestLoadDivergencesRejects` (`internal/hl7`) comprueba que no se carga una divergencia sin `reason` ni `repro`, ni una con el patrón sin anclar.
+- `TestLoadDivergencesRejects` (`internal/hl7`) comprueba que no se carga una divergencia sin `reason` ni `repro`, ni una con el patrón sin anclar, ni una de excepción con `messageId`.
+- El fixture de clases tiene casos de excepción: explicada, explicada con un error real, sin explicar, una divergencia de excepción ante un issue con el mismo texto y una de issue ante una excepción. `TestReadVerdictsAcceptsExplainedNoVerdict` y `TestPolicyHashSeesExceptionFlag` cubren la lectura y la política. Mutaciones D38 a D43 del plan 001d.
 - Mutaciones (plan §3.10): una divergencia que suprime un error real; una excepción que no deja la instancia sin veredicto; un patrón sin anclar.
 - `make hl7` valida cada `repro` de `divergences.json`, que tiene que seguir produciendo el issue declarado. Si deja de producirlo, falla y avisa que hay que borrar la divergencia.

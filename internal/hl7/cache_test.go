@@ -30,6 +30,28 @@ func TestCachePathSeparatesEnvironments(t *testing.T) {
 	}
 }
 
+// TestCachePathFollowsAMovedCheckout: a home inside the cache directory names the file by its
+// relative path, so a moved or copied checkout finds its cache; a home outside keeps its own.
+func TestCachePathFollowsAMovedCheckout(t *testing.T) {
+	a := CachePath("/repo-a/.cache/hl7", "7c676c0e9d31", "4.0.1", "/repo-a/.cache/hl7/home")
+	b := CachePath("/repo-b/.cache/hl7", "7c676c0e9d31", "4.0.1", "/repo-b/.cache/hl7/home")
+	if filepath.Base(a) != filepath.Base(b) {
+		t.Errorf("the same home in two checkouts names different files: %s %s", a, b)
+	}
+	// Como lo llaman los tests del paquete raíz: dir relativo, home absoluto.
+	abs, err := filepath.Abs(filepath.Join(".cache", "hl7", "home"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mixed := CachePath(filepath.Join(".cache", "hl7"), "7c676c0e9d31", "4.0.1", abs); filepath.Base(mixed) != filepath.Base(a) {
+		t.Errorf("a relative cache directory with an absolute home names %s, want %s", filepath.Base(mixed), filepath.Base(a))
+	}
+	out := CachePath("/repo-a/.cache/hl7", "7c676c0e9d31", "4.0.1", "/repo-a/.cache/home")
+	if filepath.Base(out) == filepath.Base(a) {
+		t.Errorf("a home outside the cache directory shares the file of one inside: %s", out)
+	}
+}
+
 // writeFile writes a resource and returns its path.
 func writeFile(t *testing.T, dir, name, content string) string {
 	t.Helper()
@@ -471,5 +493,31 @@ func TestCacheRevalidatesEntriesWithoutPackages(t *testing.T) {
 	}
 	if _, ok := c.lookup("k2"); !ok {
 		t.Error("a complete entry was not replayed")
+	}
+}
+
+// TestCacheRecordedIsScopedToItsEnvironment: Recorded devuelve lo que la
+// caché guardó para un contenido en un ambiente dado, y nada en otro (C8 del
+// plan 001d lee con él la corrida base).
+func TestCacheRecordedIsScopedToItsEnvironment(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "c.jsonl")
+	body := `{"key":"k1","env":"A","errors":[{"location":"X.y","messageId":"M","severity":"error","text":"t"}],"packages":"A"}` + "\n" +
+		`{"key":"k2","env":"B","errors":[],"exception":"fatal: x","packages":"B"}` + "\n"
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := OpenCache(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issues, exc, ok := c.Recorded("A", "k1")
+	if !ok || exc != "" || len(issues) != 1 || issues[0].MessageID != "M" || issues[0].Location != "X.y" {
+		t.Errorf("k1 in A: %v %q %v", issues, exc, ok)
+	}
+	if _, _, ok := c.Recorded("B", "k1"); ok {
+		t.Error("k1 was recorded in A, not in B")
+	}
+	if _, exc, ok := c.Recorded("B", "k2"); !ok || exc != "fatal: x" {
+		t.Errorf("k2 in B: exception %q, %v", exc, ok)
 	}
 }

@@ -41,5 +41,48 @@
     "fhirVersions": [
       "5.0.0"
     ]
+  },
+  {
+    "messageId": "UNABLE_TO_INFER_CODESYSTEM",
+    "pattern": "^The System URI could not be determined for the code '[^']+' in the ValueSet 'http://hl7\\.org/fhir/ValueSet/all-languages\\|5\\.0\\.0'$",
+    "reason": "validator_cli 7.0.2 fails a code against all-languages once a repeated mimetypes check has failed in the same run (repro: a ChargeItemDefinition whose second Expression.language text/cql fails, as in the mimetypes divergence, and then the Attachment.language 'ar' fails). Alone, repeated or under a contentReference, the same code gives only information; a code that is really not a language also gives only information offline (validator_cli does not check urn:ietf:bcp:47 with -tx n/a), so this message only comes from the defect; it marks the judgement incomplete (ADR-004). Plan 001d §7; issue draft: plan 001d, anexo A, item 2.",
+    "repro": "repro/all-languages-after-mimetypes.json",
+    "issue": "draft: docs/plans/001d-gen-valido.md, anexo A, item 2",
+    "fhirVersions": [
+      "5.0.0"
+    ]
+  },
+  {
+    "messageId": "Terminology_TX_NoValid_16",
+    "pattern": "^The value provided \\('[^']+'\\) was not found in the value set 'All Languages' \\(http://hl7\\.org/fhir/ValueSet/all-languages\\|5\\.0\\.0\\), and a code is required from this value set  \\(error message = The System URI could not be determined for the code '[^']+' in the ValueSet 'http://hl7\\.org/fhir/ValueSet/all-languages\\|5\\.0\\.0'; The provided code '#[^']+' was not found in the value set 'http://hl7\\.org/fhir/ValueSet/all-languages\\|5\\.0\\.0'\\)$",
+    "reason": "validator_cli 7.0.2 fails a code against all-languages once a repeated mimetypes check has failed in the same run (repro: a ChargeItemDefinition whose second Expression.language text/cql fails, as in the mimetypes divergence, and then the Attachment.language 'ar' fails). Alone, repeated or under a contentReference, the same code gives only information; a code that is really not a language also gives only information offline (validator_cli does not check urn:ietf:bcp:47 with -tx n/a), so this message only comes from the defect; it marks the judgement incomplete (ADR-004). Plan 001d §7; issue draft: plan 001d, anexo A, item 2.",
+    "repro": "repro/all-languages-after-mimetypes.json",
+    "issue": "draft: docs/plans/001d-gen-valido.md, anexo A, item 2",
+    "fhirVersions": [
+      "5.0.0"
+    ]
+  },
+  {
+    "messageId": "Terminology_TX_NoValid_16",
+    "pattern": "^The value provided \\('[^']+'\\) was not found in the value set 'Version Independent Resource Types \\(All\\)' \\(http://hl7\\.org/fhir/ValueSet/version-independent-all-resource-types\\|5\\.0\\.0\\), and a code is required from this value set  \\(error message = Cannot invoke \\\"String\\.equals\\(Object\\)\\\" because \\\"system\\\" is null\\)$",
+    "reason": "validator_cli 7.0.2 throws a NullPointerException (\"system\" is null) checking a valid code, such as Account, against version-independent-all-resource-types (repro: a GraphDefinition with one node). The code is in the official expansion (hl7.fhir.r5.expansions 5.0.0, system http://hl7.org/fhir/fhir-types); a code that is not a resource type gives a different message, without the exception, which this pattern does not cover. It marks the judgement incomplete (ADR-004). Plan 001d §7; issue draft: plan 001d, anexo A, item 1.",
+    "repro": "repro/resource-types-npe.json",
+    "issue": "draft: docs/plans/001d-gen-valido.md, anexo A, item 1",
+    "fhirVersions": [
+      "5.0.0"
+    ]
+  },
+  {
+    "messageId": "",
+    "exception": true,
+    "pattern": "^fatal: org\\.hl7\\.fhir\\.exceptions\\.FHIRException: java\\.lang\\.NullPointerException: Cannot invoke \"String\\.equals\\(Object\\)\" because \"d\" is null$",
+    "reason": "validator_cli 7.0.2 aborts with a NullPointerException in InstanceValidator.checkTypeValue on a StructureDefinition whose type is an absolute URL (repro: a complete logical model, for which the definition of StructureDefinition.type allows an absolute URL; it aborts with 4.0.1, 4.3.0 and 5.0.0). With 5.0.0 it also aborts on gen's minimal contained StructureDefinition (plan 001d C12). The instance keeps no verdict: the divergence only says the abort is a declared defect of the validator (ADR-004 §3). Plan 001d §7; issue draft: plan 001d, anexo A, item 4.",
+    "repro": "repro/structuredefinition-type-url-npe.json",
+    "issue": "draft: docs/plans/001d-gen-valido.md, anexo A, item 4",
+    "fhirVersions": [
+      "4.0.1",
+      "4.3.0",
+      "5.0.0"
+    ]
   }
 ]

@@ -115,6 +115,7 @@ func (in Instance) JSON() []byte {
 
 type structureDefinition struct {
 	URL            string `json:"url"`
+	Version        string `json:"version"`
 	Type           string `json:"type"`
 	Kind           string `json:"kind"`
 	Abstract       bool   `json:"abstract"`
@@ -145,6 +146,7 @@ type elementType struct {
 	// declared es el código crudo de la StructureDefinition, antes de mapear
 	// los tipos de sistema de FHIRPath a su tipo FHIR (lo llena buildable).
 	declared      string
+	Profile       []string `json:"profile"`
 	TargetProfile []string `json:"targetProfile"`
 	Extension     []struct {
 		URL         string `json:"url"`

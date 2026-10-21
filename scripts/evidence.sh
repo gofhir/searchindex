@@ -58,7 +58,7 @@ run "official examples" "SEARCHINDEX_PACKAGES=$pk go test -count=1 -run 'TestOff
 run "generated resources" "SEARCHINDEX_PACKAGES=$pk go test -count=1 -run 'TestGenerated' -v ."
 run "generator" "SEARCHINDEX_PACKAGES=$pk go test -count=1 -v ./internal/gen/"
 run "HL7 verdicts (make check-hl7)" "SEARCHINDEX_PACKAGES=$pk go test -count=1 -v ./internal/hl7/ ./internal/verdict/ && SEARCHINDEX_PACKAGES=$pk go test -tags hl7 -count=1 -run TestHL7Verdicts -v ."
-run "HL7 causes (make hl7-causes)" "SEARCHINDEX_PACKAGES=$pk go test -tags hl7 -count=1 -run 'TestHL7Causes|TestForbiddenRulesJudgeLocations' -v ."
+run "HL7 causes (make hl7-causes)" "SEARCHINDEX_PACKAGES=$pk go test -tags hl7 -count=1 -run 'TestHL7Causes|TestForbiddenRulesJudgeLocations|TestNoProfileOrAttachmentErrors' -v ."
 if [[ -d $server ]]; then
   run "make check-server-diff" "SERVER_REPO=$server scripts/server-diff.sh"
 else

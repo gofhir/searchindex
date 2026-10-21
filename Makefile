@@ -34,7 +34,7 @@ check-packages:
 check-hl7:
 	scripts/fetch-packages.sh
 	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -v ./internal/hl7/ ./internal/verdict/
-	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -tags hl7 -count=1 -run TestHL7Verdicts -v .
+	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -tags hl7 -count=1 -run 'TestHL7Verdicts|TestNoProfileOrAttachmentErrors' -v .
 
 # HL7_TIMEOUT: desde cero, con 2 JVM, el 001d midió unos 3,3 s por recurso
 # (5.312 recursos: cerca de 5 h). HL7_WORKERS: JVM simultáneas, de 1 a 2.
@@ -81,7 +81,10 @@ evidence:
 
 # Mutaciones de los oráculos (carta §10): inyecta defectos en copias del repo y
 # exige que un oráculo los detecte sin los dorados. Escribe su reporte en
-# docs/evidence/. Con 3 workers (MUTATION_WORKERS), unos 30 minutos.
+# docs/evidence/. Con 3 workers (MUTATION_WORKERS), unos 30 minutos desde
+# cero. Reutiliza las detecciones cuya clave no cambió (.cache/mutations.json);
+# MUTATION_FRESH=1 las ignora (cierre de un incremento). Medido el 20-10-2026,
+# 18 mutaciones: 367 s con 3 workers y 329 s con 6.
 .PHONY: mutations
 mutations:
 	scripts/fetch-packages.sh >/dev/null

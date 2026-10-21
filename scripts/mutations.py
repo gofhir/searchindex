@@ -5,8 +5,12 @@
 # SEARCHINDEX_SKIP_GOLDEN). Escribe docs/evidence/<fecha>-<hora>-mutations.md
 # y termina con error si alguna mutación no la detecta ningún oráculo.
 #
+# Una mutación ya detectada no se vuelve a correr si no cambió nada de lo que
+# la puede afectar (su clave, ver mutation_key); el reporte marca esas filas.
+# MUTATION_FRESH=1 ignora la caché (cierre de un incremento).
+#
 # Uso: python3 -I scripts/mutations.py [prefijo ...]   (p. ej. E1 G4)
-import concurrent.futures, datetime, os, queue, shutil, subprocess, sys, tempfile
+import concurrent.futures, datetime, hashlib, json, os, queue, shutil, subprocess, sys, tempfile
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 muts = {
@@ -172,6 +176,15 @@ muts = {
  "D62-fallback-from-without-version": [("internal/gen/valueset.go", 'add(VersionFallback{From: url + canonicalSep + vs.Version, System: r.System,', 'add(VersionFallback{From: url, System: r.System,')],
  "D63-typeof-contained-collection": [("internal/gen/typeof.go", '\t\tif name == keyContained && index >= 0 {', '\t\tif name == keyContained {')],
  "D64-codeless-coding-judged": [("hl7_causes_test.go", '\t\t// por su código: sale como sin juzgar, no en silencio (Fable, ronda 4).\n\t\treturn nil, false', '\t\t// por su código: sale como sin juzgar, no en silencio (Fable, ronda 4).\n\t\treturn nil, true')],
+ "D65-type-profile-ignored": [("internal/gen/build.go", "\tfor _, p := range t.Profile {\n\t\t// Un canonical", "\tfor _, p := range t.Profile[:0] {\n\t\t// Un canonical")],
+ "D73-profile-ignored-when-nested": [("internal/gen/build.go", "\ttsd := b.g.typeSD(t)\n\tstart := len(b.nodes)", "\ttsd := b.g.typeSD(t)\n\tif depth > 1 {\n\t\ttsd = b.g.sds[t.Code]\n\t}\n\tstart := len(b.nodes)")],
+ "D70-profile-version-ignored": [("internal/gen/build.go", "(version == \"\" || psd.Version == version)", "(version == \"\" || true)")],
+ "D71-versioned-profile-not-found": [("internal/gen/build.go", "psd, ok := g.sds[url]", "psd, ok := g.sds[url+p[len(url):]]")],
+ "D72-attachment-without-data-digested": [("internal/gen/catalog.go", "\tif hasData {\n\t\tsize, hash, ok = attachmentDigest(data)\n\t}", "\tsize, hash, ok = attachmentDigest(data)\n\t_ = hasData")],
+ "D66-hash-of-the-base64-text": [("internal/gen/catalog.go", "sum := sha1.Sum(raw)", "sum := sha1.Sum([]byte(data))")],
+ "D67-size-of-the-base64-text": [("internal/gen/catalog.go", "return len(raw), base64.StdEncoding.EncodeToString(sum[:]), true", "return len(data), base64.StdEncoding.EncodeToString(sum[:]), true")],
+ "D68-size-kept-without-data": [("internal/gen/catalog.go", "\t\tdelete(obj, keySize)\n\t\tdelete(obj, keyHash)\n", "")],
+ "D69-attachment-not-derived": [("internal/gen/build.go", "ok && isObj && t.Code == typeAttachment {", "ok && isObj && t.Code == typeAttachment+\"-\" {")],
  "D44-c12-contained-anywhere": [("internal/gen/build.go", '\t\t\tif !b.g.definesContained(b.root) {', '\t\t\tif false && !b.g.definesContained(b.root) {')],
  "D33-forbidden-leaf-not-stripped": [("hl7_causes_test.go", '\t\tif c, ok := ix.nodes[loc[:i]+".code"]; ok {', '\t\tif c, ok := ix.nodes[loc[:i]+".code"]; ok && false {')],
  "D34-forbidden-unjudged-ignored": [("hl7_causes_test.go", '\t\t\t\t\t\tunjudged = append(unjudged, fmt.Sprintf("%s %s at %s", key, e.ID, loc))', '\t\t\t\t\t\t_ = fmt.Sprintf("%s %s at %s", key, e.ID, loc)')],
@@ -182,17 +195,22 @@ muts = {
  "W4-edgeat-parent": [("internal/gen/build.go", '		defer func() { b.edge, b.edgeAt = "", "" }()\n\t\tb.edgeAt = loc\n\t\tb.edgeIndex++', '		defer func() { b.edge, b.edgeAt = "", "" }()\n\t\tb.edgeAt = loc[:strings.LastIndex(loc, ".")]\n\t\tb.edgeIndex++')],
 }
 
-ORACLES = "TestContainedOnlyWhereDefined|TestExcludeOfAPartialValueSet|TestBindingVersionFallbackIsRecorded|TestUnsourcedRecoversEveryCodedChoice|TestExcludeOfAnotherVersionIsNoCycle|TestFallbackOfANonWinningVersionIsRecorded|TestTypeOf|TestTypeOfMatchesGeneratedLeaves|TestCachePathFollowsAMovedCheckout|TestReadVerdictsAcceptsExplainedNoVerdict|TestPolicyHashSeesExceptionFlag|TestRepeatedCodeHasNoDisplay|TestForbiddenRulesJudgeLocations|TestMandatoryChildrenWritten|TestContainedHaveTheirMandatoryElements|TestListsDoNotRepeatCodes|TestNoObjectOnlyWithID|TestNarrativeHasDiv|TestContactPointEdgeUseFromBinding|TestResourceIDHasTheIDGrammar|TestCanonicalsUseThePlaceholderBase|TestCodingVersionOnlyOnFillers|TestUnsourcedOnlyOptionalRequired|TestUnsourcedElementsOnlyInTheirVariant|TestUnsourcedVariantAddsSomething|TestUnresolvedBindingsGolden|TestWholeSystemOfUnloadedCodeSystem|TestLanguageAndMimeTypeFromEnumeratedCodes|TestNotWholeSystem|TestOracleAmbiguousValue|TestDisplayFromConcept|TestDisplayNodesMatchTheirConcept|TestLoadPrecedence|TestTerminologyDefinesNoTypes|TestVersionedIncludeFallsBack|TestExpansionWithinOfficialExpansion|TestExcludeIsApplied|TestIncludeIntersectsItsValueSets|TestIncludeOfValueSetsOnlyIntersects|TestGenPackagesArePinned|TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm|TestJudgeFixture|TestLoadDivergencesRejects|TestForVersion|TestIdentity|TestParseCoreManifest|TestCoreOfOfficialPackages|TestReadIsStrict|TestReadKeepsRawLocation|TestVerdictsRoundTrip|TestReadVerdictsRejects|TestParsePinnedPackages|TestEnvHash|TestBuildHome|TestCheckSummary|TestStale|TestLines|TestParseLog|TestHL7Verdicts|TestPolicyHash|TestCache|TestRunner|TestReview"
+ORACLES = "TestProfiledTypesFollowTheirProfile|TestProfileForVersioned|TestDeriveAttachmentWithoutData|TestTypeSDVersionedProfile|TestNoProfileOnSpecialBuilders|TestAttachmentDigest|TestAttachmentSizeAndHashFromData|TestNoProfileOrAttachmentErrors|TestContainedOnlyWhereDefined|TestExcludeOfAPartialValueSet|TestBindingVersionFallbackIsRecorded|TestUnsourcedRecoversEveryCodedChoice|TestExcludeOfAnotherVersionIsNoCycle|TestFallbackOfANonWinningVersionIsRecorded|TestTypeOf|TestTypeOfMatchesGeneratedLeaves|TestCachePathFollowsAMovedCheckout|TestReadVerdictsAcceptsExplainedNoVerdict|TestPolicyHashSeesExceptionFlag|TestRepeatedCodeHasNoDisplay|TestForbiddenRulesJudgeLocations|TestMandatoryChildrenWritten|TestContainedHaveTheirMandatoryElements|TestListsDoNotRepeatCodes|TestNoObjectOnlyWithID|TestNarrativeHasDiv|TestContactPointEdgeUseFromBinding|TestResourceIDHasTheIDGrammar|TestCanonicalsUseThePlaceholderBase|TestCodingVersionOnlyOnFillers|TestUnsourcedOnlyOptionalRequired|TestUnsourcedElementsOnlyInTheirVariant|TestUnsourcedVariantAddsSomething|TestUnresolvedBindingsGolden|TestWholeSystemOfUnloadedCodeSystem|TestLanguageAndMimeTypeFromEnumeratedCodes|TestNotWholeSystem|TestOracleAmbiguousValue|TestDisplayFromConcept|TestDisplayNodesMatchTheirConcept|TestLoadPrecedence|TestTerminologyDefinesNoTypes|TestVersionedIncludeFallsBack|TestExpansionWithinOfficialExpansion|TestExcludeIsApplied|TestIncludeIntersectsItsValueSets|TestIncludeOfValueSetsOnlyIntersects|TestGenPackagesArePinned|TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm|TestJudgeFixture|TestLoadDivergencesRejects|TestForVersion|TestIdentity|TestParseCoreManifest|TestCoreOfOfficialPackages|TestReadIsStrict|TestReadKeepsRawLocation|TestVerdictsRoundTrip|TestReadVerdictsRejects|TestParsePinnedPackages|TestEnvHash|TestBuildHome|TestCheckSummary|TestStale|TestLines|TestParseLog|TestHL7Verdicts|TestPolicyHash|TestCache|TestRunner|TestReview"
 
 
 MODULE = "github.com/gofhir/searchindex"
+CACHE = os.path.join(R, ".cache", "mutations.json")
+# Cambiar al cambiar cómo se juzga una mutación (run): invalida la caché.
+CACHE_VERSION = 1
 
 
-def test_dependents(tags):
+def test_dependents(tags, deps_of=None):
     """Por paquete del módulo, los paquetes cuyos tests lo importan (directa o
     transitivamente, incluidos los de test) y él mismo. Una mutación en un
     paquete solo puede cambiar el resultado de esos tests: correr los demás
-    cuesta sin detectar nada (medido: 30 a 40 s de compilación por mutación)."""
+    cuesta sin detectar nada (medido: 30 a 40 s de compilación por mutación).
+    Si se pasa deps_of, también anota los paquetes del módulo que compila el
+    test de cada paquete."""
     pkgs = subprocess.run(["go", "list", *tags, "./..."], cwd=R, capture_output=True, text=True, check=True).stdout.split()
     dependents = {}
     for p in pkgs:
@@ -200,7 +218,59 @@ def test_dependents(tags):
         for d in deps:
             if d.startswith(MODULE) and " " not in d:
                 dependents.setdefault(d.split(" [")[0], set()).add(p)
+                if deps_of is not None:
+                    deps_of.setdefault(p, set()).add(d.split(" [")[0])
     return dependents
+
+
+def sha(*parts):
+    h = hashlib.sha256()
+    for part in parts:
+        h.update(part if isinstance(part, bytes) else part.encode())
+        h.update(b"\0")
+    return h.hexdigest()
+
+
+def tree_hash(path):
+    """Hash del contenido de un archivo o de todo un directorio."""
+    if os.path.isfile(path):
+        return sha(open(path, "rb").read())
+    items = []
+    for root, dirs, files in os.walk(path):
+        dirs.sort()
+        for f in sorted(files):
+            full = os.path.join(root, f)
+            items.append(os.path.relpath(full, path) + ":" + sha(open(full, "rb").read()))
+    return sha(*items)
+
+
+def package_hashes():
+    """Por paquete del módulo, el hash de los archivos de su directorio (no
+    los subdirectorios) y de los que embebe: lo que compila su test."""
+    out = {}
+    listing = subprocess.run(["go", "list", "-tags", "hl7", "-json", "./..."], cwd=R, capture_output=True, text=True, check=True).stdout
+    for pkg in json.loads("[" + listing.replace("}\n{", "},\n{") + "]"):
+        d = pkg["Dir"]
+        files = sorted(f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f)))
+        files += sorted(pkg.get("EmbedFiles", []) + pkg.get("TestEmbedFiles", []))
+        out[pkg["ImportPath"]] = sha(*(f + ":" + tree_hash(os.path.join(d, f)) for f in files))
+    return out
+
+
+def mutation_key(pairs, run_pkgs, deps_of, pkg_hash, common):
+    """Todo lo que puede cambiar el veredicto de una mutación: ella misma, los
+    oráculos, el ambiente (common) y los paquetes del módulo que compilan los
+    tests que corre."""
+    mods = sorted({d for p in run_pkgs for d in deps_of.get(p, {p})})
+    return sha(json.dumps(pairs), ORACLES, common, *(m + ":" + pkg_hash.get(m, "") for m in mods))
+
+
+def load_cache():
+    try:
+        data = json.load(open(CACHE))
+    except (OSError, ValueError):
+        return {}
+    return data.get("entries", {}) if data.get("version") == CACHE_VERSION else {}
 
 
 def packages_for(pairs, dependents, candidates):
@@ -240,9 +310,20 @@ def main():
     lines = base.stdout.splitlines()
     if base.returncode != 0 or not any(l.startswith("--- PASS") for l in lines) or any(l.startswith("--- SKIP") for l in lines):
         sys.exit("baseline: the oracles do not run and pass without mutations:\n" + base.stdout[-2000:] + base.stderr[-2000:])
-    unit_deps, oracle_deps = test_dependents([]), test_dependents(["-tags", "hl7"])
+    deps_of = {}
+    unit_deps, oracle_deps = test_dependents([], deps_of), test_dependents(["-tags", "hl7"], deps_of)
     oracle_pkgs = [MODULE, MODULE + "/internal/gen", MODULE + "/internal/hl7"]
     unit_pkgs = sorted({p for ps in unit_deps.values() for p in ps})
+    pkg_hash = package_hashes()
+    goversion = subprocess.run(["go", "version"], capture_output=True, text=True, check=True).stdout
+    # Lo que leen los tests además del código: los packages fijados y los datos.
+    common = sha(str(CACHE_VERSION), goversion, *(tree_hash(os.path.join(R, f)) for f in ["go.mod", "go.sum", "scripts/packages.sha256", "scripts/hl7-packages.sha256", "scripts/validator.sha256", "testdata"]))
+    fresh = os.environ.get("MUTATION_FRESH") == "1"
+    cache = {} if fresh else load_cache()
+
+    def key_of(pairs):
+        run_pkgs = {MODULE + ("/" + p[2:] if p != "." else "") for p in packages_for(pairs, unit_deps, unit_pkgs) + packages_for(pairs, oracle_deps, oracle_pkgs)}
+        return mutation_key(pairs, run_pkgs, deps_of, pkg_hash, common)
 
     def run(name, pairs, repo):
         """Aplica una mutación en una copia del repo y la juzga: (fila, detectada)."""
@@ -281,20 +362,41 @@ def main():
         free.put(os.path.join(tmp, f"repo{w}"))
 
     def job(item):
+        name, pairs = item
+        key = key_of(pairs)
+        hit = cache.get(name)
+        # Solo se reutiliza una detección: lo no detectado se juzga siempre.
+        if hit and hit["key"] == key:
+            print(f"{name}: reused from {hit['stamp']}", flush=True)
+            return (name, hit["unit"], hit["oracles"], "reused " + hit["stamp"]), True, key
         repo = free.get()
         try:
-            return run(*item, repo)
+            row, detected = run(name, pairs, repo)
+            return row, detected, key
         finally:
             free.put(repo)
 
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d-%H%M")
     todo = [(n, ps) for n, ps in muts.items() if not only or n.split("-")[0] in only]
+    entries = load_cache()
+    reused = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        for row, detected in pool.map(job, todo):
+        for row, detected, key in pool.map(job, todo):
             rows.append(row)
             if not detected:
                 undetected.append(row[0])
+                entries.pop(row[0], None)
+            elif row[3]:
+                reused += 1
+            else:
+                entries[row[0]] = {"key": key, "unit": row[1], "oracles": row[2], "stamp": stamp}
     shutil.rmtree(tmp, ignore_errors=True)
-    stamp = datetime.datetime.now().strftime("%Y-%m-%d-%H%M")
+    # Solo las mutaciones que existen; se escribe al final, ya juzgadas.
+    entries = {n: e for n, e in entries.items() if n in muts}
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    with open(CACHE + ".tmp", "w") as f:
+        json.dump({"version": CACHE_VERSION, "entries": entries}, f, indent=0, sort_keys=True)
+    os.replace(CACHE + ".tmp", CACHE)
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=R, capture_output=True, text=True).stdout.strip()
     dirty = subprocess.run(["git", "status", "--porcelain"], cwd=R, capture_output=True, text=True).stdout.strip()
     os.makedirs(os.path.join(R, "docs", "evidence"), exist_ok=True)
@@ -302,9 +404,10 @@ def main():
     with open(path, "w") as f:
         f.write(f"# Mutations {stamp}\n\nGenerated by `make mutations` at commit `{head}`" + (" (with uncommitted changes)" if dirty else "") + ".\n\n")
         f.write("Oracles are run without the golden files (SEARCHINDEX_SKIP_GOLDEN=1): the oracles first run without mutations and must pass (the baseline); then a mutation counts as detected only if an oracle ran and failed (not a skip). The unit column runs without packages, so it excludes the tests that need them.\n\n")
-        f.write("| Mutation | Unit tests failing | Oracles failing (no golden) |\n| --- | --- | --- |\n")
-        for name, unit, oracles, _ in rows:
-            f.write(f"| {name} | {unit} | {oracles} |\n")
+        f.write(f"Run: {len(rows) - reused} judged now, {reused} reused from an earlier run with the same key (the mutation, the oracles, the environment and the module packages its tests compile)" + (" — fresh run, cache ignored" if fresh else "") + ".\n\n")
+        f.write("| Mutation | Unit tests failing | Oracles failing (no golden) | Run |\n| --- | --- | --- | --- |\n")
+        for name, unit, oracles, how in rows:
+            f.write(f"| {name} | {unit} | {oracles} | {how or 'now'} |\n")
         f.write("\n" + (f"**Undetected:** {', '.join(undetected)}\n" if undetected else "All mutations detected by an oracle.\n"))
     print(path)
     sys.exit(1 if undetected else 0)

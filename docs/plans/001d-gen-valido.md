@@ -619,9 +619,19 @@ Codex revisó también 1.474.825 hojas de 5.336 instancias con hints, 71 ubicaci
   - el hallazgo 9 de la ronda 1 (C6 con CodeSystem `not-present`), diferido al 001d-2;
   - en la ronda 2, los hallazgos 8 y 9 de Fable, rechazados con su motivo.
 
-## Anexo A. Borradores de issues (no publicados)
+## Anexo A. Borradores de issues
 
 Se publican solo con la aprobación del usuario y después de buscar duplicados.
+
+**Publicación (20-10-2026, aprobada por el usuario).** La búsqueda de duplicados no encontró ninguno; 7.0.2 es la última versión de validator_cli y v2.10.0 la de `models`. Antes de publicar, cada repro se corrió de nuevo con el jar fijado (una JVM a la vez):
+- **1:** [hapifhir/org.hl7.fhir.core#2769](https://github.com/hapifhir/org.hl7.fhir.core/issues/2769). El texto se corrigió: la composición del ValueSet no tiene un solo system (incluye `all-resource-types` y `fhir-old-types`).
+- **4:** [#2770](https://github.com/hapifhir/org.hl7.fhir.core/issues/2770). La causa quedó confirmada. `checkTypeValue` hace `d.equals(...)` con `derivation`, que es 0..1, y con `derivation` el mismo archivo ya no aborta.
+- **5:** [#2771](https://github.com/hapifhir/org.hl7.fhir.core/issues/2771). **El borrador estaba equivocado en dos puntos**, y los controles lo mostraron:
+  - En R4, `participantEffectiveDescription` falla solo, sin el hermano `[x]`. La causa es `nameMatches`, que empareja un `[x]` por prefijo (`InstanceValidator.java:6024`).
+  - En R5, el caso con los dos hermanos es inválido de todos modos por `cmd-6`. El defecto es que el veredicto depende del orden de las claves.
+- **6:** [gofhir/models#87](https://github.com/gofhir/models/issues/87). Son 44 elementos, no solo `Timing.repeat`: todos los anidados de tipo `Element` (14, 13 y 17). La causa es `IsBackboneElement` y `FHIRType` fijo.
+- **2:** [#2773](https://github.com/hapifhir/org.hl7.fhir.core/issues/2773), aprobado por el usuario el 20-10-2026. Incluye la repetición en mimetypes (el punto 3 del borrador del 001c), con un repro limpio de ChargeItemDefinition y sus controles: sin la repetición, `text/cql` y `ar` dan solo `information`.
+- **3:** es una errata de la especificación, para el Jira de HL7 (FHIR Specification Feedback). El texto está listo en inglés, y se verificó en el package: R4B tiene `indicated-only-before` dos veces, y R5 tiene `indicated-only-after` en el primero. El CodeSystem es el binding `preferred` de `ClinicalUseDefinition.contraindication.otherTherapy.relationshipType`. **Lo publica el usuario, con su cuenta;** el Jira no permite buscar duplicados sin sesión.
 
 1. **validator_cli 7.0.2: NullPointerException con `version-independent-all-resource-types` (R5).**
    - Entrada: `testdata/hl7/repro/resource-types-npe.json`, con `-version 5.0.0 -tx n/a -no-http-access`.

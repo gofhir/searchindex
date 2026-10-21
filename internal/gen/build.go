@@ -315,7 +315,7 @@ func (b *builder) childrenOf(sd *structureDefinition, e element, t elementType) 
 	case b.g.isPrimitive(t.Code):
 		return nil
 	}
-	if tsd, ok := b.g.sds[t.Code]; ok {
+	if tsd := b.g.typeSD(t); tsd != nil {
 		return tsd.children(tsd.Type)
 	}
 	return nil
@@ -478,8 +478,30 @@ func (b *builder) value(sd *structureDefinition, e element, t elementType, loc s
 	case code == typeBackbone || code == typeElement:
 		return b.object(sd, e.Path, loc, depth, i, e.Min > 0)
 	}
-	tsd := b.g.sds[t.Code]
-	return b.object(tsd, tsd.Type, loc, depth, i, e.Min > 0)
+	tsd := b.g.typeSD(t)
+	start := len(b.nodes)
+	obj, ok := b.object(tsd, tsd.Type, loc, depth, i, e.Min > 0)
+	if m, isObj := obj.(map[string]any); ok && isObj && t.Code == typeAttachment {
+		b.deriveAttachment(loc, m, start)
+	}
+	return obj, ok
+}
+
+// typeSD: la StructureDefinition con que se construye un valor de tipo t. Es
+// el perfil de type.profile si restringe ese mismo tipo (R4
+// elementdefinition-definitions.html#ElementDefinition.type.profile: el valor
+// SHALL conformar al perfil; plan 001d-2, R1), o la del tipo.
+func (g *Generator) typeSD(t elementType) *structureDefinition {
+	for _, p := range t.Profile {
+		// Un canonical puede llevar «|versión» (references.html, canonical):
+		// el perfil se busca por su URL y, si la trae, con esa versión.
+		url, version, _ := strings.Cut(p, canonicalSep)
+		psd, ok := g.sds[url]
+		if ok && (version == "" || psd.Version == version) && psd.Derivation == derivationConstraint && psd.Type == t.Code {
+			return psd
+		}
+	}
+	return g.sds[t.Code]
 }
 
 // definesContained: la StructureDefinition del recurso define

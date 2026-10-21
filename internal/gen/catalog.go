@@ -7,8 +7,11 @@ package gen
 // Es el único archivo de gen con nombres de tipos o elementos FHIR.
 
 import (
+	"crypto/sha1" //nolint:gosec // G505: Attachment.hash es SHA-1 por especificación (ADR-007)
+	"encoding/base64"
 	"fmt"
 	"hash/fnv"
+	"strconv"
 	"strings"
 )
 
@@ -246,4 +249,72 @@ func (g *Generator) typeOfProfile(url string) string {
 		return sd.Type
 	}
 	return url[strings.LastIndex(url, "/")+1:]
+}
+
+// ADR-007 (plan 001d-2, R3): Attachment.size y Attachment.hash se derivan de
+// Attachment.data. La regla está en prosa, no en una invariante (R4
+// datatypes.html#Attachment): size es «the number of bytes of data that make
+// up this attachment (before base64 encoding, if that is done)» y hash «the
+// calculated hash of the data using SHA-1. Represented using base64».
+const (
+	typeAttachment = "Attachment"
+	keyData        = "data"
+	keySize        = "size"
+	keyHash        = "hash"
+)
+
+// attachmentDigest: los bytes de data decodificado y su SHA-1 en base64;
+// false si data no es base64.
+func attachmentDigest(data string) (int, string, bool) {
+	raw, err := base64.StdEncoding.DecodeString(data)
+	if err != nil {
+		return 0, "", false
+	}
+	sum := sha1.Sum(raw) //nolint:gosec // G401: ver el import
+	return len(raw), base64.StdEncoding.EncodeToString(sum[:]), true
+}
+
+// deriveAttachment reescribe size y hash del Attachment construido en loc
+// desde su data, y sus hojas desde start (las que escribió ese Attachment);
+// sin data los quita. size conserva su forma JSON
+// (número en R4 y R4B, string en R5, donde es integer64).
+func (b *builder) deriveAttachment(loc string, obj map[string]any, start int) {
+	// Sin data no hay nada que medir: "" también es base64 válido (hallazgo
+	// de Codex, ronda 1).
+	data, hasData := obj[keyData].(string)
+	size, hash, ok := 0, "", false
+	if hasData {
+		size, hash, ok = attachmentDigest(data)
+	}
+	if !ok {
+		delete(obj, keySize)
+		delete(obj, keyHash)
+	}
+	if s, present := obj[keySize]; ok && present {
+		if _, isText := s.(string); isText {
+			obj[keySize] = strconv.Itoa(size)
+		} else {
+			obj[keySize] = size
+		}
+	}
+	if _, present := obj[keyHash]; ok && present {
+		obj[keyHash] = hash
+	}
+	kept := b.nodes[:start]
+	for _, n := range b.nodes[start:] {
+		switch n.Location {
+		case loc + "." + keySize:
+			if !ok {
+				continue
+			}
+			n.Value = strconv.Itoa(size)
+		case loc + "." + keyHash:
+			if !ok {
+				continue
+			}
+			n.Value = hash
+		}
+		kept = append(kept, n)
+	}
+	b.nodes = kept
 }

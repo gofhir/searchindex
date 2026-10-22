@@ -3,8 +3,8 @@ package searchindex
 import "strings"
 
 // ParseReference analiza el texto de una referencia (ADR-002, plan 001 §2.4):
-// la gramática de references.html §2.3.0.1 (literal, relativa o absoluta, con
-// _history), §2.3.0.4 (contained, #id) y bundle.html §3.3.1.4.2 (urn:uuid,
+// la gramática de references.html §2.3.0.2 (literal, relativa o absoluta, con
+// _history), §2.3.0.8 (contained, #id) y bundle.html §3.3.1.4.2 (urn:uuid,
 // urn:oid). isResource dice si un nombre es un tipo de recurso; viene del
 // modelo de la versión.
 //
@@ -31,7 +31,7 @@ func ParseReference(ref string, isResource func(string) bool) Reference {
 
 	if scheme, rest, ok := strings.Cut(ref, "://"); ok {
 		r.Kind = KindAbsolute
-		// La expresión regular de references.html §2.3.0.1 solo admite http y
+		// La expresión regular de references.html §2.3.0.2 solo admite http y
 		// https; otro esquema es una URL opaca.
 		if scheme != "http" && scheme != "https" {
 			return r
@@ -49,7 +49,7 @@ func ParseReference(ref string, isResource func(string) bool) Reference {
 	}
 
 	// Relativa: exactamente Type/id o Type/id/_history/vid; un prefijo solo es
-	// válido en una URL absoluta (la expresión regular de §2.3.0.1).
+	// válido en una URL absoluta (la expresión regular de §2.3.0.2).
 	segs := strings.Split(ref, "/")
 	if len(segs) != 2 && (len(segs) != 4 || segs[2] != "_history") {
 		return r
@@ -75,7 +75,7 @@ func typedTail(segs []string, isResource func(string) bool) (typ, id, version st
 	return "", "", "", false
 }
 
-// validID: [A-Za-z0-9\-\.]{1,64} (datatypes.html#id, references.html §2.3.0.1).
+// validID: [A-Za-z0-9\-\.]{1,64} (datatypes.html#id, references.html §2.3.0.2).
 func validID(s string) bool {
 	if len(s) < 1 || len(s) > 64 {
 		return false

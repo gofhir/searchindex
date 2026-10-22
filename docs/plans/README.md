@@ -2,27 +2,26 @@
 
 Se actualiza al terminar cada paso (carta `NUCLEO.md` §10). **Leer primero al reanudar.**
 
-**Actualizado:** 20-10-2026
+**Actualizado:** 21-10-2026
 
 ## Ahora
 
-**Actualizado:** 20-10-2026, en la ronda 1 del code review del 001d.
+**Actualizado:** 21-10-2026, al cerrar el 001f.
 
-- **Incremento activo:** **001d**, `gen` sin causas sistémicas de invalidez contra HL7. Plan: [001d-gen-valido.md](001d-gen-valido.md), rehecho el 19-10-2026 con las causas medidas en los veredictos del 001c-2 (§1.1).
-- **Paso:** 001d-2 cerrado el 21-10-2026, sin commit. La ronda 3 del code review convergió. Evidencia: `docs/evidence/2026-10-21-0049.md`; mutaciones: `docs/evidence/2026-10-21-0004-mutations.md` (177 de 177).
-- **Estado del árbol:** el 001d está en el commit local «Generate resources free of systemic HL7 invalidity causes (001d)», sin push.
-- **Próximo paso concreto:** que el usuario decida el commit del 001d-2 y de las herramientas (caché de mutaciones). Después, elegir el siguiente incremento del backlog: R2 (poda de invariantes, con la migración a `go-fhir-mutator`), C6 con CodeSystem `not-present`, la semántica de prosa por recurso, o compartir las instancias generadas entre tests (el costo por mutación).
+- **Incremento activo:** ninguno. El **001f** está cerrado: plan en [001f-diferencial-sobre-generados.md](001f-diferencial-sobre-generados.md) §7 y evidencia en `docs/evidence/2026-10-21-2332.md`.
+- **Próximo paso concreto:** el **002 (fechas)**, que empieza por el paso 1 de la skill `fhir-incremento` (revisión previa de `server`).
 - **Pendiente menor del 001c-2:** en `judge_test.go`, el caso «no message or pat» lo rechaza la regla de anclaje. La ADR-004 no tiene una regla propia para exigir messageId o pattern.
-- **Reglas acordadas en esta sesión** (también en la memoria):
+- **Reglas acordadas** (también en la memoria):
   - a lo sumo **2 Java** a la vez;
   - todo lo que se le escribe al usuario va **en español**, incluida la descripción de los comandos;
   - el review y la ronda adversarial se hacen con dos modelos;
   - las sondas, sobre una muestra;
-  - los scripts, probados con 2 o 3 archivos antes de lanzarlos.
+  - los scripts, probados con 2 o 3 archivos antes de lanzarlos;
+  - no editar el código mientras corren las mutaciones: `scripts/mutations.py` copia el repo en cada una.
 
 ## Decisiones pendientes del usuario
 
-- Ninguna. El 20-10-2026 el usuario eligió el arreglo de raíz (`gen.TypeOf`) con una ronda 4 acotada, y `From` con la versión.
+- Ninguna. El 21-10-2026 el usuario aprobó el plan del 001f; para E eligió `Unsupported` más una observación a HL7, que publica él mismo en Jira; y tras la ronda 3 eligió el rediseño con una sola regla.
 
 ## Incrementos
 
@@ -34,9 +33,9 @@ Se actualiza al terminar cada paso (carta `NUCLEO.md` §10). **Leer primero al r
 | 001c | Runner de HL7, caché de veredictos, veredicto por instancia | Cerrado (commit `91e00af`) | [001c](001c-validez-hl7.md) |
 | 001c-2 | Un recurso por corrida del validador | Cerrado (commit `00e798e`) | [001c-2](001c-2-validacion-por-recurso.md) |
 | 001d | Correcciones de `gen` por causa sistémica | Cerrado (converge en la ronda 4; commit local «Generate resources… (001d)») | [001d](001d-gen-valido.md) |
-| 001d-2 | Perfiles de tipo y Attachment en `gen` | Cerrado (sin commit) | [001d-2](001d-2-invariantes-y-perfiles.md) |
+| 001d-2 | Perfiles de tipo y Attachment en `gen` | Cerrado (commit local «Build profiled types…») | [001d-2](001d-2-invariantes-y-perfiles.md) |
 | 001e | Cobertura validada por nodo | Por hacer | — |
-| 001f | Diferencial con `server` sobre los generados | Por hacer | — |
+| 001f | Diferencial con `server` sobre los generados | Cerrado (5 rondas; el usuario decidió cerrar tras la 5) | [001f](001f-diferencial-sobre-generados.md) |
 | 002 | Fechas | Por hacer | — |
 
 ## Herramientas (20-10-2026)

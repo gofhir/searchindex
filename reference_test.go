@@ -12,8 +12,8 @@ func testIsResource(t string) bool {
 	return false
 }
 
-// Casos de references.html §2.3.0.1 (literal, con su expresión regular),
-// §2.3.0.4 (contained) y bundle.html §3.3.1.4.2 (urn:uuid, urn:oid), más los
+// Casos de references.html §2.3.0.2 (literal, con su expresión regular),
+// §2.3.0.8 (contained) y bundle.html §3.3.1.4.2 (urn:uuid, urn:oid), más los
 // bordes del plan 001 §2.4. Los valores esperados salen de esas reglas.
 func TestParseReference(t *testing.T) {
 	cases := []struct {

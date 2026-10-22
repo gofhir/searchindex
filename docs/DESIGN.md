@@ -176,6 +176,8 @@ type Composite struct {
 
 Comportamientos de hoy que la librería **corrige**. Cada uno se documenta en la prueba diferencial como diferencia intencional, citando la especificación. Como `server` no tiene instalaciones, el cambio solo exige reindexar en desarrollo.
 
+**Qué prueba el diferencial (plan 001f).** Explica cada diferencia con `server`. Cada valor de searchindex tiene que salir de una fuente distinta de la evaluación directa de `server` (`raw`), con todos sus campos iguales a la lectura que dan la especificación y la ADR-002. No es el oráculo de corrección de searchindex: ese papel lo cumple el oráculo de índice esperado sobre los generados, que corre antes como precondición. `raw` llega sin modelo, así que esa prueba reconstruye la estructura y tiene límites conocidos, registrados en el plan 001f §6.
+
 | Hoy | Librería | Motivo |
 | --- | --- | --- |
 | `Patient/1/_history/2` → tipo `_history`, id `2` | → (Patient, 1, versión 2) | Bug |
@@ -188,6 +190,12 @@ Comportamientos de hoy que la librería **corrige**. Cada uno se documenta en la
 | `hh:mm` sin segundos en el recurso: no se indexa | Se indexa con precisión de minuto | FHIR permite `hh:mm` en `instant`/`time` solo con segundos; queda como advertencia si es inválido |
 | Fecha inválida: solo `slog.Warn` | Advertencia en `Result.Warnings` | R8 |
 | ContactPoint indexa `system="phone"` como sistema de token | Solo `value`, sin sistema (decisión del 18-10-2026, plan 001) | Spec R4 §3.1.1.4.10: el token de ContactPoint es `ContactPoint.value`, con la columna de sistema vacía. La fila anterior de este documento afirmaba lo contrario y estaba equivocada |
+| `Coding` solo con `display` (sin `system` ni `code`): no produce nada | Token sin clave con `Display` (plan 001f, clase A) | Spec R4 §3.1.1.4.10: `:text` busca en `Coding.display` |
+| `Identifier` solo con `type.text` (sin `system` ni `value`): no produce nada | Token sin clave con `Text` (plan 001f) | Spec R4 §3.1.1.4.10: `:text` busca en `Identifier.type.text` |
+| `Coding` sin `system` ni `code` (p. ej. solo `version`): token vacío `\|` | Nada: no hay valor que buscar (plan 001f, clase C) | Un token vacío no coincide con ninguna búsqueda de la §3.1.1.4.10 y ocupa una fila |
+| `urn:uuid:` con `Reference.type`: tipo e id vacíos | Clase `urn`, con `Type` desde `Reference.type` (plan 001f, clase B) | references.html §2.3.0.1: `Reference.type` da el tipo cuando el texto no lo trae |
+| `CodeableReference.reference` (R4B, un objeto `Reference`): se descarta, porque `extractReference` espera un texto | Referencia del objeto (plan 001f, clase D) | Bug: la expresión lo devuelve (evaluación directa de `fhirpath`) |
+| Token sobre `Quantity` (`MedicinalProductDefinition-characteristic`, R4B y R5): `system\|code` de la cantidad | En `Unsupported`, con su `ValueType` (plan 001f, clase E) | La §3.1.1.4.10 no define token sobre `Quantity`; se reporta a HL7 en lugar de inventar la semántica |
 
 ## 8. Migración en server
 

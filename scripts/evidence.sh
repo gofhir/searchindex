@@ -17,18 +17,31 @@ server=${SERVER_REPO:-$here/../go-fhir-server}
 failed=0
 dirty=$(git status --porcelain)
 
+# Duración y RSS máximo de cada paso (plan 001f §2.9; reglas: medir lo que
+# se agrega). El RSS es el del proceso más grande del paso, no la suma. /usr/bin/time da el RSS en bytes con -l (macOS) y en KB con -v
+# (Linux).
+case $(uname) in
+  Darwin) timeflag=-l rss_re='maximum resident set size' rss_div=1048576 ;;
+  *) timeflag=-v rss_re='Maximum resident set size' rss_div=1024 ;;
+esac
+
 run() {
-  local title=$1 cmd=$2 status log
+  local title=$1 cmd=$2 status log tlog start secs rss
   log=$(mktemp)
+  tlog=$(mktemp)
+  start=$SECONDS
   set +e
-  eval "$cmd" >"$log" 2>&1
+  /usr/bin/time $timeflag bash -c "$cmd" >"$log" 2>"$tlog"
   status=$?
   set -e
+  secs=$((SECONDS - start))
+  rss=$(grep "$rss_re" "$tlog" | grep -Eo '[0-9]+' | head -1)
+  grep -v -e "$rss_re" "$tlog" >>"$log" || true
   [[ $status -eq 0 ]] || failed=1
   {
     echo "## $title"
     echo
-    echo "Command: \`$cmd\` · exit status: $status"
+    echo "Command: \`$cmd\` · exit status: $status · ${secs} s · max RSS $((${rss:-0} / rss_div)) MB"
     echo
     echo '```text'
     grep -E -e '^(--- |ok |FAIL|PASS|panic)' -e '_test\.go:[0-9]+: ' "$log" | sed -E 's/^ +//' || true

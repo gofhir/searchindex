@@ -14,8 +14,8 @@ package searchindex_test
 // Lo que el oráculo no soporta sale de su propia tabla, no del extractor: un
 // tipo que la tabla no cubre no espera entradas y tiene que figurar en
 // Unsupported; uno que cubre no puede figurar ahí (hallazgo A1 del plan).
-// Un valor que la tabla da por vacío (p. ej. un Identifier sin system ni
-// value) espera una advertencia (R8).
+// Un valor que la tabla da por vacío (p. ej. un Identifier sin system, value
+// ni type.text) espera una advertencia (R8).
 
 import (
 	"context"
@@ -352,12 +352,15 @@ func (lv leaves) expected(paramType string, v types.Value, loc string, isResourc
 				}
 			}
 		case "Identifier":
-			s, val := lv.get(loc+".system"), lv.get(loc+".value")
-			if s == "" && val == "" {
-				e.warning = true // decisión ADR-001: sin system ni value, nada
+			s, val, text := lv.get(loc+".system"), lv.get(loc+".value"), lv.get(loc+".type.text")
+			// §3.1.1.4.10: :text busca en Identifier.type.text, así que un
+			// Identifier solo con type.text se indexa (plan 001f §2.6); sin
+			// ninguno de los tres, nada.
+			if s == "" && val == "" && text == "" {
+				e.warning = true
 				break
 			}
-			tok := searchindex.Token{System: s, Code: val, Text: lv.get(loc + ".type.text"), Kind: typ}
+			tok := searchindex.Token{System: s, Code: val, Text: text, Kind: typ}
 			for _, i := range lv.indices(loc + ".type.coding") {
 				c := fmt.Sprintf("%s.type.coding[%d]", loc, i)
 				if ts, tc := lv.get(c+".system"), lv.get(c+".code"); ts != "" || tc != "" {

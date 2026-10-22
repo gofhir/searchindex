@@ -113,7 +113,7 @@ const (
 )
 
 // Formas alternativas de referencia de la variante de formas
-// (references.html §2.3.0.1, §2.3.0.4; bundle.html §3.3.1.4.2).
+// (references.html §2.3.0.2, §2.3.0.8; bundle.html §3.3.1.4.2).
 const (
 	historySuffix  = "/_history/1"
 	urnUUIDPrefix  = "urn:uuid:"

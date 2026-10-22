@@ -112,9 +112,6 @@ func (x *Extractor) token(v types.Value, add func(Token)) outcome {
 		case typeIdentifier:
 			system, hasSystem := val.ReadString("system")
 			value, hasValue := val.ReadString("value")
-			if !hasSystem && !hasValue {
-				return empty
-			}
 			tok := Token{System: system, Code: value, Kind: t}
 			if typ, ok := object(val, "type"); ok {
 				tok.Text, _ = typ.ReadString("text")
@@ -127,6 +124,12 @@ func (x *Extractor) token(v types.Value, add func(Token)) outcome {
 						}
 					}
 				}
+			}
+			// Sin system ni value, solo type.text lo hace indexable: :text
+			// también busca en «Identifier.type.text» (R4 search.html
+			// §3.1.1.4.10), como en Coding.display y CodeableConcept.text.
+			if !hasSystem && !hasValue && tok.Text == "" {
+				return empty
 			}
 			add(tok)
 			return produced

@@ -167,11 +167,17 @@ func TestTokenIdentifier(t *testing.T) {
 			{"system":"urn:oid:2.16.152","value":"12345678-9","type":{"coding":[
 				{"system":"http://terminology.hl7.org/CodeSystem/v2-0203","code":"NNCHL"},
 				{"system":"http://otro","code":"RUN"}],"text":"Chilean RUN"}},
-			{"system":"http://no-value"}]}`)
+			{"system":"http://no-value"},
+			{"type":{"coding":[{"system":"http://s","code":"MR"}],"text":"Medical record"}}]}`)
+		// Un Identifier solo con type.text da un token sin system ni code,
+		// para :text («CodeableConcept.text, Coding.display, or
+		// Identifier.type.text», R4 search.html §3.1.1.4.10), como el Coding
+		// solo con display y el CodeableConcept solo con text (plan 001f §2.6).
 		want := []searchindex.Token{
 			{System: "urn:oid:2.16.152", Code: "12345678-9", Text: "Chilean RUN", Kind: "Identifier",
 				Types: []searchindex.TokenType{{System: "http://terminology.hl7.org/CodeSystem/v2-0203", Code: "NNCHL"}, {System: "http://otro", Code: "RUN"}}},
 			{System: "http://no-value", Kind: "Identifier"},
+			{Text: "Medical record", Kind: "Identifier", Types: []searchindex.TokenType{{System: "http://s", Code: "MR"}}},
 		}
 		if got := r.Index.Tokens["identifier"]; !reflect.DeepEqual(got, want) {
 			t.Errorf("identifier:\n got %+v\nwant %+v", got, want)

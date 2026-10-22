@@ -10,6 +10,10 @@
 // go-fhir-server (sin rama ni commit); no compila dentro de go-searchindex.
 //
 // Uso (desde go-fhir-server): go run ./cmd/indexdump -version r4 -package hl7.fhir.r4.examples-4.0.1.tgz -out r4.ndjson
+// o, con los recursos generados por gen (plan 001f), -ndjson gen-r4.ndjson en
+// lugar de -package. Junto a -out escribe <out>.manifest.json: el SHA-256 de
+// la entrada, cuántos recursos leyó y escribió, y el de este programa
+// (-dumper-sha, que calcula scripts/server-diff.sh).
 package main
 
 import (
@@ -17,6 +21,8 @@ import (
 	"bufio"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -119,14 +125,24 @@ func main() {
 	version := flag.String("version", "r4", "r4, r4b o r5")
 	pkg := flag.String("package", "", "examples package (.tgz)")
 	out := flag.String("out", "", "output NDJSON file")
+	ndjson := flag.String("ndjson", "", "generated resources, one {name, resource} per line")
+	dumperSHA := flag.String("dumper-sha", "", "SHA-256 of this program's source, for the manifest")
 	flag.Parse()
-	if err := run(*version, *pkg, *out); err != nil {
+	if err := run(*version, *pkg, *ndjson, *out, *dumperSHA); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(version, pkg, out string) error {
+// manifest ata el volcado a lo que leyó (plan 001f §2.2).
+type manifest struct {
+	InputSHA256  string `json:"inputSHA256"`
+	Read         int    `json:"read"`
+	Written      int    `json:"written"`
+	DumperSHA256 string `json:"dumperSHA256"`
+}
+
+func run(version, pkg, ndjson, out, dumperSHA string) error {
 	v := map[string]fhirdefs.Version{"r4": fhirdefs.R4, "r4b": fhirdefs.R4B, "r5": fhirdefs.R5}[version]
 	if v == "" {
 		return fmt.Errorf("unknown version %q", version)
@@ -136,15 +152,6 @@ func run(version, pkg, out string) error {
 		return err
 	}
 	ex := index.NewExtractor(ctx)
-	f, err := os.Open(pkg)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	gz, err := gzip.NewReader(f)
-	if err != nil {
-		return err
-	}
 	o, err := os.Create(out)
 	if err != nil {
 		return err
@@ -153,6 +160,80 @@ func run(version, pkg, out string) error {
 	w := bufio.NewWriter(o)
 	defer w.Flush()
 	enc := json.NewEncoder(w)
+	m := manifest{DumperSHA256: dumperSHA}
+	emit := func(name string, raw []byte) error {
+		var head struct{ ResourceType, ID string }
+		if json.Unmarshal(raw, &head) != nil || head.ResourceType == "" {
+			return nil
+		}
+		m.Read++
+		if err := dump(ctx, ex, enc, name, head.ResourceType, head.ID, raw); err != nil {
+			return err
+		}
+		m.Written++
+		return nil
+	}
+	input := pkg
+	if ndjson != "" {
+		input = ndjson
+	}
+	f, err := os.Open(input)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	h := sha256.New()
+	in := io.TeeReader(bufio.NewReader(f), h)
+	if ndjson != "" {
+		err = readNDJSON(in, emit)
+	} else {
+		err = readPackage(in, emit)
+	}
+	if err != nil {
+		return err
+	}
+	// Lo que quede sin leer también entra en el hash.
+	if _, err := io.Copy(io.Discard, in); err != nil {
+		return err
+	}
+	m.InputSHA256 = hex.EncodeToString(h.Sum(nil))
+	mb, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(out+".manifest.json", mb, 0o644)
+}
+
+// readNDJSON: una línea {name, resource} por recurso. Una línea sin name ni
+// resourceType es un error, no se salta (plan 001f §2.2).
+func readNDJSON(r io.Reader, emit func(string, []byte) error) error {
+	dec := json.NewDecoder(r)
+	for n := 1; ; n++ {
+		var l struct {
+			Name     string          `json:"name"`
+			Resource json.RawMessage `json:"resource"`
+		}
+		if err := dec.Decode(&l); errors.Is(err, io.EOF) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		var head struct{ ResourceType string }
+		if l.Name == "" || json.Unmarshal(l.Resource, &head) != nil || head.ResourceType == "" {
+			return fmt.Errorf("line %d: no name or resourceType", n)
+		}
+		if err := emit(l.Name, l.Resource); err != nil {
+			return err
+		}
+	}
+}
+
+// readPackage: los recursos de un package de ejemplos (.tgz).
+func readPackage(r io.Reader, emit func(string, []byte) error) error {
+	gz, err := gzip.NewReader(r)
+	if err != nil {
+		return err
+	}
 	tr := tar.NewReader(gz)
 	for {
 		h, err := tr.Next()
@@ -170,54 +251,54 @@ func run(version, pkg, out string) error {
 		if err != nil {
 			return err
 		}
-		var head struct{ ResourceType, ID string }
-		if json.Unmarshal(raw, &head) != nil || head.ResourceType == "" {
-			continue
-		}
-		l := line{Name: base, ResourceType: head.ResourceType}
-		idx, err := ex.Extract(head.ResourceType, head.ID, raw)
-		if err != nil {
-			l.Error = err.Error()
-		} else {
-			for _, t := range idx.Tokens {
-				l.Tokens = append(l.Tokens, token{t.ParamName, t.System, t.Value, t.Text, t.TypeSystem, t.TypeCode})
-			}
-			for _, s := range idx.Strings {
-				l.Strings = append(l.Strings, str{s.ParamName, s.ValueNormalized, s.ValueOriginal})
-			}
-			for _, r := range idx.References {
-				l.References = append(l.References, ref{r.ParamName, r.TargetType, r.TargetID, r.ReferenceURL, r.TargetIdentifierSystem, r.TargetIdentifierValue})
-			}
-			for _, u := range idx.URIs {
-				l.URIs = append(l.URIs, uri{u.ParamName, u.Value})
-			}
-		}
-		l.Raw = map[string]rawEval{}
-		for _, sp := range ctx.SearchParameters(head.ResourceType) {
-			if sp.Expression == "" {
-				continue
-			}
-			var r rawEval
-			if expr, err := fhirpath.Compile(sp.Expression); err != nil {
-				r.Error = err.Error()
-			} else if col, err := expr.EvaluateWithOptions(raw, fhirpath.WithResolver(proxy{})); err != nil {
-				r.Error = err.Error()
-			} else {
-				r.Count = len(col)
-				for _, v := range col {
-					r.Dates = append(r.Dates, dates(v)...)
-					if o, ok := v.(*types.ObjectValue); ok {
-						r.Values = append(r.Values, string(o.Data()))
-					} else {
-						b, _ := json.Marshal(v.String())
-						r.Values = append(r.Values, string(b))
-					}
-				}
-			}
-			l.Raw[sp.Code] = r
-		}
-		if err := enc.Encode(l); err != nil {
+		if err := emit(base, raw); err != nil {
 			return err
 		}
 	}
+}
+
+func dump(ctx *fhircontext.Registry, ex *index.Extractor, enc *json.Encoder, name, resourceType, id string, raw []byte) error {
+	l := line{Name: name, ResourceType: resourceType}
+	idx, err := ex.Extract(resourceType, id, raw)
+	if err != nil {
+		l.Error = err.Error()
+	} else {
+		for _, t := range idx.Tokens {
+			l.Tokens = append(l.Tokens, token{t.ParamName, t.System, t.Value, t.Text, t.TypeSystem, t.TypeCode})
+		}
+		for _, s := range idx.Strings {
+			l.Strings = append(l.Strings, str{s.ParamName, s.ValueNormalized, s.ValueOriginal})
+		}
+		for _, r := range idx.References {
+			l.References = append(l.References, ref{r.ParamName, r.TargetType, r.TargetID, r.ReferenceURL, r.TargetIdentifierSystem, r.TargetIdentifierValue})
+		}
+		for _, u := range idx.URIs {
+			l.URIs = append(l.URIs, uri{u.ParamName, u.Value})
+		}
+	}
+	l.Raw = map[string]rawEval{}
+	for _, sp := range ctx.SearchParameters(resourceType) {
+		if sp.Expression == "" {
+			continue
+		}
+		var r rawEval
+		if expr, err := fhirpath.Compile(sp.Expression); err != nil {
+			r.Error = err.Error()
+		} else if col, err := expr.EvaluateWithOptions(raw, fhirpath.WithResolver(proxy{})); err != nil {
+			r.Error = err.Error()
+		} else {
+			r.Count = len(col)
+			for _, v := range col {
+				r.Dates = append(r.Dates, dates(v)...)
+				if o, ok := v.(*types.ObjectValue); ok {
+					r.Values = append(r.Values, string(o.Data()))
+				} else {
+					b, _ := json.Marshal(v.String())
+					r.Values = append(r.Values, string(b))
+				}
+			}
+		}
+		l.Raw[sp.Code] = r
+	}
+	return enc.Encode(l)
 }

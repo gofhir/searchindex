@@ -2,8 +2,10 @@ package searchindex_test
 
 // Volumen con Synthea (datos sintéticos, plan 001 §4): SEARCHINDEX_SYNTHEA
 // apunta a un directorio de Bundles transaction R4 generados por Synthea. Sin
-// la variable se omite. Exige cero errores y que ninguna advertencia de valor
-// sin entradas tenga contenido buscable (el mismo oráculo de examples_test.go).
+// la variable se omite. Exige cero errores, que ninguna advertencia de valor
+// sin entradas tenga contenido buscable (el mismo oráculo de examples_test.go)
+// y, como Synthea escribe fechas válidas, que ninguna fecha advierta salvo un
+// Timing sin límites absolutos (plan 002 §3).
 
 import (
 	"encoding/json"
@@ -13,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gofhir/fhirpath"
 )
 
 func TestSyntheaVolume(t *testing.T) {
@@ -27,6 +31,7 @@ func TestSyntheaVolume(t *testing.T) {
 	v := versions[0]
 	defs, _ := v.defs()
 	e := newExtractor(t, v)
+	cache := fhirpath.NewExpressionCache(4096)
 	var resources, values int
 	warnings := map[string]int{}
 	start := time.Now()
@@ -54,6 +59,13 @@ func TestSyntheaVolume(t *testing.T) {
 				continue
 			}
 			resources++
+			drops, err := silentDateDrops(e, defs, v.model, cache, head.ResourceType, entry.Resource, res)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, d := range drops {
+				t.Errorf("%s %s", head.ResourceType, d)
+			}
 			for code := range res.Index.Tokens {
 				values += len(res.Index.Tokens[code])
 			}
@@ -66,10 +78,17 @@ func TestSyntheaVolume(t *testing.T) {
 			for code := range res.Index.References {
 				values += len(res.Index.References[code])
 			}
+			for code := range res.Index.Dates {
+				values += len(res.Index.Dates[code])
+			}
 			for _, w := range res.Warnings {
 				warnings[head.ResourceType+"."+w.Param+": "+warningKind(w.Reason)]++
-				if strings.HasSuffix(w.Reason, "produced no entries") && hasSearchableContent(paramTypeOf(defs, head.ResourceType, w.Param), w.Value) {
+				paramType := paramTypeOf(defs, head.ResourceType, w.Param)
+				if strings.HasSuffix(w.Reason, "produced no entries") && hasSearchableContent(paramType, w.Value) {
 					t.Errorf("%s %s: value with searchable content and no entries: %s", head.ResourceType, w.Param, w.Value)
+				}
+				if paramType == "date" && w.Reason != "Timing has no absolute bounds" {
+					t.Errorf("%s %s: date warning %q on %s", head.ResourceType, w.Param, w.Reason, w.Value)
 				}
 			}
 		}

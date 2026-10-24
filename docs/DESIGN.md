@@ -116,7 +116,7 @@ type String struct{ Exact, Normalized string } // Normalized: minúsculas y sin 
 type DateRange struct {
     Start, End         time.Time // semiabierto [Start, End)
     OpenStart, OpenEnd bool      // Period sin start o sin end; sin centinelas
-    Precision          Precision // Year, Month, Day, Second, Millisecond
+    Precision          Precision // Year, Month, Day, Hour, Minute, Second, Millisecond; None en Period y Timing (ADR-008)
 }
 
 type Reference struct {
@@ -148,7 +148,7 @@ type Composite struct {
 | --- | --- |
 | `definitions` | Implementación de `Definitions` que carga `search-parameters.json` y `StructureDefinition` desde un package FHIR (R4, R4B, R5). La usan los tests, `paitodb` y quien no tenga `fhircontext` |
 | `ucum` | `QuantityCanonicalizer` sobre `gofhir/ucum` |
-| `datebounds` | Límites de fecha que usan los *query builders* (`LocalDayBounds`, `StartOfLocalDay`, `MinuteBounds`, `ApproximateDateMargin`). Deben coincidir con la extracción, por eso viven junto a ella |
+| `datebounds` | Límites de fecha que usan los *query builders* (`LocalDayBounds`, `LocalDaysBounds`, `MinuteBounds`, `ApproximateDateMargin`). Deben coincidir con la extracción, por eso viven junto a ella. El 002 trae los límites del día: la envolvente de los instantes con esa fecha local, que cubre las fechas que retroceden (ADR-008). `StartOfLocalDay` de `server` no se toma: con una fecha local que retrocede, el inicio de un día no es el fin del anterior. `MinuteBounds` y `ApproximateDateMargin` llegan con la migración de `server` |
 
 ## 5. Qué se toma del Extractor de server
 
@@ -170,13 +170,13 @@ type Composite struct {
 
 - Las tres versiones con tests desde el primer día. Hoy el `Extractor` solo tiene tests de R4.
 - Diferencias conocidas a cubrir: R4 y R4B usan `(X as T) | (X as T2)` y R5 usa `X.ofType(T) | X.ofType(T2)`; R5 agrega `ofType(Timing)` e `ofType(instant)` a `clinical-date`, `Encounter.actualPeriod` y ramas sin prefijo de tipo; R4B cambia `Immunization.occurrence`.
-- **Timing:** hoy no se indexa en ninguna versión. Propuesta: indexar `Timing.event` como fechas y advertir del resto (`repeat`).
+- **Timing:** hoy no se indexa en ninguna versión. El plan 002 propone indexar sus límites externos (la envolvente de `event` y `repeat.boundsPeriod`, §3.1.1.4.7) y advertir cuando no tiene ninguno.
 
 ## 7. Diferencias deliberadas con el Extractor actual
 
 Comportamientos de hoy que la librería **corrige**. Cada uno se documenta en la prueba diferencial como diferencia intencional, citando la especificación. Como `server` no tiene instalaciones, el cambio solo exige reindexar en desarrollo.
 
-**Qué prueba el diferencial (plan 001f).** Explica cada diferencia con `server`. Cada valor de searchindex tiene que salir de una fuente distinta de la evaluación directa de `server` (`raw`), con todos sus campos iguales a la lectura que dan la especificación y la ADR-002. No es el oráculo de corrección de searchindex: ese papel lo cumple el oráculo de índice esperado sobre los generados, que corre antes como precondición. `raw` llega sin modelo, así que esa prueba reconstruye la estructura y tiene límites conocidos, registrados en el plan 001f §6.
+**Qué prueba el diferencial (plan 001f).** Explica cada diferencia con `server`. Cada valor de searchindex tiene que salir de una fuente distinta de la evaluación directa de `server` (`raw`), con todos sus campos iguales a la lectura que dan la especificación y la ADR-002. No es el oráculo de corrección de searchindex: ese papel lo cumple el oráculo de índice esperado sobre los generados, que corre antes como precondición. `raw` llega sin modelo, así que esa prueba reconstruye la estructura y tiene límites conocidos, registrados en el plan 001f §6. Desde el plan 002b compara también los parámetros `date`: cada intervalo de los dos lados se recalcula desde el valor de `raw` con la lectura de cada uno (`compareDates`), y cada diferencia lleva su clase (plan 002 §11.3). La sustitución de formas (`TestDateFormSubstitution`) cambia cada hoja de fecha de los generados por las formas de la tabla y compara con el oráculo.
 
 | Hoy | Librería | Motivo |
 | --- | --- | --- |
@@ -196,6 +196,12 @@ Comportamientos de hoy que la librería **corrige**. Cada uno se documenta en la
 | `urn:uuid:` con `Reference.type`: tipo e id vacíos | Clase `urn`, con `Type` desde `Reference.type` (plan 001f, clase B) | references.html §2.3.0.1: `Reference.type` da el tipo cuando el texto no lo trae |
 | `CodeableReference.reference` (R4B, un objeto `Reference`): se descarta, porque `extractReference` espera un texto | Referencia del objeto (plan 001f, clase D) | Bug: la expresión lo devuelve (evaluación directa de `fhirpath`) |
 | Token sobre `Quantity` (`MedicinalProductDefinition-characteristic`, R4B y R5): `system\|code` de la cantidad | En `Unsupported`, con su `ValueType` (plan 001f, clase E) | La §3.1.1.4.10 no define token sobre `Quantity`; se reporta a HL7 en lugar de inventar la semántica |
+| Period sin un límite: centinelas (año 1000 y 9999-12-31) | `OpenStart` u `OpenEnd`, sin centinelas (plan 002, ADR-008) | Spec R4 §3.1.1.4.7: el límite que falta es menor (o mayor) que cualquier fecha; los centinelas son esquema de almacenamiento |
+| Intervalo cerrado, con `end = siguiente - 1 ns` | Semiabierto `[Start, End)` (plan 002, ADR-008) | §4: una sola representación, sin el nanosegundo restado |
+| Timing: no produce nada, sin aviso | Sus límites externos, o una advertencia si no los tiene (plan 002, ADR-008) | Spec R4 §3.1.1.4.7: «only the outer limits matter» |
+| `string` que se puede leer como fecha (`Immunization.occurrenceString`, R4 y R4B): se indexa | En `Unsupported`, con su `ValueType` (plan 002, ADR-008) | La §3.1.1.4.7 no define `date` sobre `string` («daily» es texto libre) |
+| Period invertido por menos del ancho (`10:30:00.500` a `10:30:00`): no produce nada | El intervalo `[10:30:00.500, 10:30:01)` (plan 002b, clase C5) | Spec R4 §3.1.1.4.7: cada límite vale el intervalo de su precisión; expandidos, el Period no está invertido |
+| Period con un límite sin zona y el otro con offset: el límite sin zona se lee en UTC | En el offset del otro límite (plan 002b, clase C6; ADR-008) | El offset escrito es la mejor evidencia de la zona del dato |
 
 ## 8. Migración en server
 

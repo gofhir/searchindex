@@ -101,3 +101,54 @@ func (sd *structureDefinition) childNamed(path, name string) (element, string, b
 	}
 	return element{}, "", false
 }
+
+// ElementTypes devuelve los tipos FHIR que las StructureDefinition declaran
+// para una ruta de elementos sin índices («Procedure.performed» → dateTime,
+// Period, string, Age, Range), o nil si no se puede resolver. Un nombre sin
+// sufijo casa con su [x], como en FHIRPath; un elemento prohibido (max 0) no
+// existe, igual que para Instances. Lo usa el test de cobertura de tipos del
+// plan 002 (ronda 1 del review): los tipos esperados salen del modelo, no de
+// las instancias.
+func (g *Generator) ElementTypes(path string) []string {
+	segs := strings.Split(path, ".")
+	sd, cur := g.sds[segs[0]], segs[0]
+	for i, name := range segs[1:] {
+		if sd == nil {
+			return nil
+		}
+		var e element
+		found := false
+		for _, c := range sd.children(cur) {
+			if n := c.name(); n == name || n == name+"[x]" {
+				e, found = c, true
+				break
+			}
+		}
+		if !found {
+			return nil
+		}
+		if i == len(segs)-2 {
+			if e.ContentReference != "" {
+				return []string{typeBackbone}
+			}
+			out := make([]string, 0, len(e.Type))
+			for _, t := range e.Type {
+				out = append(out, fhirType(t))
+			}
+			return out
+		}
+		switch {
+		case e.ContentReference != "":
+			cur = e.contentPath()
+		case len(e.Type) != 1:
+			// Un [x] en medio de la ruta necesita un filtro de tipo.
+			return nil
+		case e.Type[0].Code == typeBackbone || e.Type[0].Code == typeElement:
+			cur = e.Path
+		default:
+			t := fhirType(e.Type[0])
+			sd, cur = g.sds[t], t
+		}
+	}
+	return nil
+}

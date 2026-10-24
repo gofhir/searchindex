@@ -2,14 +2,33 @@
 
 Se actualiza al terminar cada paso (carta `NUCLEO.md` §10). **Leer primero al reanudar.**
 
-**Actualizado:** 21-10-2026
+**Actualizado:** 23-10-2026
 
 ## Ahora
 
-**Actualizado:** 21-10-2026, al cerrar el 001f.
+**Actualizado:** 23-10-2026, al cerrar el 002b.
 
-- **Incremento activo:** ninguno. El **001f** está cerrado: plan en [001f-diferencial-sobre-generados.md](001f-diferencial-sobre-generados.md) §7 y evidencia en `docs/evidence/2026-10-21-2332.md`.
-- **Próximo paso concreto:** el **002 (fechas)**, que empieza por el paso 1 de la skill `fhir-incremento` (revisión previa de `server`).
+- **Incremento activo:** ninguno. El **002b** (fechas: diferencial con `server` y sustitución de formas) está cerrado; plan [002-fechas.md](002-fechas.md) §11.
+- **Estado del árbol:** el 001f está en el commit local `3f7b72f`, sin push. **El 002a y el 002b están cerrados sin commit**: se commitean solo si el usuario lo pide.
+- **Cierre del 002a:**
+  - tres rondas de review (plan §9);
+  - evidencia en `docs/evidence/2026-10-22-1746.md`;
+  - mutaciones sin caché, todas detectadas (`docs/evidence/2026-10-22-1638-mutations.md`);
+  - pérdidas conocidas, con tests: golang/go#81583 (requisito de tzdata «fat», ADR-008) y gofhir/fhirpath#231.
+- **Próximo paso concreto:** que el usuario decida el commit del 002 y el incremento siguiente (001e u otro). Historia del 002b (plan §11):
+  - **Hecho:** `compareDates` con sus casos a mano y `serverdump` con fechas y con la expresión que evaluó `server`. `make check-server-diff` no deja diferencias `date` sin explicar, y el dorado de clases está al día. Hay cuatro clases nuevas, salidas de la corrida (plan §11.7).
+  - **Hecho también:** el oráculo ampliado y la sustitución por estratos, `TestDateFormSubstitution` (plan §11.8).
+  - **Hecho también:** la muestra de HL7 de la tabla de formas (`TestHL7DateForms`, plan §11.9). Coincide con lo esperado.
+  - **Decidido por el usuario el 22-10-2026 (plan §11.9):**
+    - H1: seguir descartando el Period invertido; se corrigieron la ADR-008 y `adr001.go`, y se agregaron casos;
+    - H2: documentar la fracción de más de 9 dígitos en R5.
+  - **Hecho también:** las mutaciones B1 a B21 y la corrida completa, todas detectadas (plan §11.10).
+  - **Hecho también:** la ronda 1 del code review (plan §11.11): todos los hallazgos se corrigieron o quedaron documentados, con las mutaciones B22 a B29.
+  - **Hecho también:** `make hl7` con el par nuevo y las mutaciones completas, todas detectadas (`docs/evidence/2026-10-22-2303-mutations.md`).
+  - **Hecho también:** la ronda 2 (plan §11.12). Codex no dejó hallazgos; Fable dejó R2-1 (medio), corregido con la prueba por valor de la clase string sin tocar producción, y dos bajos.
+  - **Hecho también:** las mutaciones completas, todas detectadas (`docs/evidence/2026-10-23-0222-mutations.md`).
+  - **Hecho también:** la ronda 3 converge (plan §11.13): ningún hallazgo de severidad media o mayor.
+  - **Cerrado el 23-10-2026, sin commit** (plan §11.14): evidencia en `docs/evidence/2026-10-23-0345.md`; mutaciones sin caché en `docs/evidence/2026-10-23-0350-mutations.md`, todas detectadas.
 - **Pendiente menor del 001c-2:** en `judge_test.go`, el caso «no message or pat» lo rechaza la regla de anclaje. La ADR-004 no tiene una regla propia para exigir messageId o pattern.
 - **Reglas acordadas** (también en la memoria):
   - a lo sumo **2 Java** a la vez;
@@ -21,7 +40,7 @@ Se actualiza al terminar cada paso (carta `NUCLEO.md` §10). **Leer primero al r
 
 ## Decisiones pendientes del usuario
 
-- Ninguna. El 21-10-2026 el usuario aprobó el plan del 001f; para E eligió `Unsupported` más una observación a HL7, que publica él mismo en Jira; y tras la ronda 3 eligió el rediseño con una sola regla.
+- El 22-10-2026 el usuario dejó golang/go#81583 como pérdida conocida, con la tzdata «fat» como requisito de despliegue (ADR-008), y aprobó publicar gofhir/fhirpath#231.
 
 ## Incrementos
 
@@ -35,8 +54,8 @@ Se actualiza al terminar cada paso (carta `NUCLEO.md` §10). **Leer primero al r
 | 001d | Correcciones de `gen` por causa sistémica | Cerrado (converge en la ronda 4; commit local «Generate resources… (001d)») | [001d](001d-gen-valido.md) |
 | 001d-2 | Perfiles de tipo y Attachment en `gen` | Cerrado (commit local «Build profiled types…») | [001d-2](001d-2-invariantes-y-perfiles.md) |
 | 001e | Cobertura validada por nodo | Por hacer | — |
-| 001f | Diferencial con `server` sobre los generados | Cerrado (5 rondas; el usuario decidió cerrar tras la 5) | [001f](001f-diferencial-sobre-generados.md) |
-| 002 | Fechas | Por hacer | — |
+| 001f | Diferencial con `server` sobre los generados | Cerrado sin commit (5 rondas; el usuario decidió cerrar tras la 5) | [001f](001f-diferencial-sobre-generados.md) |
+| 002 | Fechas | 002a (3 rondas) y 002b (converge en la ronda 3) cerrados sin commit | [002](002-fechas.md) |
 
 ## Herramientas (20-10-2026)
 

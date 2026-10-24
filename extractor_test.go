@@ -506,9 +506,9 @@ func TestStringOnWholeExtensionIsReported(t *testing.T) {
 // Los tipos de parámetro de incrementos posteriores se reportan, no se omiten.
 func TestLaterParamTypesAreReported(t *testing.T) {
 	forEachVersion(t, func(t *testing.T, _ version, e *searchindex.Extractor) {
-		extract(t, e, `{"resourceType":"Patient","birthDate":"1980-01-01"}`)
-		if !hasUnsupported(e, "birthdate", "") {
-			t.Errorf("birthdate (date, increment 002) should be in Unsupported")
+		extract(t, e, `{"resourceType":"Observation","valueQuantity":{"value":1,"unit":"mg"}}`)
+		if !hasUnsupported(e, "value-quantity", "") {
+			t.Errorf("value-quantity (quantity, a later increment) should be in Unsupported")
 		}
 	})
 }

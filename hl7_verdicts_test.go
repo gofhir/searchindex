@@ -177,9 +177,28 @@ func reportVerdicts(t *testing.T, v version, lines map[string]hl7.Line) {
 	}
 }
 
+// hl7Item: un recurso que se juzga con validator_cli, con su clave.
+type hl7Item struct {
+	key  string
+	json []byte
+}
+
 // updateVerdicts valida con validator_cli (make hl7) lo que la caché no tiene
 // y reescribe el archivo de veredictos de la versión.
 func updateVerdicts(t *testing.T, dir string, v version, env hl7Env, ins []generatedInstance, ds []hl7.Divergence) {
+	t.Helper()
+	items := make([]hl7Item, len(ins))
+	for i, in := range ins {
+		items[i] = hl7Item{in.key(), in.JSON()}
+	}
+	judgeHL7(t, dir, v, env, items, ds, verdictsPath(v), strings.ToLower(v.name), true)
+}
+
+// judgeHL7 juzga items en el ambiente fijado y escribe sus veredictos en
+// path. work es la carpeta de trabajo bajo .cache/hl7/work. checks corre
+// además los repro de las divergencias y la independencia del orden, que
+// dependen del validador y no de la población: basta con una población.
+func judgeHL7(t *testing.T, dir string, v version, env hl7Env, items []hl7Item, ds []hl7.Divergence, path, workName string, checks bool) {
 	t.Helper()
 	cache := filepath.Join(".cache", "hl7")
 	jar := filepath.Join(cache, "validator_cli.jar")
@@ -194,7 +213,7 @@ func updateVerdicts(t *testing.T, dir string, v version, env hl7Env, ins []gener
 	if err := hl7.BuildHome(home, dir, env.pkgs); err != nil {
 		t.Fatal(err)
 	}
-	work, err := filepath.Abs(filepath.Join(cache, "work", strings.ToLower(v.name)))
+	work, err := filepath.Abs(filepath.Join(cache, "work", workName))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,10 +246,10 @@ func updateVerdicts(t *testing.T, dir string, v version, env hl7Env, ins []gener
 		t.Fatal(err)
 	}
 	c.Env = summary
-	files := make([]string, len(ins))
-	for i, in := range ins {
-		files[i] = filepath.Join(work, strings.ReplaceAll(in.key(), "/", "__")+".json")
-		if err := os.WriteFile(files[i], in.JSON(), 0o644); err != nil { //nolint:gosec // G306: instancias de test
+	files := make([]string, len(items))
+	for i, in := range items {
+		files[i] = filepath.Join(work, strings.ReplaceAll(in.key, "/", "__")+".json")
+		if err := os.WriteFile(files[i], in.json, 0o644); err != nil { //nolint:gosec // G306: instancias de test
 			t.Fatal(err)
 		}
 	}
@@ -244,22 +263,24 @@ func updateVerdicts(t *testing.T, dir string, v version, env hl7Env, ins []gener
 	if after := treeDigest(t, home); after != before {
 		t.Fatal("the parallel runs changed the validator_cli home")
 	}
-	checkRepros(ctx, t, runner, work, ds)
-	checkOrderIndependence(ctx, t, runner, work, ds)
+	if checks {
+		checkRepros(ctx, t, runner, work, ds)
+		checkOrderIndependence(ctx, t, runner, work, ds)
+	}
 	ds = hl7.ForVersion(ds, env.fhirVersion)
-	keyed := make([]hl7.Keyed, len(ins))
-	for i, in := range ins {
-		keyed[i] = hl7.Keyed{Key: in.key(), File: files[i], Hash: contentHash(in.JSON())}
+	keyed := make([]hl7.Keyed, len(items))
+	for i, in := range items {
+		keyed[i] = hl7.Keyed{Key: in.key, File: files[i], Hash: contentHash(in.json)}
 	}
 	lines, err := hl7.Lines(keyed, o, ds, summary)
 	if err != nil {
 		t.Fatal(err)
 	}
 	h := hl7.Header{Jar: env.jarSHA, Env: hl7.EnvHash(env.pkgs, env.fhirVersion), FHIRVersion: env.fhirVersion, Packages: summary, Policy: hl7.PolicyHash(ds), Protocol: hl7.Protocol}
-	if err := os.MkdirAll(filepath.Dir(verdictsPath(v)), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := hl7.WriteVerdicts(verdictsPath(v), h, lines); err != nil {
+	if err := hl7.WriteVerdicts(path, h, lines); err != nil {
 		t.Fatal(err)
 	}
 }

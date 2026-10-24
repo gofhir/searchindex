@@ -12,6 +12,7 @@ package searchindex
 
 import (
 	"strings"
+	"time"
 
 	"github.com/gofhir/fhirpath/types"
 )
@@ -23,6 +24,7 @@ const (
 	paramString    = "string"
 	paramURI       = "uri"
 	paramReference = "reference"
+	paramDate      = "date"
 )
 
 // typeUnresolved es el tipo que fhirpath da a un objeto cuyo tipo no resolvió
@@ -43,6 +45,11 @@ const (
 	typeContactPoint      = "ContactPoint"
 	typeCodeableReference = "CodeableReference"
 	typeReference         = "Reference"
+	typeDate              = "date"
+	typeDateTime          = "dateTime"
+	typeInstant           = "instant"
+	typePeriod            = "Period"
+	typeTiming            = "Timing"
 )
 
 // outcome de aplicar una regla a un valor.
@@ -52,6 +59,7 @@ const (
 	produced    outcome = iota // se agregó al menos una entrada
 	empty                      // el tipo se admite, pero el valor no aportó nada
 	unsupported                // la regla no admite este tipo de valor
+	reported                   // sin entradas, y el motivo ya está en las advertencias
 )
 
 func (x *Extractor) isA(t, base string) bool {
@@ -331,4 +339,205 @@ func object(o *types.ObjectValue, field string) (*types.ObjectValue, bool) {
 	}
 	obj, ok := v.(*types.ObjectValue)
 	return obj, ok
+}
+
+// --- date (R4 §3.1.1.4.7; ADR-008) ---------------------------------------
+
+// Motivos de las advertencias de fechas. El dorado las cuenta por motivo.
+const (
+	reasonUnparseable   = "unparseable date value"
+	reasonInvalidForm   = "date value not valid for its type (ADR-008)"
+	reasonNoZone        = "dateTime with a time but no time zone, read in the call's zone"
+	reasonNoLocalTime   = "local time does not exist in the call's zone"
+	reasonNoLocalDay    = "day does not exist in the call's zone"
+	reasonZoneData      = "Go time zone data gives no bounds for this day (golang/go#81583)"
+	reasonPeriodNoBound = "Period without start or end"
+	reasonPeriodInverse = "Period ends before it starts"
+	reasonTimingNoBound = "Timing has no absolute bounds"
+)
+
+// dateSink recibe lo que produce la regla date.
+type dateSink struct {
+	loc  *time.Location
+	add  func(DateRange)
+	warn func(reason string)
+}
+
+// date: date, dateTime e instant cubren el intervalo de su precisión; Period,
+// desde su start hasta su end; Timing, sus límites externos («the scheduling
+// details are ignored and only the outer limits matter»). Otro tipo no tiene
+// semántica de fecha en la §3.1.1.4.7.
+func (x *Extractor) date(v types.Value, sink dateSink) outcome {
+	t := v.Type()
+	switch {
+	case x.isDateType(t):
+		if types.IsValueless(v) {
+			return empty
+		}
+		r, ok := x.primitiveRange(v, sink.loc, sink.warn, false)
+		if !ok {
+			return reported
+		}
+		sink.add(r)
+		return produced
+	case t == typePeriod:
+		o, ok := v.(*types.ObjectValue)
+		if !ok {
+			return unsupported
+		}
+		r, ok := x.periodRange(o, sink.loc, sink.warn)
+		if !ok {
+			return reported
+		}
+		sink.add(r)
+		return produced
+	case t == typeTiming:
+		o, ok := v.(*types.ObjectValue)
+		if !ok {
+			return unsupported
+		}
+		return x.timingRange(o, sink)
+	}
+	return unsupported
+}
+
+func (x *Extractor) isDateType(t string) bool {
+	return x.isA(t, typeDate) || x.isA(t, typeDateTime) || x.isA(t, typeInstant)
+}
+
+// validForm es la tabla de formas de la ADR-008, verificada contra la regex de
+// cada tipo en los packages (TestDateFormsMatchRegex): date sin hora; dateTime
+// sin hora o con segundos; instant con segundos y zona. La zona que le falta a
+// un dateTime con hora tiene su propio motivo (reasonNoZone).
+func (x *Extractor) validForm(t string, m moment) bool {
+	switch {
+	case x.isA(t, typeDate):
+		return !m.hasTime()
+	case x.isA(t, typeInstant):
+		return m.precision >= PrecisionSecond && m.hasZone
+	}
+	return !m.hasTime() || m.precision >= PrecisionSecond
+}
+
+// primitiveRange lee un date, dateTime o instant. En un límite de Period
+// (bound), un día que no existe en la zona no es un error: el límite es el
+// primer instante del día siguiente.
+func (x *Extractor) primitiveRange(v types.Value, loc *time.Location, warn func(string), bound bool) (DateRange, bool) {
+	m, ok := momentOf(v)
+	if !ok {
+		// fhirpath no pudo leerlo: llega como texto con su tipo FHIR.
+		warn(reasonUnparseable)
+		return DateRange{}, false
+	}
+	if !x.validForm(v.Type(), m) {
+		warn(reasonInvalidForm)
+	}
+	if m.hasTime() && !m.hasZone {
+		warn(reasonNoZone)
+	}
+	s := m.expand(loc)
+	switch {
+	case s.zoneErr:
+		warn(reasonZoneData)
+		return DateRange{}, false
+	case s.noTime:
+		warn(reasonNoLocalTime)
+		return DateRange{}, false
+	case s.noDay && !bound:
+		warn(reasonNoLocalDay)
+		return DateRange{}, false
+	}
+	return DateRange{Start: s.start, End: s.end, Precision: m.precision}, true
+}
+
+// periodRange: un solo intervalo desde el inicio de start hasta el final de
+// end, cada uno según su precisión. Un límite sin valor queda abierto. Si un
+// límite tiene zona y el otro no, el otro se lee en ese offset (ADR-008: es la
+// mejor evidencia de la zona del dato). Invertido solo si, ya expandido,
+// termina antes de empezar, aunque per-1 de R5, que da al límite sin zona los
+// offsets extremos, lo acepte (plan 002 §11.9, H1).
+func (x *Extractor) periodRange(o *types.ObjectValue, loc *time.Location, warn func(string)) (DateRange, bool) {
+	start, hasStart := boundValue(o, "start")
+	end, hasEnd := boundValue(o, "end")
+	if !hasStart && !hasEnd {
+		warn(reasonPeriodNoBound)
+		return DateRange{}, false
+	}
+	startLoc, endLoc := loc, loc
+	if hasStart && hasEnd {
+		ms, okS := momentOf(start)
+		me, okE := momentOf(end)
+		if okS && okE && ms.hasZone != me.hasZone {
+			if ms.hasZone {
+				endLoc = ms.zone(nil)
+			} else {
+				startLoc = me.zone(nil)
+			}
+		}
+	}
+	out := DateRange{OpenStart: !hasStart, OpenEnd: !hasEnd}
+	if hasStart {
+		r, ok := x.primitiveRange(start, startLoc, warn, true)
+		if !ok {
+			return DateRange{}, false
+		}
+		out.Start = r.Start
+	}
+	if hasEnd {
+		r, ok := x.primitiveRange(end, endLoc, warn, true)
+		if !ok {
+			return DateRange{}, false
+		}
+		out.End = r.End
+	}
+	if hasStart && hasEnd && !out.Start.Before(out.End) {
+		warn(reasonPeriodInverse)
+		return DateRange{}, false
+	}
+	return out, true
+}
+
+// boundValue es Period.start o Period.end con valor: una primitiva solo con
+// extensiones no tiene valor, y ese límite falta.
+func boundValue(o *types.ObjectValue, field string) (types.Value, bool) {
+	v, ok := o.Get(field)
+	if !ok || types.IsValueless(v) {
+		return nil, false
+	}
+	return v, true
+}
+
+// timingRange: la envolvente de cada Timing.event y de
+// Timing.repeat.boundsPeriod. Un boundsPeriod abierto abre la envolvente.
+// boundsDuration y boundsRange no son límites absolutos. Un event que no se
+// puede leer se advierte y no impide la envolvente de los demás.
+func (x *Extractor) timingRange(o *types.ObjectValue, sink dateSink) outcome {
+	var ranges []DateRange
+	seen := false
+	for _, e := range o.GetCollection("event") {
+		if types.IsValueless(e) {
+			continue
+		}
+		seen = true
+		if r, ok := x.primitiveRange(e, sink.loc, sink.warn, false); ok {
+			ranges = append(ranges, r)
+		}
+	}
+	if repeat, ok := object(o, "repeat"); ok {
+		if bp, ok := object(repeat, "boundsPeriod"); ok {
+			seen = true
+			if r, ok := x.periodRange(bp, sink.loc, sink.warn); ok {
+				ranges = append(ranges, r)
+			}
+		}
+	}
+	if !seen {
+		sink.warn(reasonTimingNoBound)
+		return reported
+	}
+	if len(ranges) == 0 {
+		return reported
+	}
+	sink.add(hull(ranges))
+	return produced
 }

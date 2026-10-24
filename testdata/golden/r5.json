@@ -22,6 +22,13 @@
       "resources": 2,
       "digest": "8cc2f660f1988933a96ebe556c4169f42ecac566d53bb8419245b748a77e0a7c"
     },
+    "http://hl7.org/fhir/SearchParameter/Account-period": {
+      "code": "period",
+      "type": "date",
+      "values": 2,
+      "resources": 2,
+      "digest": "e6cbb28963386fe5a5af481eba7e4047b8abaf8d010223bf4235d0443fa1675c"
+    },
     "http://hl7.org/fhir/SearchParameter/Account-relatedaccount": {
       "code": "relatedaccount",
       "type": "reference",
@@ -105,6 +112,13 @@
       "values": 2,
       "resources": 2,
       "digest": "8d4f22921dfcbb0df133959d8a33aaf52e2635941c1b8df3e813b909ec87b563"
+    },
+    "http://hl7.org/fhir/SearchParameter/AllergyIntolerance-last-date": {
+      "code": "last-date",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "d03b3e97ff9fb927a41427867f04ccfe6b8443855757d4abca30a8cf84c87509"
     },
     "http://hl7.org/fhir/SearchParameter/AllergyIntolerance-manifestation-code": {
       "code": "manifestation-code",
@@ -197,6 +211,13 @@
       "resources": 1,
       "digest": "904b23bc2774d4469ef52263b2b675063992fb2e46f8c9a548df4c2427f4a437"
     },
+    "http://hl7.org/fhir/SearchParameter/Appointment-requested-period": {
+      "code": "requested-period",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "85082dce304b0d19b16e97d8fdf36888cd405906d3f9670cd3159a682d5ffc45"
+    },
     "http://hl7.org/fhir/SearchParameter/Appointment-service-category": {
       "code": "service-category",
       "type": "token",
@@ -280,6 +301,13 @@
       "values": 1,
       "resources": 1,
       "digest": "fa3853eb5ef36161b9603893720157ea88e5ae9c04b49c8c565cd49bb13862cc"
+    },
+    "http://hl7.org/fhir/SearchParameter/ArtifactAssessment-date": {
+      "code": "date",
+      "type": "date",
+      "values": 2,
+      "resources": 2,
+      "digest": "e9570fc31a74ee5585cbd9eb5167147f749cbf463d209a7c36d0e110888151ab"
     },
     "http://hl7.org/fhir/SearchParameter/ArtifactAssessment-identifier": {
       "code": "identifier",
@@ -377,6 +405,13 @@
       "values": 1,
       "resources": 1,
       "digest": "ea78eea48832268296e2e7c27fa7871fcc4b73a462316625fdce5e730af92f63"
+    },
+    "http://hl7.org/fhir/SearchParameter/Basic-created": {
+      "code": "created",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "526af9c9e6fff97aeb29bfa778e889607036f1d79923a338660a61be754e8992"
     },
     "http://hl7.org/fhir/SearchParameter/Basic-subject": {
       "code": "subject",
@@ -490,6 +525,13 @@
       "resources": 3,
       "digest": "015d3f87918822d182326bb49eea23b61462c25567b396e91d7810a2da4cf86c"
     },
+    "http://hl7.org/fhir/SearchParameter/Bundle-timestamp": {
+      "code": "timestamp",
+      "type": "date",
+      "values": 14,
+      "resources": 14,
+      "digest": "f4395d9db7a6d0541fed5f931ecafe3112ccadb6016af2cf525c420efc3acbe1"
+    },
     "http://hl7.org/fhir/SearchParameter/Bundle-type": {
       "code": "type",
       "type": "token",
@@ -510,6 +552,13 @@
       "values": 64,
       "resources": 40,
       "digest": "8a78eea929d2f7315d95af644d4566b03020d1693efd5d43d77de5025ee88e33"
+    },
+    "http://hl7.org/fhir/SearchParameter/CanonicalResource-date": {
+      "code": "date",
+      "type": "date",
+      "values": 1600,
+      "resources": 1600,
+      "digest": "1756220f3cfbf8b7982d360f885fd8d153f179a99828737d76c499bef508de62"
     },
     "http://hl7.org/fhir/SearchParameter/CanonicalResource-description": {
       "code": "description",
@@ -779,12 +828,26 @@
       "resources": 1,
       "digest": "9db791214ead062e6f413c3aec8a09c835fb6b5d0619c9d1e6f799ff048d8d7f"
     },
+    "http://hl7.org/fhir/SearchParameter/ChargeItem-entered-date": {
+      "code": "entered-date",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "e38dfd401f8df2d48a3050e1fa1c39ba1408e537de073f4ebe7af1867a4967f0"
+    },
     "http://hl7.org/fhir/SearchParameter/ChargeItem-enterer": {
       "code": "enterer",
       "type": "reference",
       "values": 1,
       "resources": 1,
       "digest": "279a136f955f29e70b5557d8f6d8606b1738b83372ffe5fcc7ea55c0ead30b25"
+    },
+    "http://hl7.org/fhir/SearchParameter/ChargeItem-occurrence": {
+      "code": "occurrence",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "44a290120b0c7b32c4f128557b75f4526818f2e3055284a4b6979b41fe62b498"
     },
     "http://hl7.org/fhir/SearchParameter/ChargeItem-performer-actor": {
       "code": "performer-actor",
@@ -841,6 +904,13 @@
       "values": 17,
       "resources": 17,
       "digest": "0ceaf85636eed682e5e59bd0c3c171c1e69271460319d546ef96d531e25cfdcf"
+    },
+    "http://hl7.org/fhir/SearchParameter/Claim-created": {
+      "code": "created",
+      "type": "date",
+      "values": 17,
+      "resources": 17,
+      "digest": "120abff4519096b39cc77d698c46745304d40b4cf19dde1b6b322def522a86e3"
     },
     "http://hl7.org/fhir/SearchParameter/Claim-detail-udi": {
       "code": "detail-udi",
@@ -926,6 +996,13 @@
       "resources": 17,
       "digest": "0f806e0a80378776ef4680754b970a5e24128d6a28eed66409f662217ac7d8d0"
     },
+    "http://hl7.org/fhir/SearchParameter/ClaimResponse-created": {
+      "code": "created",
+      "type": "date",
+      "values": 5,
+      "resources": 5,
+      "digest": "fd4016a66164fe9978e638ef014bfd1fcd15d87d89de8c1e542ff9a24443792f"
+    },
     "http://hl7.org/fhir/SearchParameter/ClaimResponse-disposition": {
       "code": "disposition",
       "type": "string",
@@ -946,6 +1023,13 @@
       "values": 5,
       "resources": 5,
       "digest": "ec19fa5b2630b499a9fe03ea2a659a64c6ccfa8ee5975ed5900da1c59951dd3e"
+    },
+    "http://hl7.org/fhir/SearchParameter/ClaimResponse-payment-date": {
+      "code": "payment-date",
+      "type": "date",
+      "values": 3,
+      "resources": 3,
+      "digest": "0991bd129ab50d7de6f6d0d714592dc902db3d1d2b7384d79b03cc35de3598f0"
     },
     "http://hl7.org/fhir/SearchParameter/ClaimResponse-request": {
       "code": "request",
@@ -1098,6 +1182,13 @@
         "a value of type Reference produced no entries": 1
       }
     },
+    "http://hl7.org/fhir/SearchParameter/Communication-received": {
+      "code": "received",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "ad89753715fc70de68236bdb17e4b5186c091bcb0d60e886d589cfbd38f49598"
+    },
     "http://hl7.org/fhir/SearchParameter/Communication-recipient": {
       "code": "recipient",
       "type": "reference",
@@ -1112,6 +1203,13 @@
       "resources": 3,
       "digest": "a8a45a4b439dd7f337bc0f7dbd21c3904a6767500a769d17a2d44abb7b17a5be"
     },
+    "http://hl7.org/fhir/SearchParameter/Communication-sent": {
+      "code": "sent",
+      "type": "date",
+      "values": 3,
+      "resources": 3,
+      "digest": "96bfd8a982962f617ebd273fc13280ed359f0a2eccbd6bbe9311a4783382ea62"
+    },
     "http://hl7.org/fhir/SearchParameter/Communication-status": {
       "code": "status",
       "type": "token",
@@ -1125,6 +1223,13 @@
       "values": 3,
       "resources": 3,
       "digest": "14186bbcd7fa77c52fdb59004266e32c612665b37bf0b277974e38da4a31ca07"
+    },
+    "http://hl7.org/fhir/SearchParameter/CommunicationRequest-authored": {
+      "code": "authored",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "ae10811f3c28d95d2ee0fa43b160f09aff5c318b2f387f2896dd7ee97df57cf6"
     },
     "http://hl7.org/fhir/SearchParameter/CommunicationRequest-based-on": {
       "code": "based-on",
@@ -1162,6 +1267,13 @@
       "values": 1,
       "resources": 1,
       "digest": "1361d0ac054a4f279ef97ad82a363b21bef5e4973a4be18a452b32f6e3c82b59"
+    },
+    "http://hl7.org/fhir/SearchParameter/CommunicationRequest-occurrence": {
+      "code": "occurrence",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "ae10811f3c28d95d2ee0fa43b160f09aff5c318b2f387f2896dd7ee97df57cf6"
     },
     "http://hl7.org/fhir/SearchParameter/CommunicationRequest-priority": {
       "code": "priority",
@@ -1263,6 +1375,13 @@
       "resources": 1,
       "digest": "91f648c6d660de095eed77f0ed0eafe3dc211fc7f92fc178d0d5cd28531dae3c"
     },
+    "http://hl7.org/fhir/SearchParameter/Composition-period": {
+      "code": "period",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "ed83e5c8ed005ee5b9f0832b5bf095eea7bfc9214a5700f9d579e4bb7a9f399f"
+    },
     "http://hl7.org/fhir/SearchParameter/Composition-related": {
       "code": "related",
       "type": "reference",
@@ -1361,6 +1480,13 @@
       "resources": 4,
       "digest": "837c0fe8184113ddf255bb0837a7f73d3b33e0a48b95dcd494bfd8a80d0eac2b"
     },
+    "http://hl7.org/fhir/SearchParameter/Condition-abatement-date": {
+      "code": "abatement-date",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "62dafcfbf111c0b68e40f7616858af95f9c3585bc1da3d653f99bb5ec3916532"
+    },
     "http://hl7.org/fhir/SearchParameter/Condition-abatement-string": {
       "code": "abatement-string",
       "type": "string",
@@ -1403,6 +1529,13 @@
       "resources": 3,
       "digest": "265a1bc5e04c35d1c7a7c79d135eaab667e5b17442c3078013d0db13d4050fea"
     },
+    "http://hl7.org/fhir/SearchParameter/Condition-onset-date": {
+      "code": "onset-date",
+      "type": "date",
+      "values": 9,
+      "resources": 9,
+      "digest": "8a2c8d0020c2f8a26d8d33698386c504934c3f89f006699b0081744fe6983a22"
+    },
     "http://hl7.org/fhir/SearchParameter/Condition-onset-info": {
       "code": "onset-info",
       "type": "string",
@@ -1423,6 +1556,13 @@
       "values": 8,
       "resources": 7,
       "digest": "7348cae48744dba20bf67e218d787b912357fe44e4f3dffa2e91f231134db365"
+    },
+    "http://hl7.org/fhir/SearchParameter/Condition-recorded-date": {
+      "code": "recorded-date",
+      "type": "date",
+      "values": 8,
+      "resources": 8,
+      "digest": "84368ea258f712b6d44ddb70b01f4fb195fa2f61ea58c03bc695725779721875"
     },
     "http://hl7.org/fhir/SearchParameter/Condition-severity": {
       "code": "severity",
@@ -1494,6 +1634,13 @@
       "resources": 2,
       "digest": "d6d0fea143d02ccfa4b14a484783acb273043459ba7cdc4b5a819af08d7e0662"
     },
+    "http://hl7.org/fhir/SearchParameter/Consent-period": {
+      "code": "period",
+      "type": "date",
+      "values": 4,
+      "resources": 4,
+      "digest": "26e91c622c8f463dc5386d76964201dbd5bf353c2526e5bd26c423214100862f"
+    },
     "http://hl7.org/fhir/SearchParameter/Consent-security-label": {
       "code": "security-label",
       "type": "token",
@@ -1529,6 +1676,13 @@
       "resources": 1,
       "digest": "f53bbc0bcdfa8aaf9bffd93703d05a5ca582addea637e68517a95eb228b7277a"
     },
+    "http://hl7.org/fhir/SearchParameter/Consent-verified-date": {
+      "code": "verified-date",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "dcfaa339edf56bc453ccb018ac3bc30ded49dc56088a2bee8b0cea510eea33b8"
+    },
     "http://hl7.org/fhir/SearchParameter/Contract-authority": {
       "code": "authority",
       "type": "reference",
@@ -1542,6 +1696,13 @@
       "values": 5,
       "resources": 5,
       "digest": "acbfc43d105e1a15343669156352eb7550f36959d98902515a922c80623d85be"
+    },
+    "http://hl7.org/fhir/SearchParameter/Contract-issued": {
+      "code": "issued",
+      "type": "date",
+      "values": 6,
+      "resources": 6,
+      "digest": "795c8536618f9bf48db048e29fdc11f9ae2dd5fb5284c3a33ab8bf0a07c16977"
     },
     "http://hl7.org/fhir/SearchParameter/Contract-signer": {
       "code": "signer",
@@ -1634,6 +1795,13 @@
       "resources": 1,
       "digest": "eb976d953839aa29a5a1b5d94233f962ffedc2616f0649e70d7b61f2b60c970f"
     },
+    "http://hl7.org/fhir/SearchParameter/CoverageEligibilityRequest-created": {
+      "code": "created",
+      "type": "date",
+      "values": 2,
+      "resources": 2,
+      "digest": "6dc838871f67b03a98b5263cdf1c838bc074f6d7ef8df0b3702dc3d1c0798035"
+    },
     "http://hl7.org/fhir/SearchParameter/CoverageEligibilityRequest-enterer": {
       "code": "enterer",
       "type": "reference",
@@ -1661,6 +1829,13 @@
       "values": 2,
       "resources": 2,
       "digest": "e43032d880d2f0099ac3a3426db523c199bcbd6ad864017a6e9eed233e7273f6"
+    },
+    "http://hl7.org/fhir/SearchParameter/CoverageEligibilityResponse-created": {
+      "code": "created",
+      "type": "date",
+      "values": 4,
+      "resources": 4,
+      "digest": "49651cddd0001adbfb5a5ec27a7990b6fd7ae18b931ac2f898621fac353373da"
     },
     "http://hl7.org/fhir/SearchParameter/CoverageEligibilityResponse-disposition": {
       "code": "disposition",
@@ -1718,6 +1893,13 @@
       "resources": 1,
       "digest": "60228b49fcd89f098b5c624273c325c017d9e8f23ed70f13da8fbcb4f4e05c1d"
     },
+    "http://hl7.org/fhir/SearchParameter/DetectedIssue-identified": {
+      "code": "identified",
+      "type": "date",
+      "values": 2,
+      "resources": 2,
+      "digest": "fea083f33ac660cc4351ff9ebf73fd39c3e089dcb3cc3205539ff2d499a85c5b"
+    },
     "http://hl7.org/fhir/SearchParameter/DetectedIssue-implicated": {
       "code": "implicated",
       "type": "reference",
@@ -1746,6 +1928,13 @@
       "resources": 16,
       "digest": "21657debc961cf16c0afa73d452dc78b60f2757d39e68f0bb519df7ff4aa112a"
     },
+    "http://hl7.org/fhir/SearchParameter/Device-expiration-date": {
+      "code": "expiration-date",
+      "type": "date",
+      "values": 3,
+      "resources": 3,
+      "digest": "6cdd2859ca36f2450f0e6a6545d2d381419a2eba2544125a31e2173777bfad07"
+    },
     "http://hl7.org/fhir/SearchParameter/Device-identifier": {
       "code": "identifier",
       "type": "token",
@@ -1759,6 +1948,13 @@
       "values": 5,
       "resources": 5,
       "digest": "9c6f0d38c99847f7c77f29c8928c61bb909182918853a7b3a689532b766cf8f5"
+    },
+    "http://hl7.org/fhir/SearchParameter/Device-manufacture-date": {
+      "code": "manufacture-date",
+      "type": "date",
+      "values": 2,
+      "resources": 2,
+      "digest": "44faf21c875ebfc1cbf642ac4b8c8dca28926ec130aaf3dc040c694633d7b6fb"
     },
     "http://hl7.org/fhir/SearchParameter/Device-manufacturer": {
       "code": "manufacturer",
@@ -1921,6 +2117,13 @@
       "resources": 1,
       "digest": "63e0fb24c8706352599ca80fcda8a20505ed4d66d7385c2e480a2dd764e0bb7c"
     },
+    "http://hl7.org/fhir/SearchParameter/DeviceRequest-authored-on": {
+      "code": "authored-on",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "2e4ae269ef9f71656f26bb2bfd3463288202c07abdb59d4b88a4436dfc041972"
+    },
     "http://hl7.org/fhir/SearchParameter/DeviceRequest-based-on": {
       "code": "based-on",
       "type": "reference",
@@ -1936,6 +2139,13 @@
       "values": 1,
       "resources": 1,
       "digest": "bef3ceb360445e9eacc7769e73bca286ed85f80f5587861bc9558eb0d9ae60ee"
+    },
+    "http://hl7.org/fhir/SearchParameter/DeviceRequest-event-date": {
+      "code": "event-date",
+      "type": "date",
+      "values": 3,
+      "resources": 3,
+      "digest": "43c50b7283e2f929c062516e8937fe5a12aeadff10a96e320fb8a57c50b38d59"
     },
     "http://hl7.org/fhir/SearchParameter/DeviceRequest-group-identifier": {
       "code": "group-identifier",
@@ -2024,6 +2234,13 @@
       "values": 2,
       "resources": 2,
       "digest": "f00871727f48dc86af0dbce91e7d71f940f825aee1e21ea8bf7ca86fdaa740f9"
+    },
+    "http://hl7.org/fhir/SearchParameter/DiagnosticReport-issued": {
+      "code": "issued",
+      "type": "date",
+      "values": 6,
+      "resources": 6,
+      "digest": "f392a29075d7aabcf476af1c9176316e0845968b3944c46621e0659b9428fcc4"
     },
     "http://hl7.org/fhir/SearchParameter/DiagnosticReport-media": {
       "code": "media",
@@ -2127,6 +2344,13 @@
       "resources": 3,
       "digest": "eb2c307a9067cab8f7a840645ded9a0a8decdcf9a5a26662329efb81312da8c2"
     },
+    "http://hl7.org/fhir/SearchParameter/DocumentReference-creation": {
+      "code": "creation",
+      "type": "date",
+      "values": 19,
+      "resources": 19,
+      "digest": "e7101cecc5634c42489ddf1ef4614e51f3d2bbc6105e574f1874382940ee9d7a"
+    },
     "http://hl7.org/fhir/SearchParameter/DocumentReference-custodian": {
       "code": "custodian",
       "type": "reference",
@@ -2196,6 +2420,13 @@
       "values": 1,
       "resources": 1,
       "digest": "c19965e2130aba7d2389e317d884e2f0d64b32f526ce84868d5add35d4d8ec95"
+    },
+    "http://hl7.org/fhir/SearchParameter/DocumentReference-period": {
+      "code": "period",
+      "type": "date",
+      "values": 3,
+      "resources": 3,
+      "digest": "e54b32c300c89c03f930ba426d80595f1f6f781acff62e315007df72565d898b"
     },
     "http://hl7.org/fhir/SearchParameter/DocumentReference-relatesto": {
       "code": "relatesto",
@@ -2281,6 +2512,13 @@
       "resources": 13,
       "digest": "8a1bf013cf4942630b43659d4b7a2f4cf7ada0e4bfb19bb785175dacd3dd8f54"
     },
+    "http://hl7.org/fhir/SearchParameter/Encounter-date-start": {
+      "code": "date-start",
+      "type": "date",
+      "values": 4,
+      "resources": 4,
+      "digest": "29e220ae232fae5a679d872d773e8937d87fdc2fca780e1a94aa0892caed98cb"
+    },
     "http://hl7.org/fhir/SearchParameter/Encounter-diagnosis-code": {
       "code": "diagnosis-code",
       "type": "token",
@@ -2294,6 +2532,13 @@
       "values": 2,
       "resources": 1,
       "digest": "66f10c9a1eaac79edae83bf747f787543d1f35d59525f4c6a16347f09d5a5cf4"
+    },
+    "http://hl7.org/fhir/SearchParameter/Encounter-end-date": {
+      "code": "end-date",
+      "type": "date",
+      "values": 3,
+      "resources": 3,
+      "digest": "18bf6182251edf0e924a75296e33a008da509797f40c802139a8c40aa28e78b8"
     },
     "http://hl7.org/fhir/SearchParameter/Encounter-episode-of-care": {
       "code": "episode-of-care",
@@ -2545,6 +2790,13 @@
       "resources": 2,
       "digest": "cc6ae455f7305a76b53b0e1aa2cf36ddd25cf68a743f1fc97233afca68fde290"
     },
+    "http://hl7.org/fhir/SearchParameter/ExplanationOfBenefit-created": {
+      "code": "created",
+      "type": "date",
+      "values": 2,
+      "resources": 2,
+      "digest": "a9fd406ceae4b42cf2bc31882d63bce5caf2d10e4eb8aa1028d16bb46e482043"
+    },
     "http://hl7.org/fhir/SearchParameter/ExplanationOfBenefit-detail-udi": {
       "code": "detail-udi",
       "type": "reference",
@@ -2750,12 +3002,26 @@
       "resources": 2,
       "digest": "b5676d70d4cab3258c9c27b4ea438b11aa8e9be478e42af7f9d6d2a460d8e829"
     },
+    "http://hl7.org/fhir/SearchParameter/Goal-start-date": {
+      "code": "start-date",
+      "type": "date",
+      "values": 2,
+      "resources": 2,
+      "digest": "d5befe3c9a2e4a54cb1ef78f7b38172345034eb9388b8bed3d04ab5eb7a3b269"
+    },
     "http://hl7.org/fhir/SearchParameter/Goal-subject": {
       "code": "subject",
       "type": "reference",
       "values": 2,
       "resources": 2,
       "digest": "53ad862b7c7072347e11e29f9776d9dd420e2b9ada389d4afdc6449364ba070d"
+    },
+    "http://hl7.org/fhir/SearchParameter/Goal-target-date": {
+      "code": "target-date",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "fd808b795985ee38a4e258428699d761d249e08970277a5f77b3c3cddc5f5845"
     },
     "http://hl7.org/fhir/SearchParameter/Goal-target-measure": {
       "code": "target-measure",
@@ -3051,6 +3317,13 @@
       "resources": 2,
       "digest": "d2be4e4da172d5866ae130105b5ae02f3e317ab2796365b923e1b5053d49e722"
     },
+    "http://hl7.org/fhir/SearchParameter/ImagingStudy-started": {
+      "code": "started",
+      "type": "date",
+      "values": 2,
+      "resources": 2,
+      "digest": "ec3b437dd0d0c1e5592e6034ab18fe0afdac2a93301bf7ae442239374c143dbb"
+    },
     "http://hl7.org/fhir/SearchParameter/ImagingStudy-status": {
       "code": "status",
       "type": "token",
@@ -3099,6 +3372,13 @@
       "values": 1,
       "resources": 1,
       "digest": "a722eb5badd921252b6a8abab1bbb684ebc9129e3fb880a89f4bddb075a2b0b4"
+    },
+    "http://hl7.org/fhir/SearchParameter/Immunization-reaction-date": {
+      "code": "reaction-date",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "5527d8af4ea6a10fb899b20a5fa902ae4d96ce7976548a9269fae9539a116996"
     },
     "http://hl7.org/fhir/SearchParameter/Immunization-reason-code": {
       "code": "reason-code",
@@ -3558,6 +3838,13 @@
       "resources": 5,
       "digest": "5fd0f99957dd24ff633678bc2392dcddcc195474a53feb7b19e6be51d900f299"
     },
+    "http://hl7.org/fhir/SearchParameter/MeasureReport-period": {
+      "code": "period",
+      "type": "date",
+      "values": 5,
+      "resources": 5,
+      "digest": "a53770d58d2f836c3683265d22e6d9ab61e1ff698d236c29bd9ace18ca091f7e"
+    },
     "http://hl7.org/fhir/SearchParameter/MeasureReport-reporter": {
       "code": "reporter",
       "type": "reference",
@@ -3578,6 +3865,13 @@
       "values": 2,
       "resources": 2,
       "digest": "50fc498f0148d4576f77bc5fd325619f905a3fbddcb90dfe72c958ca5d4c9226"
+    },
+    "http://hl7.org/fhir/SearchParameter/Medication-expiration-date": {
+      "code": "expiration-date",
+      "type": "date",
+      "values": 10,
+      "resources": 10,
+      "digest": "24085fbc93296cfee4d3caed574ddbd6a1351031737eba1f543213b74b385650"
     },
     "http://hl7.org/fhir/SearchParameter/Medication-ingredient": {
       "code": "ingredient",
@@ -3700,6 +3994,13 @@
       "resources": 1,
       "digest": "9ee6f02186633ec8a51a6acabe6b540a04e1f58206afcb2eae0caeed0800aaf3"
     },
+    "http://hl7.org/fhir/SearchParameter/MedicationDispense-recorded": {
+      "code": "recorded",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "5818860d2f2f936410304be2f8724f8ae721901a0b9c90f7b58284c368b32acc"
+    },
     "http://hl7.org/fhir/SearchParameter/MedicationDispense-responsibleparty": {
       "code": "responsibleparty",
       "type": "reference",
@@ -3713,6 +4014,20 @@
       "values": 32,
       "resources": 32,
       "digest": "76a28645ab84440927260509f0696967c18a25acb9b2e1772603b43d8e38863d"
+    },
+    "http://hl7.org/fhir/SearchParameter/MedicationDispense-whenhandedover": {
+      "code": "whenhandedover",
+      "type": "date",
+      "values": 18,
+      "resources": 18,
+      "digest": "868263dfb356495be7883b0c69fbd4c9732d14acde7e898a379a15d7aed28699"
+    },
+    "http://hl7.org/fhir/SearchParameter/MedicationDispense-whenprepared": {
+      "code": "whenprepared",
+      "type": "date",
+      "values": 30,
+      "resources": 30,
+      "digest": "ef0fddd692d5de9287205bc742c401e482ba7b2fae4fe7db153d5703007b5509"
     },
     "http://hl7.org/fhir/SearchParameter/MedicationKnowledge-code": {
       "code": "code",
@@ -3728,12 +4043,26 @@
       "resources": 1,
       "digest": "0dde6d7b03019bd24a2001334e7782209fa4d8d90abde953d33eda78541b3a43"
     },
+    "http://hl7.org/fhir/SearchParameter/MedicationRequest-authoredon": {
+      "code": "authoredon",
+      "type": "date",
+      "values": 44,
+      "resources": 44,
+      "digest": "3578f6c7dec76e94c4fd97b4ae16b7007d247007a1c4cab86c2749f12fdbe965"
+    },
     "http://hl7.org/fhir/SearchParameter/MedicationRequest-category": {
       "code": "category",
       "type": "token",
       "values": 2,
       "resources": 2,
       "digest": "a05f2f3709045e0768dfc7ddf43b7db34dd52db6ee16fdecf87de3dffff983a7"
+    },
+    "http://hl7.org/fhir/SearchParameter/MedicationRequest-combo-date": {
+      "code": "combo-date",
+      "type": "date",
+      "values": 10,
+      "resources": 7,
+      "digest": "96e68840ce9bac9e6d8b9a3dee3471265e8f09e5bcfa35998cd4dc30d65656ca"
     },
     "http://hl7.org/fhir/SearchParameter/MedicationRequest-group-identifier": {
       "code": "group-identifier",
@@ -3804,6 +4133,13 @@
       "values": 1,
       "resources": 1,
       "digest": "f5306e08eb41a81d0afe02bdc7dc94e79884c24402873d0017336be376d2a590"
+    },
+    "http://hl7.org/fhir/SearchParameter/MedicationStatement-effective": {
+      "code": "effective",
+      "type": "date",
+      "values": 7,
+      "resources": 7,
+      "digest": "da662e7c9aa47a516e84cab9f9214c8dd13908d9a62a7e9ef2694f7db501e838"
     },
     "http://hl7.org/fhir/SearchParameter/MedicationStatement-source": {
       "code": "source",
@@ -3973,6 +4309,13 @@
       "resources": 15,
       "digest": "f32c153a208f7d222601c14bbfe3941a1e13424bf7cf01f600f80096e7fa99e2"
     },
+    "http://hl7.org/fhir/SearchParameter/MetadataResource-effective": {
+      "code": "effective",
+      "type": "date",
+      "values": 16,
+      "resources": 16,
+      "digest": "51b4d1dbd146629e28c1604baffadc7100a62fdc2dff1c26357c5b2d4db8cf85"
+    },
     "http://hl7.org/fhir/SearchParameter/MetadataResource-predecessor": {
       "code": "predecessor",
       "type": "reference",
@@ -4028,6 +4371,13 @@
       "values": 4,
       "resources": 4,
       "digest": "ead9b8f0f98cc5db45e9a8edd0c575b2c304439d25b1d42564c90e92a77a17a0"
+    },
+    "http://hl7.org/fhir/SearchParameter/NamingSystem-period": {
+      "code": "period",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "c10e54f3a36f8f354614b8c61f00f787a133ddfbaa451ee2301b87ba7d88171b"
     },
     "http://hl7.org/fhir/SearchParameter/NamingSystem-responsible": {
       "code": "responsible",
@@ -4093,6 +4443,13 @@
       "values": 2,
       "resources": 2,
       "digest": "b4d9a12b645d9284fc995e2c39b4c98220795eb71a10b78ea8f5cff6bdeb35d1"
+    },
+    "http://hl7.org/fhir/SearchParameter/NutritionOrder-datetime": {
+      "code": "datetime",
+      "type": "date",
+      "values": 13,
+      "resources": 13,
+      "digest": "85a9ddf74b95abf80582952ebcc0158c9a1adaa0144287a744f67de97f87edd4"
     },
     "http://hl7.org/fhir/SearchParameter/NutritionOrder-formula": {
       "code": "formula",
@@ -4310,6 +4667,13 @@
       "resources": 7,
       "digest": "ab6b20d5079032a4278bdbd6b5d328a57fc8a2cb0abbd5e0c51c5589aa3900b2"
     },
+    "http://hl7.org/fhir/SearchParameter/Observation-value-date": {
+      "code": "value-date",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "30144afe497b76b226a1895c99203f6c734a6ca468f6516ea7ec3167f3e3a10c"
+    },
     "http://hl7.org/fhir/SearchParameter/Observation-value-markdown": {
       "code": "value-markdown",
       "type": "string",
@@ -4477,6 +4841,13 @@
       "values": 3,
       "resources": 3,
       "digest": "cae02216a17707d5fe77a56e8f6dba260bc4d8490f12d2c799e8353c1dd2d38b"
+    },
+    "http://hl7.org/fhir/SearchParameter/OrganizationAffiliation-date": {
+      "code": "date",
+      "type": "date",
+      "values": 2,
+      "resources": 2,
+      "digest": "7703f05cd4de772338710e8cf037538c9d4e8caeec841a4a6d84bd533606701b"
     },
     "http://hl7.org/fhir/SearchParameter/OrganizationAffiliation-email": {
       "code": "email",
@@ -4650,6 +5021,13 @@
       "resources": 22,
       "digest": "5bc1fe6f825252dea1e99a4d223c4f93d1ed72e3b5061f2f5e6c758f4ce9f233"
     },
+    "http://hl7.org/fhir/SearchParameter/Patient-death-date": {
+      "code": "death-date",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "49beb2e11912a644cf514068d2753dd9dabc0a36ca8f2d3d4c86f8ba2760644e"
+    },
     "http://hl7.org/fhir/SearchParameter/Patient-deceased": {
       "code": "deceased",
       "type": "token",
@@ -4702,6 +5080,13 @@
       },
       "digest": "c51e2defaf143089e789fc1f769fd6a9585854a68a79d0a13cb95452344b4a2e"
     },
+    "http://hl7.org/fhir/SearchParameter/PaymentNotice-created": {
+      "code": "created",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "eeef5e8ec926d374eb340d6012d374b6590723db68e18cca9a1a2e7985b3b694"
+    },
     "http://hl7.org/fhir/SearchParameter/PaymentNotice-identifier": {
       "code": "identifier",
       "type": "token",
@@ -4743,6 +5128,13 @@
       "values": 1,
       "resources": 1,
       "digest": "d7c53fba0d80fc01a2a2141686abea51bb1380d2d9be29dff069484776bb6185"
+    },
+    "http://hl7.org/fhir/SearchParameter/PaymentReconciliation-created": {
+      "code": "created",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "f12c0db59dd88a36925c70dcc542cd860e0936bfebee605bd57c14d828dd1f01"
     },
     "http://hl7.org/fhir/SearchParameter/PaymentReconciliation-disposition": {
       "code": "disposition",
@@ -4799,6 +5191,13 @@
       "values": 3,
       "resources": 3,
       "digest": "4a664406c360fcd01db1e1e40ccac11ace91fae1f8870c5cfaf3c29c3a83c2af"
+    },
+    "http://hl7.org/fhir/SearchParameter/Person-death-date": {
+      "code": "death-date",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "8fd8fbdd5fa761545f6427d2eb02dfb5f3e99ea3d7ca27219391095d77e5e123"
     },
     "http://hl7.org/fhir/SearchParameter/Person-deceased": {
       "code": "deceased",
@@ -4884,6 +5283,13 @@
       "resources": 3,
       "digest": "af97e7224dfd0561c1877f8f7117fc0021cbbf394d5e92e6c42607fa05b09ed5"
     },
+    "http://hl7.org/fhir/SearchParameter/Practitioner-death-date": {
+      "code": "death-date",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "4dbfa5949a3c600e2b4ea77b593f0bc4e191026c94cf78846de6b15d9b50b0ff"
+    },
     "http://hl7.org/fhir/SearchParameter/Practitioner-deceased": {
       "code": "deceased",
       "type": "token",
@@ -4905,6 +5311,13 @@
       "resources": 17,
       "digest": "9c6a8f1b074f58b6ce5d2b13cfd772406bd36cabb5e3aa9bc3aef72efa036abc"
     },
+    "http://hl7.org/fhir/SearchParameter/Practitioner-qualification-period": {
+      "code": "qualification-period",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "d8d19d5cda2e4866660345127aea313cede05961556497b88f06ea843ea4c79b"
+    },
     "http://hl7.org/fhir/SearchParameter/PractitionerRole-active": {
       "code": "active",
       "type": "token",
@@ -4925,6 +5338,13 @@
       "values": 1,
       "resources": 1,
       "digest": "feafb9c8362029c90349c297c747fe5f892ab65516a09194182c0ed36122c1f8"
+    },
+    "http://hl7.org/fhir/SearchParameter/PractitionerRole-date": {
+      "code": "date",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "cdaa69d297e79622a8474d8f2e82c818b3c18c73f535ad65f30130ca9ad7ea68"
     },
     "http://hl7.org/fhir/SearchParameter/PractitionerRole-endpoint": {
       "code": "endpoint",
@@ -5130,6 +5550,13 @@
       "resources": 2,
       "digest": "d1460e140eea28612ab33d9dc8165aae4be6c77f2a8ea56e6432fdaa1e117891"
     },
+    "http://hl7.org/fhir/SearchParameter/Provenance-recorded": {
+      "code": "recorded",
+      "type": "date",
+      "values": 13,
+      "resources": 13,
+      "digest": "2f40ca283ada40de33488f0a0d115d5adf2c32dec22e6efb02ed68b9cccc1eb1"
+    },
     "http://hl7.org/fhir/SearchParameter/Provenance-signature-type": {
       "code": "signature-type",
       "type": "token",
@@ -5143,6 +5570,13 @@
       "values": 16,
       "resources": 13,
       "digest": "4dfaded79ca71359c51d903bff2cf4461ea7e0f990860064360f45e735835b69"
+    },
+    "http://hl7.org/fhir/SearchParameter/Provenance-when": {
+      "code": "when",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "6b36c08dc50ae00111735434147bcf2f75a1b0dc19af5adfa6716c904aa0330c"
     },
     "http://hl7.org/fhir/SearchParameter/Questionnaire-combo-code": {
       "code": "combo-code",
@@ -5185,6 +5619,13 @@
       "values": 3,
       "resources": 3,
       "digest": "e58a563b264691df8f73671d8f36387ffd370341dd88c2d2292adbbe1a678e31"
+    },
+    "http://hl7.org/fhir/SearchParameter/QuestionnaireResponse-authored": {
+      "code": "authored",
+      "type": "date",
+      "values": 5,
+      "resources": 5,
+      "digest": "f4c8d61b37c2c20c219b794889882de440241170e7d78c41ab1fb28fa3cce9ea"
     },
     "http://hl7.org/fhir/SearchParameter/QuestionnaireResponse-based-on": {
       "code": "based-on",
@@ -5321,6 +5762,13 @@
       "values": 2,
       "resources": 2,
       "digest": "689b713fb0df9658506ce704bb6990af8d29d02d1e8c47c77ce6a59c3edae00c"
+    },
+    "http://hl7.org/fhir/SearchParameter/RequestOrchestration-authored": {
+      "code": "authored",
+      "type": "date",
+      "values": 2,
+      "resources": 2,
+      "digest": "ff950d75d2a1eeba75984981bdeaecdb2ec4cacec69874d8eb9bdaf7b86331eb"
     },
     "http://hl7.org/fhir/SearchParameter/RequestOrchestration-group-identifier": {
       "code": "group-identifier",
@@ -5516,6 +5964,13 @@
       "values": 0,
       "resources": 0
     },
+    "http://hl7.org/fhir/SearchParameter/Resource-lastUpdated": {
+      "code": "_lastUpdated",
+      "type": "date",
+      "values": 1406,
+      "resources": 1406,
+      "digest": "28f1b288010b99c252e0f30346ceaeedcd79105f8cd77dc84badbe436a2763a8"
+    },
     "http://hl7.org/fhir/SearchParameter/Resource-profile": {
       "code": "_profile",
       "type": "reference",
@@ -5588,6 +6043,13 @@
       "values": 6,
       "resources": 4,
       "digest": "e369a97e3ac119626953be5ce94e45969923deeaf56e400654ab70bff3fa62c5"
+    },
+    "http://hl7.org/fhir/SearchParameter/Schedule-date": {
+      "code": "date",
+      "type": "date",
+      "values": 4,
+      "resources": 4,
+      "digest": "6d2f856959e1a98f46dfbd0f93de07728115bfe82bbcf98b10f4de649399e6d4"
     },
     "http://hl7.org/fhir/SearchParameter/Schedule-identifier": {
       "code": "identifier",
@@ -5666,6 +6128,13 @@
       "resources": 5,
       "digest": "c239d90f5c1cd710bef9170db8708188166f6b77080ae1fccf399565e87bbf94"
     },
+    "http://hl7.org/fhir/SearchParameter/ServiceRequest-authored": {
+      "code": "authored",
+      "type": "date",
+      "values": 10,
+      "resources": 10,
+      "digest": "30997380c2bb6a56595d4f8b305ff26528052314808366e74d5f001efa043d09"
+    },
     "http://hl7.org/fhir/SearchParameter/ServiceRequest-based-on": {
       "code": "based-on",
       "type": "reference",
@@ -5703,6 +6172,16 @@
       "values": 25,
       "resources": 25,
       "digest": "6649e621720ca630a9cccfdb87a82a9b717381a7662f65ee3c18e83ccbfa758e"
+    },
+    "http://hl7.org/fhir/SearchParameter/ServiceRequest-occurrence": {
+      "code": "occurrence",
+      "type": "date",
+      "values": 8,
+      "resources": 8,
+      "warnings": {
+        "Timing has no absolute bounds": 2
+      },
+      "digest": "3b38c5872c6585f64fd807006ae3f1577647f68f712a044a9961a1d9528b4b1d"
     },
     "http://hl7.org/fhir/SearchParameter/ServiceRequest-performer": {
       "code": "performer",
@@ -5827,6 +6306,13 @@
       "resources": 1,
       "digest": "be4a948e1a515ca33e472f55e502d3c9cfd89b9c9c776d7ddec08fe8157a5a38"
     },
+    "http://hl7.org/fhir/SearchParameter/Slot-start": {
+      "code": "start",
+      "type": "date",
+      "values": 5,
+      "resources": 5,
+      "digest": "1adc9427362ee62925b3acdee6535ff48ab8a36eac89c7053f4824f4570abe70"
+    },
     "http://hl7.org/fhir/SearchParameter/Slot-status": {
       "code": "status",
       "type": "token",
@@ -5840,6 +6326,13 @@
       "values": 5,
       "resources": 5,
       "digest": "8fb7b8a6b11e722eb8b677a4322f2024f4f2a75cc8ccc5a8679fa4ba75d6f192"
+    },
+    "http://hl7.org/fhir/SearchParameter/Specimen-collected": {
+      "code": "collected",
+      "type": "date",
+      "values": 12,
+      "resources": 12,
+      "digest": "ceb1e35b6e7258d98e0179068fe78783f11a314b2149c7d9e98949c8c82d6fa5"
     },
     "http://hl7.org/fhir/SearchParameter/Specimen-collector": {
       "code": "collector",
@@ -6089,6 +6582,13 @@
       "resources": 6,
       "digest": "0fa1ec7d2199709c30e3a4d708574934c4612dbfdc89a9b2ffe6c2b361eed0eb"
     },
+    "http://hl7.org/fhir/SearchParameter/Substance-expiry": {
+      "code": "expiry",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "91e421d1527746e92b8b7786c7f71a5e2a479b1a3f2aa3b3531d18dbaf1c257d"
+    },
     "http://hl7.org/fhir/SearchParameter/Substance-identifier": {
       "code": "identifier",
       "type": "token",
@@ -6212,6 +6712,13 @@
         "a value of type Reference produced no entries": 1
       }
     },
+    "http://hl7.org/fhir/SearchParameter/Task-authored-on": {
+      "code": "authored-on",
+      "type": "date",
+      "values": 12,
+      "resources": 12,
+      "digest": "6280f645f9977725c23c2218f2d286c983f027a6eaccda7e642461365ec93e79"
+    },
     "http://hl7.org/fhir/SearchParameter/Task-based-on": {
       "code": "based-on",
       "type": "reference",
@@ -6252,6 +6759,13 @@
       "resources": 13,
       "digest": "6f7dd8368ef89e416b4c282a45de0b2011dc8d4e5d1dd1e6f08ba77c9ae3a909"
     },
+    "http://hl7.org/fhir/SearchParameter/Task-modified": {
+      "code": "modified",
+      "type": "date",
+      "values": 12,
+      "resources": 12,
+      "digest": "7896256296e1ec43efee6ed83ce030ccd64f609a14ec310c0b7af946dae70dd1"
+    },
     "http://hl7.org/fhir/SearchParameter/Task-output": {
       "code": "output",
       "type": "reference",
@@ -6279,6 +6793,13 @@
       "values": 3,
       "resources": 3,
       "digest": "ef075d77017190c74c2af46d406ed0ca775bd0c90d69868e7a3a6a0f96df2060"
+    },
+    "http://hl7.org/fhir/SearchParameter/Task-period": {
+      "code": "period",
+      "type": "date",
+      "values": 5,
+      "resources": 5,
+      "digest": "8ad88e50e6ebeb144309b0127a90077bb6e972b991d7f2e89f243ef7e72aea6f"
     },
     "http://hl7.org/fhir/SearchParameter/Task-priority": {
       "code": "priority",
@@ -6321,6 +6842,13 @@
       "values": 1,
       "resources": 1,
       "digest": "ba5d04e5dc95848041e5a047ac6faadfd37943fcd698bd3a3a84353af330443d"
+    },
+    "http://hl7.org/fhir/SearchParameter/TestReport-issued": {
+      "code": "issued",
+      "type": "date",
+      "values": 1,
+      "resources": 1,
+      "digest": "15e5138039071bdfe43466f611f9d196992e46b7413585a5fad78415407ce060"
     },
     "http://hl7.org/fhir/SearchParameter/TestReport-participant": {
       "code": "participant",
@@ -6413,6 +6941,13 @@
       "resources": 1,
       "digest": "f61a63c13ed6b909b0689441140cd36cb5e761e44af6e6443aa60c446fab6e92"
     },
+    "http://hl7.org/fhir/SearchParameter/VisionPrescription-datewritten": {
+      "code": "datewritten",
+      "type": "date",
+      "values": 2,
+      "resources": 2,
+      "digest": "8c504f624ef27fb33865c064c8ed43f387ed77585591117ef6d074278d82c450"
+    },
     "http://hl7.org/fhir/SearchParameter/VisionPrescription-prescriber": {
       "code": "prescriber",
       "type": "reference",
@@ -6433,6 +6968,13 @@
       "values": 222,
       "resources": 199,
       "digest": "9bea17cfbaad5173fc6fe80a5b4a19c83e623141222d032efbd5143b8247bfa8"
+    },
+    "http://hl7.org/fhir/SearchParameter/clinical-date": {
+      "code": "date",
+      "type": "date",
+      "values": 146,
+      "resources": 146,
+      "digest": "361560e61ea2b50d46a42a2bff5eaa286f145aa0ea86f714bde74a403bbc4b92"
     },
     "http://hl7.org/fhir/SearchParameter/clinical-encounter": {
       "code": "encounter",
@@ -6520,6 +7062,13 @@
       "resources": 24,
       "digest": "49d78834908276de024b81c4ef39803c7aa44f4d281ceb5e87bbcb1d767d2958"
     },
+    "http://hl7.org/fhir/SearchParameter/individual-birthdate": {
+      "code": "birthdate",
+      "type": "date",
+      "values": 32,
+      "resources": 32,
+      "digest": "10f5198853a0f4bc191938697a8caf41a10702fd2a7b8f0117883f1ace565cb4"
+    },
     "http://hl7.org/fhir/SearchParameter/individual-email": {
       "code": "email",
       "type": "token",
@@ -6571,6 +7120,13 @@
         "a value of type ContactPoint produced no entries": 4
       },
       "digest": "dcd59ffcb24ceeb05179fa7185309a95ed4c953cde13bda77d5f720bf9aba5fc"
+    },
+    "http://hl7.org/fhir/SearchParameter/medications-date": {
+      "code": "date",
+      "type": "date",
+      "values": 14,
+      "resources": 14,
+      "digest": "134c04cf2ead6bb013c964afff78ed100511f5df75d7340ccf0dff8e2703aad1"
     },
     "http://hl7.org/fhir/SearchParameter/medications-encounter": {
       "code": "encounter",
@@ -6635,14 +7191,6 @@
       "Reason": "value type not supported for reference (ADR-001)"
     },
     {
-      "Param": "_lastUpdated",
-      "URL": "http://hl7.org/fhir/SearchParameter/Resource-lastUpdated",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Resource.meta.lastUpdated",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "_list",
       "URL": "http://hl7.org/fhir/SearchParameter/Resource-list",
       "ParamType": "special",
@@ -6688,78 +7236,6 @@
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "Condition.abatement.ofType(Age) | Condition.abatement.ofType(Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "abatement-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Condition-abatement-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Condition.abatement.ofType(dateTime) | Condition.abatement.ofType(Period)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "authored",
-      "URL": "http://hl7.org/fhir/SearchParameter/CommunicationRequest-authored",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "CommunicationRequest.authoredOn",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "authored",
-      "URL": "http://hl7.org/fhir/SearchParameter/QuestionnaireResponse-authored",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "QuestionnaireResponse.authored",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "authored",
-      "URL": "http://hl7.org/fhir/SearchParameter/RequestOrchestration-authored",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "RequestOrchestration.authoredOn",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "authored",
-      "URL": "http://hl7.org/fhir/SearchParameter/ServiceRequest-authored",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "ServiceRequest.authoredOn",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "authored-on",
-      "URL": "http://hl7.org/fhir/SearchParameter/DeviceRequest-authored-on",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "DeviceRequest.authoredOn",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "authored-on",
-      "URL": "http://hl7.org/fhir/SearchParameter/Task-authored-on",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Task.authoredOn",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "authoredon",
-      "URL": "http://hl7.org/fhir/SearchParameter/MedicationRequest-authoredon",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "MedicationRequest.authoredOn",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "birthdate",
-      "URL": "http://hl7.org/fhir/SearchParameter/individual-birthdate",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Patient.birthDate | Person.birthDate | RelatedPerson.birthDate",
       "Reason": "parameter type not implemented yet"
     },
     {
@@ -6819,14 +7295,6 @@
       "Reason": "parameter type not implemented yet"
     },
     {
-      "Param": "collected",
-      "URL": "http://hl7.org/fhir/SearchParameter/Specimen-collected",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Specimen.collection.collected.ofType(dateTime) | Specimen.collection.collected.ofType(Period)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "combo-code-value-concept",
       "URL": "http://hl7.org/fhir/SearchParameter/Observation-combo-code-value-concept",
       "ParamType": "composite",
@@ -6840,14 +7308,6 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Observation | Observation.component",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "combo-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/MedicationRequest-combo-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "MedicationRequest.dosageInstruction.timing.event | (MedicationRequest.dosageInstruction.timing.repeat.bounds.ofType(Period))",
       "Reason": "parameter type not implemented yet"
     },
     {
@@ -6915,262 +7375,6 @@
       "Reason": "parameter type not implemented yet"
     },
     {
-      "Param": "created",
-      "URL": "http://hl7.org/fhir/SearchParameter/Basic-created",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Basic.created",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "created",
-      "URL": "http://hl7.org/fhir/SearchParameter/Claim-created",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Claim.created",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "created",
-      "URL": "http://hl7.org/fhir/SearchParameter/ClaimResponse-created",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "ClaimResponse.created",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "created",
-      "URL": "http://hl7.org/fhir/SearchParameter/CoverageEligibilityRequest-created",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "CoverageEligibilityRequest.created",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "created",
-      "URL": "http://hl7.org/fhir/SearchParameter/CoverageEligibilityResponse-created",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "CoverageEligibilityResponse.created",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "created",
-      "URL": "http://hl7.org/fhir/SearchParameter/ExplanationOfBenefit-created",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "ExplanationOfBenefit.created",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "created",
-      "URL": "http://hl7.org/fhir/SearchParameter/PaymentNotice-created",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "PaymentNotice.created",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "created",
-      "URL": "http://hl7.org/fhir/SearchParameter/PaymentReconciliation-created",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "PaymentReconciliation.created",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "creation",
-      "URL": "http://hl7.org/fhir/SearchParameter/DocumentReference-creation",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "DocumentReference.content.attachment.creation",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "date",
-      "URL": "http://hl7.org/fhir/SearchParameter/ArtifactAssessment-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "ArtifactAssessment.date",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "date",
-      "URL": "http://hl7.org/fhir/SearchParameter/CanonicalResource-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "ActivityDefinition.date | ActorDefinition.date | CapabilityStatement.date | ChargeItemDefinition.date | Citation.date | CodeSystem.date | CompartmentDefinition.date | ConceptMap.date | ConditionDefinition.date | EventDefinition.date | Evidence.date | EvidenceVariable.date | ExampleScenario.date | GraphDefinition.date | ImplementationGuide.date | Library.date | Measure.date | MessageDefinition.date | NamingSystem.date | OperationDefinition.date | PlanDefinition.date | Questionnaire.date | Requirements.date | SearchParameter.date | StructureDefinition.date | StructureMap.date | SubscriptionTopic.date | TerminologyCapabilities.date | TestScript.date | ValueSet.date",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "date",
-      "URL": "http://hl7.org/fhir/SearchParameter/OrganizationAffiliation-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "OrganizationAffiliation.period",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "date",
-      "URL": "http://hl7.org/fhir/SearchParameter/PractitionerRole-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "PractitionerRole.period",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "date",
-      "URL": "http://hl7.org/fhir/SearchParameter/ResearchStudy-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "ResearchStudy.period",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Schedule-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Schedule.planningHorizon",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "date",
-      "URL": "http://hl7.org/fhir/SearchParameter/clinical-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "AdverseEvent.occurrence.ofType(dateTime) | AdverseEvent.occurrence.ofType(Period) | AdverseEvent.occurrence.ofType(Timing) | AllergyIntolerance.recordedDate | (start | requestedPeriod.start).first() | AuditEvent.recorded | CarePlan.period | ClinicalImpression.date | Composition.date | Consent.date | DiagnosticReport.effective.ofType(dateTime) | DiagnosticReport.effective.ofType(Period) | DocumentReference.date | Encounter.actualPeriod | EpisodeOfCare.period | FamilyMemberHistory.date | Flag.period | (Immunization.occurrence.ofType(dateTime)) | ImmunizationEvaluation.date | ImmunizationRecommendation.date | Invoice.date | List.date | MeasureReport.date | NutritionIntake.occurrence.ofType(dateTime) | NutritionIntake.occurrence.ofType(Period) | Observation.effective.ofType(dateTime) | Observation.effective.ofType(Period) | Observation.effective.ofType(Timing) | Observation.effective.ofType(instant) | Procedure.occurrence.ofType(dateTime) | Procedure.occurrence.ofType(Period) | Procedure.occurrence.ofType(Timing) | ResearchSubject.period | (RiskAssessment.occurrence.ofType(dateTime)) | SupplyRequest.authoredOn",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "date",
-      "URL": "http://hl7.org/fhir/SearchParameter/medications-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "MedicationAdministration.occurence.ofType(dateTime) | MedicationAdministration.occurence.ofType(Period)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "date-start",
-      "URL": "http://hl7.org/fhir/SearchParameter/Encounter-date-start",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Encounter.actualPeriod.start",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "datetime",
-      "URL": "http://hl7.org/fhir/SearchParameter/NutritionOrder-datetime",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "NutritionOrder.dateTime",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "datewritten",
-      "URL": "http://hl7.org/fhir/SearchParameter/VisionPrescription-datewritten",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "VisionPrescription.dateWritten",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "death-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Patient-death-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "(Patient.deceased.ofType(dateTime))",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "death-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Person-death-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "(Person.deceased.ofType(dateTime))",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "death-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Practitioner-death-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "(Practitioner.deceased.ofType(dateTime))",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "effective",
-      "URL": "http://hl7.org/fhir/SearchParameter/MedicationStatement-effective",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "MedicationStatement.effective.ofType(dateTime) | MedicationStatement.effective.ofType(Period)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "effective",
-      "URL": "http://hl7.org/fhir/SearchParameter/MetadataResource-effective",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "ActivityDefinition.effectivePeriod | ChargeItemDefinition.applicability.effectivePeriod | Citation.effectivePeriod | CodeSystem.effectivePeriod | ConceptMap.effectivePeriod | EventDefinition.effectivePeriod | Library.effectivePeriod | Measure.effectivePeriod | NamingSystem.effectivePeriod | PlanDefinition.effectivePeriod | Questionnaire.effectivePeriod | ValueSet.effectivePeriod",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "effective",
-      "URL": "http://hl7.org/fhir/SearchParameter/SubscriptionTopic-effective",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "SubscriptionTopic.effectivePeriod",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "end-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Encounter-end-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Encounter.actualPeriod.end",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "entered-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/ChargeItem-entered-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "ChargeItem.enteredDate",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "event-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/DeviceRequest-event-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "(DeviceRequest.occurrence.ofType(dateTime)) | (DeviceRequest.occurrence.ofType(Period))",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "expiration-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Device-expiration-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Device.expirationDate",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "expiration-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Medication-expiration-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Medication.batch.expirationDate",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "expiry",
-      "URL": "http://hl7.org/fhir/SearchParameter/Substance-expiry",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Substance.expiry",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "ext-context",
       "URL": "http://hl7.org/fhir/SearchParameter/StructureDefinition-ext-context",
       "ParamType": "composite",
@@ -7195,54 +7399,6 @@
       "Reason": "SearchParameter without expression"
     },
     {
-      "Param": "identified",
-      "URL": "http://hl7.org/fhir/SearchParameter/DetectedIssue-identified",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "DetectedIssue.identified.ofType(dateTime) | DetectedIssue.identified.ofType(Period)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "issued",
-      "URL": "http://hl7.org/fhir/SearchParameter/Contract-issued",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Contract.issued",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "issued",
-      "URL": "http://hl7.org/fhir/SearchParameter/DiagnosticReport-issued",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "DiagnosticReport.issued",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "issued",
-      "URL": "http://hl7.org/fhir/SearchParameter/ImagingSelection-issued",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "ImagingSelection.issued",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "issued",
-      "URL": "http://hl7.org/fhir/SearchParameter/TestReport-issued",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "TestReport.issued",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "last-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/AllergyIntolerance-last-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "AllergyIntolerance.lastOccurrence",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "length",
       "URL": "http://hl7.org/fhir/SearchParameter/Encounter-length",
       "ParamType": "quantity",
@@ -7259,22 +7415,6 @@
       "Reason": "parameter type not implemented yet"
     },
     {
-      "Param": "manufacture-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Device-manufacture-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Device.manufactureDate",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "modified",
-      "URL": "http://hl7.org/fhir/SearchParameter/Task-modified",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Task.lastModified",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "near",
       "URL": "http://hl7.org/fhir/SearchParameter/Location-near",
       "ParamType": "special",
@@ -7283,43 +7423,11 @@
       "Reason": "parameter type not implemented yet"
     },
     {
-      "Param": "occurrence",
-      "URL": "http://hl7.org/fhir/SearchParameter/ChargeItem-occurrence",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "ChargeItem.occurrence.ofType(dateTime) | ChargeItem.occurrence.ofType(Period) | ChargeItem.occurrence.ofType(Timing)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "occurrence",
-      "URL": "http://hl7.org/fhir/SearchParameter/CommunicationRequest-occurrence",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "CommunicationRequest.occurrence.ofType(dateTime) | CommunicationRequest.occurrence.ofType(Period)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "occurrence",
-      "URL": "http://hl7.org/fhir/SearchParameter/ServiceRequest-occurrence",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "ServiceRequest.occurrence.ofType(dateTime) | ServiceRequest.occurrence.ofType(Period) | ServiceRequest.occurrence.ofType(Timing)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "onset-age",
       "URL": "http://hl7.org/fhir/SearchParameter/Condition-onset-age",
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "Condition.onset.ofType(Age) | Condition.onset.ofType(Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "onset-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Condition-onset-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Condition.onset.ofType(dateTime) | Condition.onset.ofType(Period)",
       "Reason": "parameter type not implemented yet"
     },
     {
@@ -7339,83 +7447,11 @@
       "Reason": "SearchParameter without expression"
     },
     {
-      "Param": "payment-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/ClaimResponse-payment-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "ClaimResponse.payment.date",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "period",
-      "URL": "http://hl7.org/fhir/SearchParameter/Account-period",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Account.servicePeriod",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "period",
-      "URL": "http://hl7.org/fhir/SearchParameter/Composition-period",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Composition.event.period",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "period",
-      "URL": "http://hl7.org/fhir/SearchParameter/Consent-period",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Consent.provision.period",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "period",
-      "URL": "http://hl7.org/fhir/SearchParameter/DocumentReference-period",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "DocumentReference.period",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "period",
-      "URL": "http://hl7.org/fhir/SearchParameter/MeasureReport-period",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "MeasureReport.period",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "period",
-      "URL": "http://hl7.org/fhir/SearchParameter/NamingSystem-period",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "NamingSystem.uniqueId.period",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "period",
-      "URL": "http://hl7.org/fhir/SearchParameter/Task-period",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Task.executionPeriod",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "price-override",
       "URL": "http://hl7.org/fhir/SearchParameter/ChargeItem-price-override",
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "ChargeItem.totalPriceComponent.amount",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "primarysource-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/VerificationResult-primarysource-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "VerificationResult.primarySource.validationDate",
       "Reason": "parameter type not implemented yet"
     },
     {
@@ -7451,14 +7487,6 @@
       "Reason": "parameter type not implemented yet"
     },
     {
-      "Param": "qualification-period",
-      "URL": "http://hl7.org/fhir/SearchParameter/Practitioner-qualification-period",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Practitioner.qualification.period",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "quantity",
       "URL": "http://hl7.org/fhir/SearchParameter/ChargeItem-quantity",
       "ParamType": "quantity",
@@ -7475,52 +7503,12 @@
       "Reason": "parameter type not implemented yet"
     },
     {
-      "Param": "reaction-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Immunization-reaction-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Immunization.reaction.date",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "reason",
       "URL": "http://hl7.org/fhir/SearchParameter/ImagingStudy-reason",
       "ParamType": "token",
       "ValueType": "",
       "Expression": "",
       "Reason": "SearchParameter without expression"
-    },
-    {
-      "Param": "received",
-      "URL": "http://hl7.org/fhir/SearchParameter/Communication-received",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Communication.received",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "recorded",
-      "URL": "http://hl7.org/fhir/SearchParameter/MedicationDispense-recorded",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "MedicationDispense.recorded",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "recorded",
-      "URL": "http://hl7.org/fhir/SearchParameter/Provenance-recorded",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Provenance.recorded",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "recorded-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Condition-recorded-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Condition.recordedDate",
-      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "recruitment-actual",
@@ -7544,14 +7532,6 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "DocumentReference.relatesTo",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "requested-period",
-      "URL": "http://hl7.org/fhir/SearchParameter/Appointment-requested-period",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "requestedPeriod",
       "Reason": "parameter type not implemented yet"
     },
     {
@@ -7587,14 +7567,6 @@
       "Reason": "parameter type not implemented yet"
     },
     {
-      "Param": "sent",
-      "URL": "http://hl7.org/fhir/SearchParameter/Communication-sent",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Communication.sent",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "specification-version",
       "URL": "http://hl7.org/fhir/SearchParameter/Device-specification-version",
       "ParamType": "composite",
@@ -7608,38 +7580,6 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "DeviceDefinition.conformsTo",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "start",
-      "URL": "http://hl7.org/fhir/SearchParameter/Slot-start",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Slot.start",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "start-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Goal-start-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "(Goal.start.ofType(date))",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "started",
-      "URL": "http://hl7.org/fhir/SearchParameter/ImagingStudy-started",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "ImagingStudy.started",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "status-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/VerificationResult-status-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "VerificationResult.statusDate",
       "Reason": "parameter type not implemented yet"
     },
     {
@@ -7675,22 +7615,6 @@
       "Reason": "parameter type not implemented yet"
     },
     {
-      "Param": "target-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Goal-target-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "(Goal.target.due.ofType(date))",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "timestamp",
-      "URL": "http://hl7.org/fhir/SearchParameter/Bundle-timestamp",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Bundle.timestamp",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "totalgross",
       "URL": "http://hl7.org/fhir/SearchParameter/Invoice-totalgross",
       "ParamType": "quantity",
@@ -7707,51 +7631,11 @@
       "Reason": "parameter type not implemented yet"
     },
     {
-      "Param": "value-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Observation-value-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Observation.value.ofType(dateTime) | Observation.value.ofType(Period)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "value-quantity",
       "URL": "http://hl7.org/fhir/SearchParameter/Observation-value-quantity",
       "ParamType": "quantity",
       "ValueType": "",
       "Expression": "Observation.value.ofType(Quantity) | Observation.value.ofType(SampledData)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "verified-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Consent-verified-date",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "Consent.verification.verificationDate",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "when",
-      "URL": "http://hl7.org/fhir/SearchParameter/Provenance-when",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "(Provenance.occurred.ofType(dateTime))",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "whenhandedover",
-      "URL": "http://hl7.org/fhir/SearchParameter/MedicationDispense-whenhandedover",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "MedicationDispense.whenHandedOver",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "whenprepared",
-      "URL": "http://hl7.org/fhir/SearchParameter/MedicationDispense-whenprepared",
-      "ParamType": "date",
-      "ValueType": "",
-      "Expression": "MedicationDispense.whenPrepared",
       "Reason": "parameter type not implemented yet"
     }
   ]

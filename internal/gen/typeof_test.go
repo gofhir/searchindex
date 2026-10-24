@@ -1,6 +1,9 @@
 package gen
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // TestTypeOf: el tipo de cada ubicación sale de las StructureDefinition de
 // las tres versiones (casos a mano; los tipos son los de las páginas de cada
@@ -77,5 +80,36 @@ func TestTypeOfMatchesGeneratedLeaves(t *testing.T) {
 			}
 			t.Logf("%d leaves, %d with another type", leaves, bad)
 		})
+	}
+}
+
+// TestElementTypes: los tipos declarados de una ruta, leídos a mano de las
+// StructureDefinition de cada versión (plan 002, ronda 1 del review).
+func TestElementTypes(t *testing.T) {
+	dir := packagesDir(t)
+	for _, p := range readGenPackages(t) {
+		g := loadGen(t, dir, p)
+		for _, c := range []struct {
+			path string
+			want []string
+		}{
+			{"Patient.birthDate", []string{"date"}},
+			// Un [x] se nombra sin sufijo, como en FHIRPath.
+			{"Observation.effective", []string{"dateTime", "Period", "Timing", "instant"}},
+			{"Composition.event.period", []string{"Period"}},
+			// Un tipo complejo cambia de StructureDefinition.
+			{"Observation.code.coding", []string{"Coding"}},
+			// contentReference: Questionnaire.item.item es otro item.
+			{"Questionnaire.item.item.linkId", []string{"string"}},
+			{"Questionnaire.item.item", []string{"BackboneElement"}},
+			{"Observation.nothing", nil},
+			{"Nothing.at.all", nil},
+			// Un [x] en medio de la ruta necesita un filtro de tipo.
+			{"Observation.value.unit", nil},
+		} {
+			if got := g.ElementTypes(c.path); !slices.Equal(got, c.want) {
+				t.Errorf("%s: ElementTypes(%s) = %v, want %v", p.Core, c.path, got, c.want)
+			}
+		}
 	}
 }

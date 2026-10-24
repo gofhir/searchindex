@@ -18,12 +18,14 @@ test:
 	go test ./...
 
 # Descarga los packages oficiales (checksums fijados) y verifica que los datos
-# embebidos son idénticos a cargarlos en tiempo de ejecución.
+# embebidos son idénticos a cargarlos en tiempo de ejecución. Corre todos los
+# tests de la raíz con los packages, no una lista: un test que los necesita no
+# puede quedar sin correr (plan 002a, ronda 1 del review).
 .PHONY: check-packages gendefs
 check-packages:
 	scripts/fetch-packages.sh
 	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -run TestEmbeddedMatchesPackages -v ./definitions/
-	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -run 'TestOfficialExamples|TestGenerated' -v .
+	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -v .
 	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -v ./internal/gen/
 
 # Veredictos de HL7 de los generados (plan 001c). check-hl7 no necesita
@@ -34,7 +36,7 @@ check-packages:
 check-hl7:
 	scripts/fetch-packages.sh
 	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -v ./internal/hl7/ ./internal/verdict/
-	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -tags hl7 -count=1 -run 'TestHL7Verdicts|TestNoProfileOrAttachmentErrors' -v .
+	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -tags hl7 -count=1 -run 'TestHL7Verdicts|TestNoProfileOrAttachmentErrors|TestHL7DateForms' -v .
 
 # HL7_TIMEOUT: desde cero, con 2 JVM, el 001d midió unos 3,3 s por recurso
 # (5.312 recursos: cerca de 5 h). HL7_WORKERS: JVM simultáneas, de 1 a 2.
@@ -44,7 +46,7 @@ HL7_WORKERS ?= 2
 hl7:
 	scripts/fetch-packages.sh
 	scripts/fetch-hl7.sh
-	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages SEARCHINDEX_HL7_UPDATE=1 SEARCHINDEX_HL7_WORKERS=$(HL7_WORKERS) go test -tags hl7 -count=1 -timeout $(HL7_TIMEOUT) -run TestHL7Verdicts -v .
+	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages SEARCHINDEX_HL7_UPDATE=1 SEARCHINDEX_HL7_WORKERS=$(HL7_WORKERS) go test -tags hl7 -count=1 -timeout $(HL7_TIMEOUT) -run 'TestHL7Verdicts|TestHL7DateForms' -v .
 
 # C8 del plan 001d: las causas que quedan en testdata/hl7, las transiciones
 # respecto de la corrida base y la proyección. Sin Java; necesita la caché de

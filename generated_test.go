@@ -33,6 +33,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofhir/fhirpath"
 	"github.com/gofhir/fhirpath/types"
@@ -199,6 +200,8 @@ type expectation struct {
 	unsupported bool     // el tipo no está en la tabla: Unsupported, sin entradas
 	warning     bool     // la tabla lo da por vacío o sin tipo: una advertencia
 	invalid     string   // una forma que gen no escribe: falla el oráculo, no se adivina
+	// reasons son las advertencias de fecha esperadas, con su motivo (plan 002).
+	reasons []string
 }
 
 func entryKey(v any) string {
@@ -252,7 +255,7 @@ func (lv leaves) primitive(paramType string, v types.Value, isResource func(stri
 }
 
 func sameExpectation(a, b expectation) bool {
-	return a.unsupported == b.unsupported && a.warning == b.warning && a.invalid == b.invalid && slices.Equal(a.entries, b.entries)
+	return a.unsupported == b.unsupported && a.warning == b.warning && a.invalid == b.invalid && slices.Equal(a.entries, b.entries) && slices.Equal(a.reasons, b.reasons)
 }
 
 // expected calcula las entradas de un resultado. loc es su ubicación (de
@@ -310,6 +313,18 @@ func (lv leaves) expected(paramType string, v types.Value, loc string, isResourc
 			} else {
 				e.unsupported = true // p. ej. reference sobre un id (R5 _in)
 			}
+		case "date":
+			if !dateTypes[typ] {
+				e.unsupported = true // p. ej. string, Age o Range (R4 Procedure.performed[x])
+				break
+			}
+			r, err := oracleDate(s)
+			if err != nil {
+				e.invalid = err.Error()
+				break
+			}
+			e.reasons = append(e.reasons, oracleDateReasons(typ, s)...)
+			add(r)
 		}
 		return e
 	}
@@ -394,6 +409,8 @@ func (lv leaves) expected(paramType string, v types.Value, loc string, isResourc
 		}
 	case "uri":
 		e.unsupported = true
+	case "date":
+		lv.expectedDate(&e, typ, loc, add)
 	case "reference":
 		switch {
 		case typ == "Reference" || typ == "CodeableReference":
@@ -441,6 +458,9 @@ func actualEntries(ix searchindex.Index, code string) []string {
 	}
 	for _, r := range ix.References[code] {
 		out = append(out, entryKey(r))
+	}
+	for _, d := range ix.Dates[code] {
+		out = append(out, entryKey(d))
 	}
 	return out
 }
@@ -518,19 +538,21 @@ func TestGeneratedResources(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				expectWarn := map[string]int{} // advertencias esperadas por parámetro
-				evalErr := map[string]bool{}   // R5 «as» sobre listas
+				expectWarn := map[string]int{}         // advertencias esperadas por parámetro
+				expectReasons := map[string][]string{} // advertencias de fecha esperadas, por motivo
+				evalErr := map[string]bool{}           // R5 «as» sobre listas
 				for _, sp := range defs.SearchParameters(rt) {
 					switch sp.Type {
-					case "token", "string", "uri", "reference":
+					case "token", "string", "uri", "reference", "date":
 					default:
 						continue
 					}
 					if sp.Expression == "" {
 						continue
 					}
-					empties, asErr := checkExpected(&st, fail, e, in, lv, doc, cache, v, res, sp, extracted.Index)
+					empties, reasons, asErr := checkExpected(&st, fail, e, in, lv, doc, cache, v, res, sp, extracted.Index)
 					expectWarn[sp.Code] += empties
+					expectReasons[sp.Code] = append(expectReasons[sp.Code], reasons...)
 					st.tableWarnings += empties
 					if asErr {
 						evalErr[sp.Code] = true
@@ -540,6 +562,7 @@ func TestGeneratedResources(t *testing.T) {
 				// por la de R5 «as» sobre listas (FHIRPath N1; plan 001b H11).
 				for code, reasons := range warned {
 					empty, singleton := 0, 0
+					pending := slices.Clone(expectReasons[code])
 					for _, r := range reasons {
 						switch {
 						case evalErr[code] && strings.HasPrefix(r, "evaluation error: SingletonExpectedError"):
@@ -547,9 +570,17 @@ func TestGeneratedResources(t *testing.T) {
 							st.expectedWarnings++
 						case strings.HasSuffix(r, "produced no entries") || strings.HasPrefix(r, "the model did not resolve"):
 							empty++
+						case slices.Contains(pending, r):
+							// Una advertencia de fecha que el oráculo espera (plan 002).
+							i := slices.Index(pending, r)
+							pending = slices.Delete(pending, i, i+1)
+							st.expectedWarnings++
 						default:
 							fail("%s %s: unexpected warning %q", in.Name, code, r)
 						}
+					}
+					if len(pending) > 0 {
+						fail("%s %s: the oracle expects the warnings %q", in.Name, code, pending)
 					}
 					if empty != expectWarn[code] {
 						fail("%s %s: %d empty-value warnings, the oracle expects %d", in.Name, code, empty, expectWarn[code])
@@ -561,6 +592,11 @@ func TestGeneratedResources(t *testing.T) {
 				for code := range evalErr {
 					if len(warned[code]) == 0 {
 						fail("%s %s: the oracle expects an evaluation-error warning and there is none", in.Name, code)
+					}
+				}
+				for code, rs := range expectReasons {
+					if len(rs) > 0 && len(warned[code]) == 0 {
+						fail("%s %s: the oracle expects the warnings %q and there is none", in.Name, code, rs)
 					}
 				}
 				for code, n := range expectWarn {
@@ -591,7 +627,7 @@ func TestGeneratedResources(t *testing.T) {
 // falló por R5 «as» sobre una colección en la variante de listas (la única
 // falla de evaluación esperada).
 func checkExpected(st *generatedStats, fail func(string, ...any), e *searchindex.Extractor, in gen.Instance, lv leaves,
-	doc *fhirpath.Document, cache *fhirpath.ExpressionCache, v version, res testResolver, sp searchindex.SearchParameter, ix searchindex.Index) (int, bool) {
+	doc *fhirpath.Document, cache *fhirpath.ExpressionCache, v version, res testResolver, sp searchindex.SearchParameter, ix searchindex.Index) (int, []string, bool) {
 	n := valuesOf(ix, sp.Code)
 	st.params[sp.URL] += n
 	if n > 0 {
@@ -600,13 +636,13 @@ func checkExpected(st *generatedStats, fail func(string, ...any), e *searchindex
 			h = sha256.New()
 			st.digests[sp.URL] = h
 		}
-		b, _ := json.Marshal([]any{in.Name, ix.Tokens[sp.Code], ix.Strings[sp.Code], ix.URIs[sp.Code], ix.References[sp.Code]})
+		b, _ := json.Marshal(digestOf(in.Name, ix, sp.Code))
 		h.Write(b)
 	}
 	expr, err := cache.Get(sp.Expression)
 	if err != nil {
 		fail("%s %s: expression does not compile: %v", in.Name, sp.Code, err)
-		return 0, false
+		return 0, nil, false
 	}
 	col, err := doc.EvaluateWithOptions(expr, fhirpath.WithModel(v.model), fhirpath.WithResolver(res))
 	if err != nil {
@@ -614,12 +650,12 @@ func checkExpected(st *generatedStats, fail func(string, ...any), e *searchindex
 			if got := actualEntries(ix, sp.Code); len(got) > 0 {
 				fail("%s %s: the expression fails, but the index has %d entries", in.Name, sp.Code, len(got))
 			}
-			return 0, true
+			return 0, nil, true
 		}
 		fail("%s %s: unexpected evaluation error: %v", in.Name, sp.Code, err)
-		return 0, false
+		return 0, nil, false
 	}
-	var want []string
+	var want, reasons []string
 	empties := 0
 	for _, val := range col {
 		var x expectation
@@ -656,6 +692,7 @@ func checkExpected(st *generatedStats, fail func(string, ...any), e *searchindex
 		if x.warning {
 			empties++
 		}
+		reasons = append(reasons, x.reasons...)
 		want = append(want, x.entries...)
 	}
 	got := actualEntries(ix, sp.Code)
@@ -663,7 +700,7 @@ func checkExpected(st *generatedStats, fail func(string, ...any), e *searchindex
 	if extra, missing := multisetDiff(got, want); len(extra) > 0 || len(missing) > 0 {
 		fail("%s %s: index differs from the expected one:\n    extra   %v\n    missing %v", in.Name, sp.Code, extra, missing)
 	}
-	return empties, false
+	return empties, reasons, false
 }
 
 // checkGeneratedGolden: el dorado de los generados (testdata/golden/generated-
@@ -744,7 +781,7 @@ func checkGeneratedReach(t *testing.T, version string, defs interface {
 				continue
 			}
 			switch sp.Type {
-			case "token", "string", "uri", "reference":
+			case "token", "string", "uri", "reference", "date":
 			default:
 				continue
 			}
@@ -806,4 +843,353 @@ func generatedInstances(t testing.TB, dir string, v version) []generatedInstance
 func contentHash(b []byte) string {
 	s := sha256.Sum256(b)
 	return hex.EncodeToString(s[:])
+}
+
+// --- date (plan 002) -----------------------------------------------------
+
+// dateTypes: los tipos con semántica de fecha de la §3.1.1.4.7, copiados
+// deliberadamente de la ADR-001 (como kindOf).
+var dateTypes = map[string]bool{"date": true, "dateTime": true, "instant": true}
+
+// oracleDateForm: las formas de date, dateTime e instant, leídas aparte del
+// extractor: año, mes, día, u hora con minuto, segundo, fracción y zona
+// opcionales. Cubre lo que gen escribe y la tabla de la sustitución (plan 002
+// §11.4).
+var oracleDateForm = regexp.MustCompile(`^(\d{4})(-(\d{2})(-(\d{2})(T(\d{2})(:(\d{2})(:(\d{2})(\.\d+)?)?)?(Z|[+-]\d{2}:\d{2})?)?)?)?$`)
+
+// oracleDate es el intervalo de un valor en UTC (Extract sin zona).
+func oracleDate(s string) (searchindex.DateRange, error) {
+	r, _, err := oracleDateIn(s, time.UTC)
+	return r, err
+}
+
+// oracleDateIn es el intervalo de un valor, R4 search.html §3.1.1.4.7, con el
+// milisegundo como mayor precisión (ADR-008). Sin zona, se lee en z. Se
+// calcula con time.Date y AddDate, sin datebounds ni el lector del extractor:
+// en UTC y en un offset fijo no hay días de DST. El segundo 60 se normaliza
+// al siguiente, como lo hace time.Date.
+func oracleDateIn(s string, z *time.Location) (r searchindex.DateRange, hasZone bool, err error) {
+	m := oracleDateForm.FindStringSubmatch(s)
+	if m == nil {
+		return searchindex.DateRange{}, false, fmt.Errorf("not a date form: %q", s)
+	}
+	atoi := func(i int) int { n, _ := strconv.Atoi(m[i]); return n }
+	if m[13] != "" {
+		z, hasZone = oracleZone(m[13]), true
+	}
+	y, mo, d := atoi(1), 1, 1
+	if m[3] != "" {
+		mo = atoi(3)
+	}
+	if m[5] != "" {
+		d = atoi(5)
+	}
+	// Un día o una hora que no existe no se lee: time.Date lo normalizaría
+	// a otro (ronda 1 del review del 002b, Codex 2). El segundo 60 sí.
+	if mo < 1 || mo > 12 || d < 1 || d > time.Date(y, time.Month(mo)+1, 0, 0, 0, 0, 0, time.UTC).Day() || atoi(7) > 23 || atoi(9) > 59 || atoi(11) > 60 {
+		return searchindex.DateRange{}, false, fmt.Errorf("not a calendar date: %q", s)
+	}
+	ms := 0
+	if frac := m[12]; frac != "" {
+		// FHIRPath llega al milisegundo: la fracción se trunca a 3 dígitos.
+		ms, _ = strconv.Atoi((frac[1:] + "00")[:3])
+	}
+	start := time.Date(y, time.Month(mo), d, atoi(7), atoi(9), atoi(11), ms*int(time.Millisecond), z)
+	var end time.Time
+	p := searchindex.PrecisionYear
+	switch {
+	case m[3] == "":
+		end = start.AddDate(1, 0, 0)
+	case m[5] == "":
+		end, p = start.AddDate(0, 1, 0), searchindex.PrecisionMonth
+	case m[6] == "":
+		end, p = start.AddDate(0, 0, 1), searchindex.PrecisionDay
+	case m[8] == "":
+		end, p = start.Add(time.Hour), searchindex.PrecisionHour
+	case m[10] == "":
+		end, p = start.Add(time.Minute), searchindex.PrecisionMinute
+	case m[12] == "":
+		end, p = start.Add(time.Second), searchindex.PrecisionSecond
+	default:
+		end, p = start.Add(time.Millisecond), searchindex.PrecisionMillisecond
+	}
+	return searchindex.DateRange{Start: start.UTC(), End: end.UTC(), Precision: p}, hasZone, nil
+}
+
+// oracleDateReasons: las advertencias de un valor de tipo typ, desde la tabla
+// de la ADR-008, escrita aparte de validForm: date sin hora; dateTime sin
+// hora o con segundos; instant con segundos y zona. La hora sin zona tiene su
+// propio motivo.
+func oracleDateReasons(typ, s string) []string {
+	m := oracleDateForm.FindStringSubmatch(s)
+	if m == nil {
+		return nil
+	}
+	hasTime, seconds, zone := m[6] != "", m[10] != "", m[13] != ""
+	var invalid bool
+	switch typ {
+	case "date":
+		invalid = hasTime
+	case "instant":
+		invalid = !seconds || !zone
+	default:
+		invalid = hasTime && !seconds
+	}
+	var out []string
+	if invalid {
+		out = append(out, wantInvalidForm)
+	}
+	if hasTime && !zone {
+		out = append(out, wantNoZone)
+	}
+	return out
+}
+
+// expectedDate: Period, desde su start hasta su end; Timing, la envolvente de
+// sus event y de repeat.boundsPeriod (R4 §3.1.1.4.7; ADR-008).
+func (lv leaves) expectedDate(e *expectation, typ, loc string, add func(any)) {
+	period := func(base string) (searchindex.DateRange, bool) {
+		start, end := lv.get(base+".start"), lv.get(base+".end")
+		if start == "" && end == "" {
+			e.reasons = append(e.reasons, "Period without start or end")
+			return searchindex.DateRange{}, false
+		}
+		out := searchindex.DateRange{OpenStart: start == "", OpenEnd: end == ""}
+		// ADR-008: si un límite trae zona y el otro no, el otro se lee en ese
+		// offset.
+		startZone, endZone := time.UTC, time.UTC
+		if start != "" && end != "" {
+			_, zs, errS := oracleDateIn(start, time.UTC)
+			_, ze, errE := oracleDateIn(end, time.UTC)
+			if errS == nil && errE == nil && zs != ze {
+				if zs {
+					endZone = offsetOf(start)
+				} else {
+					startZone = offsetOf(end)
+				}
+			}
+		}
+		for _, b := range []struct {
+			loc, text string
+			zone      *time.Location
+			set       func(searchindex.DateRange)
+		}{
+			{base + ".start", start, startZone, func(r searchindex.DateRange) { out.Start = r.Start }},
+			{base + ".end", end, endZone, func(r searchindex.DateRange) { out.End = r.End }},
+		} {
+			if b.text == "" {
+				continue
+			}
+			r, _, err := oracleDateIn(b.text, b.zone)
+			if err != nil {
+				e.invalid = err.Error()
+				return searchindex.DateRange{}, false
+			}
+			e.reasons = append(e.reasons, oracleDateReasons(lv.at[b.loc].Type, b.text)...)
+			b.set(r)
+		}
+		if start != "" && end != "" && !out.Start.Before(out.End) {
+			e.reasons = append(e.reasons, "Period ends before it starts")
+			return searchindex.DateRange{}, false
+		}
+		return out, true
+	}
+	switch {
+	case dateTypes[typ]:
+		e.warning = true // una primitiva sin valor, solo con extensiones
+	case typ == "Period":
+		if r, ok := period(loc); ok {
+			add(r)
+		}
+	case typ == "Timing":
+		var ranges []searchindex.DateRange
+		seen := false
+		for _, i := range lv.indices(loc + ".event") {
+			v := lv.get(fmt.Sprintf("%s.event[%d]", loc, i))
+			if v == "" {
+				continue
+			}
+			seen = true
+			// ADR-008: un event ilegible se advierte y no impide la envolvente
+			// de los demás.
+			r, err := oracleDate(v)
+			if err != nil {
+				e.reasons = append(e.reasons, wantUnparseable)
+				continue
+			}
+			e.reasons = append(e.reasons, oracleDateReasons(lv.at[fmt.Sprintf("%s.event[%d]", loc, i)].Type, v)...)
+			ranges = append(ranges, r)
+		}
+		if lv.hasUnder(loc + ".repeat.boundsPeriod") {
+			seen = true
+			if r, ok := period(loc + ".repeat.boundsPeriod"); ok {
+				ranges = append(ranges, r)
+			}
+		}
+		if !seen {
+			e.reasons = append(e.reasons, "Timing has no absolute bounds")
+			return
+		}
+		if len(ranges) == 0 {
+			return
+		}
+		h := ranges[0]
+		for _, r := range ranges[1:] {
+			if r.OpenStart || (!h.OpenStart && r.Start.Before(h.Start)) {
+				h.Start, h.OpenStart = r.Start, r.OpenStart
+			}
+			if r.OpenEnd || (!h.OpenEnd && r.End.After(h.End)) {
+				h.End, h.OpenEnd = r.End, r.OpenEnd
+			}
+		}
+		h.Precision = searchindex.PrecisionNone
+		add(h)
+	default:
+		e.unsupported = true
+	}
+}
+
+// hasUnder: alguna hoja de la instancia está bajo prefix.
+func (lv leaves) hasUnder(prefix string) bool {
+	for _, n := range lv.nodes {
+		if n.Location == prefix || strings.HasPrefix(n.Location, prefix+".") || strings.HasPrefix(n.Location, prefix+"[") {
+			return true
+		}
+	}
+	return false
+}
+
+// TestOracleDate: el lector de fechas del oráculo, con valores calculados a
+// mano (R4 search.html §3.1.1.4.7; ADR-008).
+func TestOracleDate(t *testing.T) {
+	utc := func(y int, m time.Month, d, h, mi, s, ms int) time.Time {
+		return time.Date(y, m, d, h, mi, s, ms*int(time.Millisecond), time.UTC)
+	}
+	for _, c := range []struct {
+		in         string
+		start, end time.Time
+		p          searchindex.Precision
+	}{
+		{"2020", utc(2020, 1, 1, 0, 0, 0, 0), utc(2021, 1, 1, 0, 0, 0, 0), searchindex.PrecisionYear},
+		{"2020-12", utc(2020, 12, 1, 0, 0, 0, 0), utc(2021, 1, 1, 0, 0, 0, 0), searchindex.PrecisionMonth},
+		{"2020-01-15", utc(2020, 1, 15, 0, 0, 0, 0), utc(2020, 1, 16, 0, 0, 0, 0), searchindex.PrecisionDay},
+		{"2020-01-15T10:30:00Z", utc(2020, 1, 15, 10, 30, 0, 0), utc(2020, 1, 15, 10, 30, 1, 0), searchindex.PrecisionSecond},
+		{"2020-01-15T10:30:00.000Z", utc(2020, 1, 15, 10, 30, 0, 0), utc(2020, 1, 15, 10, 30, 0, 1), searchindex.PrecisionMillisecond},
+		{"2020-01-15T10:30:00.1234+02:00", utc(2020, 1, 15, 8, 30, 0, 123), utc(2020, 1, 15, 8, 30, 0, 124), searchindex.PrecisionMillisecond},
+		// Las formas de la sustitución (plan 002 §11.4): hora y minuto sin
+		// segundos (DESIGN §7), sin zona (en la zona de la llamada, UTC), la
+		// fracción larga y el segundo 60, que se normaliza al siguiente.
+		{"2020-01-15T10Z", utc(2020, 1, 15, 10, 0, 0, 0), utc(2020, 1, 15, 11, 0, 0, 0), searchindex.PrecisionHour},
+		{"2020-01-15T10:30-03:00", utc(2020, 1, 15, 13, 30, 0, 0), utc(2020, 1, 15, 13, 31, 0, 0), searchindex.PrecisionMinute},
+		{"2020-01-15T10:30:00", utc(2020, 1, 15, 10, 30, 0, 0), utc(2020, 1, 15, 10, 30, 1, 0), searchindex.PrecisionSecond},
+		{"2020-01-15T10:30:00.1234567891Z", utc(2020, 1, 15, 10, 30, 0, 123), utc(2020, 1, 15, 10, 30, 0, 124), searchindex.PrecisionMillisecond},
+		{"2020-12-31T23:59:60Z", utc(2021, 1, 1, 0, 0, 0, 0), utc(2021, 1, 1, 0, 0, 1, 0), searchindex.PrecisionSecond},
+	} {
+		got, err := oracleDate(c.in)
+		if err != nil || !got.Start.Equal(c.start) || !got.End.Equal(c.end) || got.Precision != c.p || got.Start.Location() != time.UTC {
+			t.Errorf("oracleDate(%q) = %s, %v; want [%s, %s) %s", c.in, show(got), err, c.start, c.end, c.p)
+		}
+	}
+	for _, bad := range []string{"x", "2020-01-15T", "2020-1-15", "2020-01T10:30:00Z"} {
+		if _, err := oracleDate(bad); err == nil {
+			t.Errorf("oracleDate(%q) should fail: it is no date form", bad)
+		}
+	}
+	// Sin zona, en la zona que se le pasa.
+	got, hasZone, err := oracleDateIn("2020-01-15T10:30:00", time.FixedZone("", 5*3600))
+	if err != nil || hasZone || !got.Start.Equal(utc(2020, 1, 15, 5, 30, 0, 0)) {
+		t.Errorf("oracleDateIn without a zone = %s, %v, %v", show(got), hasZone, err)
+	}
+}
+
+// TestOracleDateReasons: las advertencias de cada forma por tipo, desde la
+// tabla de la ADR-008: date sin hora; dateTime sin hora o con segundos;
+// instant con segundos y zona; la hora sin zona tiene su propio motivo.
+func TestOracleDateReasons(t *testing.T) {
+	for _, c := range []struct {
+		typ, in string
+		want    []string
+	}{
+		{"date", "2020", nil},
+		{"date", "2020-01-15T10:30:00Z", []string{wantInvalidForm}},
+		{"dateTime", "2020-01-15T10:30:00Z", nil},
+		{"dateTime", "2020-01-15T10Z", []string{wantInvalidForm}},
+		{"dateTime", "2020-01-15T10:30", []string{wantInvalidForm, wantNoZone}},
+		{"dateTime", "2020-01-15T10:30:00", []string{wantNoZone}},
+		{"instant", "2020-01-15", []string{wantInvalidForm}},
+		{"instant", "2020-01-15T10:30:00", []string{wantInvalidForm, wantNoZone}},
+		{"instant", "2020-01-15T10:30:00.1Z", nil},
+	} {
+		if got := oracleDateReasons(c.typ, c.in); !slices.Equal(got, c.want) {
+			t.Errorf("%s %q: %q, want %q", c.typ, c.in, got, c.want)
+		}
+	}
+}
+
+// TestOracleExpectedDate: Period y Timing en el oráculo, con hojas armadas a
+// mano. gen escribe Periods con los dos límites, así que los abiertos solo se
+// prueban aquí (y en la sustitución del 002b).
+func TestOracleExpectedDate(t *testing.T) {
+	leaf := func(loc, typ, v string) gen.Node { return gen.Node{Location: loc, Type: typ, Value: v} }
+	day := func(d int) time.Time { return time.Date(2020, 1, d, 0, 0, 0, 0, time.UTC) }
+	for _, c := range []struct {
+		name    string
+		typ     string
+		nodes   []gen.Node
+		want    []searchindex.DateRange
+		reasons []string
+	}{
+		{"closed Period", "Period", []gen.Node{leaf("X.p.start", "dateTime", "2020-01-02"), leaf("X.p.end", "dateTime", "2020-01-03")},
+			[]searchindex.DateRange{{Start: day(2), End: day(4)}}, nil},
+		{"open end", "Period", []gen.Node{leaf("X.p.start", "dateTime", "2020-01-02")},
+			[]searchindex.DateRange{{Start: day(2), OpenEnd: true}}, nil},
+		{"open start", "Period", []gen.Node{leaf("X.p.end", "dateTime", "2020-01-03")},
+			[]searchindex.DateRange{{End: day(4), OpenStart: true}}, nil},
+		{"inverted", "Period", []gen.Node{leaf("X.p.start", "dateTime", "2020-01-05"), leaf("X.p.end", "dateTime", "2020-01-03")},
+			nil, []string{"Period ends before it starts"}},
+		{"empty Period", "Period", nil, nil, []string{"Period without start or end"}},
+		{"Timing hull", "Timing", []gen.Node{leaf("X.p.event[0]", "dateTime", "2020-01-09"), leaf("X.p.repeat.boundsPeriod.start", "dateTime", "2020-01-02")},
+			[]searchindex.DateRange{{Start: day(2), OpenEnd: true}}, nil},
+		{"Timing without bounds", "Timing", []gen.Node{leaf("X.p.repeat.frequency", "positiveInt", "1")},
+			nil, []string{"Timing has no absolute bounds"}},
+		// ADR-008: el límite sin zona se lee en el offset del otro.
+		{"end without a zone", "Period", []gen.Node{leaf("X.p.start", "dateTime", "2020-01-15T10:00:00+05:00"), leaf("X.p.end", "dateTime", "2020-01-15T12:00:00")},
+			[]searchindex.DateRange{{Start: time.Date(2020, 1, 15, 5, 0, 0, 0, time.UTC), End: time.Date(2020, 1, 15, 7, 0, 1, 0, time.UTC)}}, []string{wantNoZone}},
+		{"start day without a zone", "Period", []gen.Node{leaf("X.p.start", "dateTime", "2020-01-15"), leaf("X.p.end", "dateTime", "2020-01-16T10:00:00+05:00")},
+			[]searchindex.DateRange{{Start: time.Date(2020, 1, 14, 19, 0, 0, 0, time.UTC), End: time.Date(2020, 1, 16, 5, 0, 1, 0, time.UTC)}}, nil},
+		{"bound of an invalid form", "Period", []gen.Node{leaf("X.p.start", "date", "2020-01-15T10:30:00Z"), leaf("X.p.end", "dateTime", "2020-01-16")},
+			[]searchindex.DateRange{{Start: time.Date(2020, 1, 15, 10, 30, 0, 0, time.UTC), End: day(17)}}, []string{wantInvalidForm}},
+		{"Timing with an unreadable event", "Timing", []gen.Node{leaf("X.p.event[0]", "dateTime", "2020-01-02"), leaf("X.p.event[1]", "dateTime", "x"), leaf("X.p.event[2]", "dateTime", "2020-01-05")},
+			[]searchindex.DateRange{{Start: day(2), End: day(6)}}, []string{wantUnparseable}},
+	} {
+		var e expectation
+		lv := newLeaves(c.nodes)
+		lv.expectedDate(&e, c.typ, "X.p", func(x any) { e.entries = append(e.entries, entryKey(x)) })
+		var want []string
+		for _, r := range c.want {
+			want = append(want, entryKey(r))
+		}
+		if e.invalid != "" || !slices.Equal(e.entries, want) || !slices.Equal(e.reasons, c.reasons) {
+			t.Errorf("%s: entries %v reasons %v (%s); want %v %v", c.name, e.entries, e.reasons, e.invalid, want, c.reasons)
+		}
+	}
+}
+
+// offsetOf: la zona fija del offset escrito en s, que lo trae.
+func offsetOf(s string) *time.Location {
+	return oracleZone(oracleDateForm.FindStringSubmatch(s)[13])
+}
+
+// oracleZone: «Z» o «±hh:mm» como zona fija.
+func oracleZone(zone string) *time.Location {
+	if zone == "Z" {
+		return time.UTC
+	}
+	sign := 1
+	if zone[0] == '-' {
+		sign = -1
+	}
+	h, _ := strconv.Atoi(zone[1:3])
+	mi, _ := strconv.Atoi(zone[4:6])
+	return time.FixedZone("", sign*(h*3600+mi*60))
 }

@@ -31,6 +31,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/gofhir/fhirpath"
 	"github.com/gofhir/fhirpath/types"
@@ -56,6 +57,12 @@ type uri struct {
 	Param, Value string
 }
 
+// date es un DateValue de server (plan 002 §11.2): Start y End en RFC 3339
+// con nanosegundos, en UTC; End es inclusivo.
+type date struct {
+	Param, Start, End, Precision string
+}
+
 // rawEval es la evaluación directa de la expresión con el fhirpath de server, sin
 // modelo (como la hace su Extractor), antes de cualquier regla del Extractor:
 // permite distinguir lo que pierde fhirpath de lo que pierde el Extractor.
@@ -64,6 +71,9 @@ type rawEval struct {
 	Dates  []string `json:"dates,omitempty"`  // valores que fhirpath sin modelo tipó como Date
 	Values []string `json:"values,omitempty"` // cada resultado en JSON (un primitivo, como string JSON)
 	Error  string   `json:"error,omitempty"`
+	// Expression es la que server evalúa: puede venir de
+	// hl7.fhir.uv.extensions y no ser la del package núcleo (plan 002b).
+	Expression string `json:"expression,omitempty"`
 }
 
 type line struct {
@@ -74,6 +84,7 @@ type line struct {
 	Strings      []str              `json:"strings"`
 	References   []ref              `json:"references"`
 	URIs         []uri              `json:"uris"`
+	Dates        []date             `json:"dates"`
 	Raw          map[string]rawEval `json:"raw"` // por Code
 }
 
@@ -275,13 +286,16 @@ func dump(ctx *fhircontext.Registry, ex *index.Extractor, enc *json.Encoder, nam
 		for _, u := range idx.URIs {
 			l.URIs = append(l.URIs, uri{u.ParamName, u.Value})
 		}
+		for _, d := range idx.Dates {
+			l.Dates = append(l.Dates, date{d.ParamName, d.DateStart.UTC().Format(time.RFC3339Nano), d.DateEnd.UTC().Format(time.RFC3339Nano), string(d.Precision)})
+		}
 	}
 	l.Raw = map[string]rawEval{}
 	for _, sp := range ctx.SearchParameters(resourceType) {
 		if sp.Expression == "" {
 			continue
 		}
-		var r rawEval
+		r := rawEval{Expression: sp.Expression}
 		if expr, err := fhirpath.Compile(sp.Expression); err != nil {
 			r.Error = err.Error()
 		} else if col, err := expr.EvaluateWithOptions(raw, fhirpath.WithResolver(proxy{})); err != nil {

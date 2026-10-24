@@ -100,10 +100,10 @@ func New(cfg Config) (*Extractor, error) {
 // otro problema queda en Result.Warnings (del dato) o en Unsupported (de la
 // definición).
 //
-// loc es la zona en que se leen las fechas sin zona horaria (la del tenant);
-// la usan los parámetros de fecha (incremento 002).
+// loc es la zona en que se leen las fechas sin zona horaria (la del tenant).
+// Si es nil, se usa UTC: un llamador que olvide pasar la zona del tenant indexa
+// los días en UTC (plan 002 §6).
 func (x *Extractor) Extract(resourceType string, resource []byte, loc *time.Location) (Result, error) {
-	_ = loc
 	// json.html: el recurso es un único objeto JSON; fhirpath acepta texto
 	// después del objeto, así que se valida antes.
 	if !json.Valid(resource) {
@@ -123,14 +123,14 @@ func (x *Extractor) Extract(resourceType string, resource []byte, loc *time.Loca
 
 	var res Result
 	for _, sp := range x.defs.SearchParameters(resourceType) {
-		x.extractParam(doc, sp, &res)
+		x.extractParam(doc, sp, loc, &res)
 	}
 	return res, nil
 }
 
-func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, res *Result) {
+func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, loc *time.Location, res *Result) {
 	switch sp.Type {
-	case paramToken, paramString, paramURI, paramReference:
+	case paramToken, paramString, paramURI, paramReference, paramDate:
 	default:
 		x.unsupport(sp, "", "parameter type not implemented yet")
 		return
@@ -166,6 +166,15 @@ func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, res
 			out = x.uri(v, func(u string) { res.Index.addURI(sp.Code, u) })
 		case paramReference:
 			out, reason = x.ref(v, func(r Reference) { res.Index.addReference(sp.Code, r) })
+		case paramDate:
+			value := rawValue(v)
+			out = x.date(v, dateSink{
+				loc: loc,
+				add: func(d DateRange) { res.Index.addDate(sp.Code, d) },
+				warn: func(reason string) {
+					res.Warnings = append(res.Warnings, Warning{Param: sp.Code, Expression: sp.Expression, Reason: reason, Value: value})
+				},
+			})
 		}
 		switch out {
 		case unsupported:
@@ -242,6 +251,13 @@ func (ix *Index) addURI(code, u string) {
 		ix.URIs = map[string][]string{}
 	}
 	ix.URIs[code] = append(ix.URIs[code], u)
+}
+
+func (ix *Index) addDate(code string, d DateRange) {
+	if ix.Dates == nil {
+		ix.Dates = map[string][]DateRange{}
+	}
+	ix.Dates[code] = append(ix.Dates[code], d)
 }
 
 func (ix *Index) addReference(code string, r Reference) {

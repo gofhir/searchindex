@@ -50,6 +50,9 @@ type rawEval struct {
 	Dates  []string `json:"dates"`
 	Values []string `json:"values"`
 	Error  string   `json:"error"`
+	// Expression: la que server evaluó (plan 002b); puede no ser la del
+	// package núcleo.
+	Expression string `json:"expression"`
 }
 
 type oldLine struct {
@@ -60,6 +63,7 @@ type oldLine struct {
 	Strings      []oldString
 	References   []oldRef
 	URIs         []struct{ Param, Value string }
+	Dates        []oldDate          `json:"dates"`
 	Raw          map[string]rawEval `json:"raw"`
 }
 
@@ -133,6 +137,12 @@ type cmpCtx struct {
 	// isType: los tipos del modelo de la versión. Nil: cualquier nombre en
 	// minúscula es un primitivo.
 	isType func(string) bool
+	// unsupportedType: searchindex reportó en Unsupported un valor de ese
+	// tipo para el parámetro. Nil en los tests unitarios que no lo usan.
+	unsupportedType func(valueType string) bool
+	// modelStrings: cuántas veces da la expresión cada texto que el modelo
+	// de la versión tipa string (modelStringsOf). Nil: ninguno.
+	modelStrings func() map[string]int
 }
 
 func TestDiffAgainstServerExtractor(t *testing.T) {
@@ -206,13 +216,13 @@ func TestDiffAgainstServerExtractor(t *testing.T) {
 					}
 					for _, sp := range defs.SearchParameters(ex.resourceType) {
 						switch sp.Type {
-						case "token", "string", "uri", "reference":
+						case "token", "string", "uri", "reference", "date":
 						default:
 							notCompared[sp.Type]++
 							continue
 						}
 						compared[sp.Type]++
-						compareParam(cmpCtx{d: d, where: ex.name + " " + sp.Code, sp: sp, raw: o.Raw[sp.Code], res: ex.raw, isResource: v.model.IsResource, contactSystem: contact, isType: knownType(v.model)}, e, o, res.Index)
+						compareParam(cmpCtx{d: d, where: ex.name + " " + sp.Code, sp: sp, raw: o.Raw[sp.Code], res: ex.raw, isResource: v.model.IsResource, contactSystem: contact, isType: knownType(v.model), unsupportedType: func(t string) bool { return unsupportedFor(e, sp.URL, t) }, modelStrings: func() map[string]int { return modelStringsOf(v.model, ex.raw, sp.Expression) }}, e, o, res.Index)
 					}
 				}
 				logDiff(t, v.name+" "+src.name, d, compared, notCompared)
@@ -250,6 +260,8 @@ func compareParam(c cmpCtx, e *searchindex.Extractor, o oldLine, ix searchindex.
 		compareURIs(c, o, ix.URIs[code])
 	case "reference":
 		compareReferences(c, filter(o.References, func(x oldRef) bool { return x.Param == code }), ix.References[code])
+	case "date":
+		compareDates(c, filter(o.Dates, func(x oldDate) bool { return x.Param == code }), ix.Dates[code])
 	}
 }
 

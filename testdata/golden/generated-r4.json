@@ -1,6 +1,6 @@
 {
   "instances": 1575,
-  "ambiguous": 338,
+  "ambiguous": 1867,
   "params": {
     "http://hl7.org/fhir/SearchParameter/Account-identifier": {
       "values": 23,
@@ -17,6 +17,10 @@
     "http://hl7.org/fhir/SearchParameter/Account-patient": {
       "values": 8,
       "digest": "d873282666636459d6819a816c78e314be532376aa4c9b85f41e3f7712e5fede"
+    },
+    "http://hl7.org/fhir/SearchParameter/Account-period": {
+      "values": 6,
+      "digest": "f8c996b2d5598fe84579dd13e4cb50684a16e9a04eb8c407bee7fdf43a611f5c"
     },
     "http://hl7.org/fhir/SearchParameter/Account-status": {
       "values": 6,
@@ -42,6 +46,10 @@
       "values": 29,
       "digest": "59e8a4956bb51cebaec90337a0cf3958d0cad1d91c4d7192543bb3f8116465b8"
     },
+    "http://hl7.org/fhir/SearchParameter/ActivityDefinition-date": {
+      "values": 10,
+      "digest": "6b807696a220ede5438ea34f82e1f367c222c5b6beba4dbe289d26fe1c628a7a"
+    },
     "http://hl7.org/fhir/SearchParameter/ActivityDefinition-depends-on": {
       "values": 13,
       "digest": "70bcedb386edcfea31deaf7b48e12e768b123a26649c95a4be69db34795ddf23"
@@ -53,6 +61,10 @@
     "http://hl7.org/fhir/SearchParameter/ActivityDefinition-description": {
       "values": 10,
       "digest": "bd1f6deb3a7e09716ba647e7c4cf58ea6c8dbb429f446cea08520c829155edb5"
+    },
+    "http://hl7.org/fhir/SearchParameter/ActivityDefinition-effective": {
+      "values": 10,
+      "digest": "d175b3e28abe814df6eff76645dfd9f0604acaaada9a410cb349dcf12299ea71"
     },
     "http://hl7.org/fhir/SearchParameter/ActivityDefinition-identifier": {
       "values": 29,
@@ -106,6 +118,10 @@
       "values": 26,
       "digest": "a2d914597a7c5df60af8470b8f6f3531a3f8ada4ac79e38e983cd6fe871376ef"
     },
+    "http://hl7.org/fhir/SearchParameter/AdverseEvent-date": {
+      "values": 10,
+      "digest": "70aad1a27623a14cf45d8f28f5fc00c8b6e9657142e9e13867384340c3963fa9"
+    },
     "http://hl7.org/fhir/SearchParameter/AdverseEvent-event": {
       "values": 11,
       "digest": "56fbac5b36ae80eb7cae78000a6ef8e786820d52b7db68e809d0e635ec3ad4e6"
@@ -158,9 +174,17 @@
       "values": 11,
       "digest": "65c4846d4fe36f4d109ac4894919a35e4576c1d5bf42074022d9c7c725cb6c71"
     },
+    "http://hl7.org/fhir/SearchParameter/AllergyIntolerance-last-date": {
+      "values": 11,
+      "digest": "ac7bca33476d48cb01ec7df66e8a9d84992c04dc99e251ba85e8a0a873705385"
+    },
     "http://hl7.org/fhir/SearchParameter/AllergyIntolerance-manifestation": {
       "values": 19,
       "digest": "d089221a9225b2cab56510627214e42cf34428d8f390f314e1b810703276374d"
+    },
+    "http://hl7.org/fhir/SearchParameter/AllergyIntolerance-onset": {
+      "values": 15,
+      "digest": "0809d3971a15a01695f5d19c585fcdf1636f625c509705278a6d1ecfa92c235d"
     },
     "http://hl7.org/fhir/SearchParameter/AllergyIntolerance-recorder": {
       "values": 11,
@@ -189,6 +213,10 @@
     "http://hl7.org/fhir/SearchParameter/Appointment-based-on": {
       "values": 29,
       "digest": "edd5fe2bbf8a921650ab41011ea764a7dfb7daba1f4b58f9a34dec6eeb2749ba"
+    },
+    "http://hl7.org/fhir/SearchParameter/Appointment-date": {
+      "values": 10,
+      "digest": "860097afd9bfba4d1d59bb3a981812bd24441ddc83d0b040705631ece312c2cc"
     },
     "http://hl7.org/fhir/SearchParameter/Appointment-identifier": {
       "values": 29,
@@ -294,6 +322,10 @@
       "values": 43,
       "digest": "cdcddaaa466fa066609bb59d4bb32ce67be984e3d7e64a9513e5e37e3dfb1300"
     },
+    "http://hl7.org/fhir/SearchParameter/AuditEvent-date": {
+      "values": 24,
+      "digest": "e10aa7fa34e859fec82ff85f20e3807a3c014a61e0074affdb71009586b3fe13"
+    },
     "http://hl7.org/fhir/SearchParameter/AuditEvent-entity": {
       "values": 43,
       "digest": "e550835d63430c91fbe774e312b5ca54a04cd3189fdc03b6df801d8615fb8889"
@@ -346,6 +378,10 @@
       "values": 23,
       "digest": "c0087ef3dda07a4f09bb0fc4275e7f5141f00cd0e5246b590e04dbb9ef59bf9f"
     },
+    "http://hl7.org/fhir/SearchParameter/Basic-created": {
+      "values": 23,
+      "digest": "85c4f5bb766061bc227a457785692db1fef4cf31a96e98597d594825e7a1bc97"
+    },
     "http://hl7.org/fhir/SearchParameter/Basic-identifier": {
       "values": 42,
       "digest": "71766c29f57c1f8146ab9a28b330ea52c08623a07f6fddd91689314acd53dcb2"
@@ -377,6 +413,10 @@
     "http://hl7.org/fhir/SearchParameter/Bundle-identifier": {
       "values": 9,
       "digest": "5abb97ee16d3616ec6ead9b73d1d3eb27daa2e3a100b68151ceadab7438ed088"
+    },
+    "http://hl7.org/fhir/SearchParameter/Bundle-timestamp": {
+      "values": 9,
+      "digest": "1fbb6df85524d0dd985b608ae8cb40aa2ff0c98d291d4b7582aef6fe75cb0d7d"
     },
     "http://hl7.org/fhir/SearchParameter/Bundle-type": {
       "values": 9,
@@ -421,6 +461,10 @@
     "http://hl7.org/fhir/SearchParameter/CarePlan-activity-code": {
       "values": 53,
       "digest": "8241cb115de8891f1499b40e41e8811fc74ef3011fedbbcbb06e26b8bdd5ac6e"
+    },
+    "http://hl7.org/fhir/SearchParameter/CarePlan-activity-date": {
+      "values": 32,
+      "digest": "00e25c18c571af5bb3703e38483ca54bd64ac877cad56512acc4d698ae873959"
     },
     "http://hl7.org/fhir/SearchParameter/CarePlan-activity-reference": {
       "values": 33,
@@ -514,6 +558,10 @@
       "values": 13,
       "digest": "2c6b2f6295c3209ba8b0496d936286bb0712671d960a0fd7987bc885df408ccb"
     },
+    "http://hl7.org/fhir/SearchParameter/ChargeItem-entered-date": {
+      "values": 13,
+      "digest": "bb4d01c6619cba7fc97249cfeb54ef1401ba8fc2561b79b22117588283d66005"
+    },
     "http://hl7.org/fhir/SearchParameter/ChargeItem-enterer": {
       "values": 13,
       "digest": "c37582bcf7469046599b7611fd58d99a7a81277acdf89214aa986646b9491025"
@@ -521,6 +569,10 @@
     "http://hl7.org/fhir/SearchParameter/ChargeItem-identifier": {
       "values": 31,
       "digest": "30954ba06f18cb7f30ce4ab385d1f93299e9dab363511ddbae2aec502b77a323"
+    },
+    "http://hl7.org/fhir/SearchParameter/ChargeItem-occurrence": {
+      "values": 13,
+      "digest": "e9abe2de8a0f30e2675504ea094d0451afda4d7547e06c42ea600ce84e8c62eb"
     },
     "http://hl7.org/fhir/SearchParameter/ChargeItem-patient": {
       "values": 8,
@@ -558,9 +610,17 @@
       "values": 26,
       "digest": "496ee1790351ab8a2edd3942c71c4aa0b0fd965840404e40f2857d3e8da77d85"
     },
+    "http://hl7.org/fhir/SearchParameter/ChargeItemDefinition-date": {
+      "values": 8,
+      "digest": "9033343238546b27ba8abb7c8133a0d3cacdcb06db45ed1e611d913c0f024051"
+    },
     "http://hl7.org/fhir/SearchParameter/ChargeItemDefinition-description": {
       "values": 8,
       "digest": "cf1afdfaa7732a055d62a1b7c96cc2b6d2fcb8032697f16e6409f90c3c5f0f8b"
+    },
+    "http://hl7.org/fhir/SearchParameter/ChargeItemDefinition-effective": {
+      "values": 8,
+      "digest": "daa732bb0d8ec33c8b019b3d4d3aacddd923e54502a7b22b39fe7c222b160c8e"
     },
     "http://hl7.org/fhir/SearchParameter/ChargeItemDefinition-identifier": {
       "values": 25,
@@ -593,6 +653,10 @@
     "http://hl7.org/fhir/SearchParameter/Claim-care-team": {
       "values": 23,
       "digest": "01b050f7fb1e17dee7edf85fc5e559cfe02635aedb868380b653fc88d6ba647e"
+    },
+    "http://hl7.org/fhir/SearchParameter/Claim-created": {
+      "values": 13,
+      "digest": "8c971f39f85b79e3f507fb20fcfd6fdbb156e86e0ccc444dfac90a7ccbd5895a"
     },
     "http://hl7.org/fhir/SearchParameter/Claim-detail-udi": {
       "values": 32,
@@ -654,6 +718,10 @@
       "values": 13,
       "digest": "0f74fa0f8fba72544c2cdcccf7ab50af9d6eea6c81e2a5a6475502fb2dc4217b"
     },
+    "http://hl7.org/fhir/SearchParameter/ClaimResponse-created": {
+      "values": 9,
+      "digest": "0039087cd8a2eded8d2950e9ca442c9471a600202c382b2c33b4817ad4d97705"
+    },
     "http://hl7.org/fhir/SearchParameter/ClaimResponse-disposition": {
       "values": 9,
       "digest": "de862aec427cbbfdf3f52da336d9c4a34878d64603ce2c0190184efeb3663dc2"
@@ -673,6 +741,10 @@
     "http://hl7.org/fhir/SearchParameter/ClaimResponse-patient": {
       "values": 9,
       "digest": "92d2e0c894c470e944c6ee61a96bcdc5168b4e9fb210174446cad6a6e1111734"
+    },
+    "http://hl7.org/fhir/SearchParameter/ClaimResponse-payment-date": {
+      "values": 9,
+      "digest": "b4443189d99ada9b5f90ba3e0a678e0f6214770e76580a78982d4396fcda2eb6"
     },
     "http://hl7.org/fhir/SearchParameter/ClaimResponse-request": {
       "values": 9,
@@ -790,6 +862,10 @@
       "values": 8,
       "digest": "ff0315fbb89c27eaa36d0601c5548cfe344b9acb5c6ec1d2c458b20da44ab509"
     },
+    "http://hl7.org/fhir/SearchParameter/Communication-received": {
+      "values": 12,
+      "digest": "d1a2fd447f0217e31ccef190172cad4c706a0cdf221c26d764a9bba737d70e12"
+    },
     "http://hl7.org/fhir/SearchParameter/Communication-recipient": {
       "values": 31,
       "digest": "8cf746bd9aad98158adb9b2b49fdc48965127d91d0c822b7d7bc1c2175407216"
@@ -798,6 +874,10 @@
       "values": 12,
       "digest": "b31396c790c3385ca3f9111f770f3289ffdefc8aea055e4872024fc28e778316"
     },
+    "http://hl7.org/fhir/SearchParameter/Communication-sent": {
+      "values": 12,
+      "digest": "d1a2fd447f0217e31ccef190172cad4c706a0cdf221c26d764a9bba737d70e12"
+    },
     "http://hl7.org/fhir/SearchParameter/Communication-status": {
       "values": 12,
       "digest": "90fb92345bba2b9e3fd1ddefb3870010e5d1f3ceea814b81cc673ca06c693755"
@@ -805,6 +885,10 @@
     "http://hl7.org/fhir/SearchParameter/Communication-subject": {
       "values": 12,
       "digest": "a7696e5b2c7cbba41838ccc2fe287c5e79fd06cd64a4ca8f34078f9fa5f2bfba"
+    },
+    "http://hl7.org/fhir/SearchParameter/CommunicationRequest-authored": {
+      "values": 12,
+      "digest": "769fd338576457b1c29534c69e9350a84f28cdf50f76d8cf7bb1c34304ea54ef"
     },
     "http://hl7.org/fhir/SearchParameter/CommunicationRequest-based-on": {
       "values": 31,
@@ -829,6 +913,10 @@
     "http://hl7.org/fhir/SearchParameter/CommunicationRequest-medium": {
       "values": 17,
       "digest": "638d36d684cc06c3eb4d6e38ce9a53ad64ea0c7160a95448b30194335c803760"
+    },
+    "http://hl7.org/fhir/SearchParameter/CommunicationRequest-occurrence": {
+      "values": 11,
+      "digest": "ce2bcce5d49bf265651e2a43fd4fec01dafdfcaa53cd500c4c3e3e1441405cf9"
     },
     "http://hl7.org/fhir/SearchParameter/CommunicationRequest-patient": {
       "values": 9,
@@ -893,6 +981,10 @@
     "http://hl7.org/fhir/SearchParameter/Composition-entry": {
       "values": 43,
       "digest": "cfb113df767db68f898b5b15f7c3f963995a1f2fb91f99513765710e80d5d55e"
+    },
+    "http://hl7.org/fhir/SearchParameter/Composition-period": {
+      "values": 43,
+      "digest": "b2e44a2a4068cc54d04626f16ae11e229fe7698a072b3c0ac40e138bb7169871"
     },
     "http://hl7.org/fhir/SearchParameter/Composition-related-id": {
       "values": 42,
@@ -962,6 +1054,10 @@
       "values": 6,
       "digest": "54b7b33c75af1edf5e7f32836d490f9e02f2d5f9c035bc1dbe7f9cb618088279"
     },
+    "http://hl7.org/fhir/SearchParameter/Condition-abatement-date": {
+      "values": 8,
+      "digest": "fa89e9c2eb9c2d17df3eeb055daf7988a080c847fb944335b9407be72ad12271"
+    },
     "http://hl7.org/fhir/SearchParameter/Condition-abatement-string": {
       "values": 1,
       "digest": "c5f8be278d223498e5fd11dd95f4ed97d38f8c53fa4adfb89ab7a8600e86cd95"
@@ -994,9 +1090,17 @@
       "values": 30,
       "digest": "c433bf29976c90a8d1eb9a92e6256a8279ffff6bb194cbf534c4c44a27c0151c"
     },
+    "http://hl7.org/fhir/SearchParameter/Condition-onset-date": {
+      "values": 8,
+      "digest": "fa89e9c2eb9c2d17df3eeb055daf7988a080c847fb944335b9407be72ad12271"
+    },
     "http://hl7.org/fhir/SearchParameter/Condition-onset-info": {
       "values": 1,
       "digest": "c0ee384d676b3f2cf43d2431823bcf37fb00b8dd8468587184864a0c5040542b"
+    },
+    "http://hl7.org/fhir/SearchParameter/Condition-recorded-date": {
+      "values": 11,
+      "digest": "5a317a1a46e0ecbd04451d71e9f55386558fb68e5385fc2c36159e1a84c87069"
     },
     "http://hl7.org/fhir/SearchParameter/Condition-severity": {
       "values": 12,
@@ -1038,6 +1142,10 @@
       "values": 43,
       "digest": "40e546e11d9d87c5f1174eb9996b118f2db531d7231df082c931e570c3b4f74d"
     },
+    "http://hl7.org/fhir/SearchParameter/Consent-period": {
+      "values": 24,
+      "digest": "d332891f313e713b76d81bdaade3b9764169cba0ae3e666384d8612c1301fdaa"
+    },
     "http://hl7.org/fhir/SearchParameter/Consent-purpose": {
       "values": 43,
       "digest": "88aaae92281fcbde276cd1a6a74e7c289a67c292af0fbb8709099ccb5757b610"
@@ -1073,6 +1181,10 @@
     "http://hl7.org/fhir/SearchParameter/Contract-instantiates": {
       "values": 35,
       "digest": "43616be07a51cf78291d73b7eff7922bc67721fe7291a0c173e8374eb6571fa6"
+    },
+    "http://hl7.org/fhir/SearchParameter/Contract-issued": {
+      "values": 35,
+      "digest": "84e938566c7b1a3149e82f36a2ec8d1cf4ee32d6ee5e88937d6b70ed7dcefc0a"
     },
     "http://hl7.org/fhir/SearchParameter/Contract-patient": {
       "values": 1,
@@ -1138,6 +1250,10 @@
       "values": 8,
       "digest": "39db20caf40e4fbba8a8e7db1d24c6a741893aaf69dcbcf7d4ebb50326072f35"
     },
+    "http://hl7.org/fhir/SearchParameter/CoverageEligibilityRequest-created": {
+      "values": 10,
+      "digest": "f61c0edb2705fbf53c199506982338ba342259c804607a1855e5fd3c07d672f8"
+    },
     "http://hl7.org/fhir/SearchParameter/CoverageEligibilityRequest-enterer": {
       "values": 10,
       "digest": "ac1753115f7f1f13c59296766e34096deebe5ce28242af39f71e903aebdc6a23"
@@ -1161,6 +1277,10 @@
     "http://hl7.org/fhir/SearchParameter/CoverageEligibilityRequest-status": {
       "values": 10,
       "digest": "aaaf7ab4620d5663c1ac888b1a23d9794e46e8a3d7c3c56a3c41e80861b8a480"
+    },
+    "http://hl7.org/fhir/SearchParameter/CoverageEligibilityResponse-created": {
+      "values": 9,
+      "digest": "526aa6167dfc54aa87ea151955965f4c0b1e05a0e44f80eecba33610b25498d9"
     },
     "http://hl7.org/fhir/SearchParameter/CoverageEligibilityResponse-disposition": {
       "values": 9,
@@ -1201,6 +1321,10 @@
     "http://hl7.org/fhir/SearchParameter/DetectedIssue-code": {
       "values": 7,
       "digest": "9b7c5c618329b79ab46e7bcd53636d19485598aafc4b3d874494771e236b9889"
+    },
+    "http://hl7.org/fhir/SearchParameter/DetectedIssue-identified": {
+      "values": 7,
+      "digest": "8fcbeed03b0de787deb53d4edf713a2148747c0d21976f1a7c46115a4b03e781"
     },
     "http://hl7.org/fhir/SearchParameter/DetectedIssue-implicated": {
       "values": 26,
@@ -1286,6 +1410,10 @@
       "values": 6,
       "digest": "ac484b799e68832370d605e99ec72d6b19e58413746b5a201c318b23b281be9e"
     },
+    "http://hl7.org/fhir/SearchParameter/DeviceRequest-authored-on": {
+      "values": 14,
+      "digest": "071174bb145c534d3c4bf4d9984b8bae4dfb25e4f81dc626ca3234640ab9aa15"
+    },
     "http://hl7.org/fhir/SearchParameter/DeviceRequest-based-on": {
       "values": 33,
       "digest": "a54f6f11b9bb439cb10d2feca4d28b88ed878e80a7d74f4dbafe61f5c5dc7d04"
@@ -1293,6 +1421,10 @@
     "http://hl7.org/fhir/SearchParameter/DeviceRequest-device": {
       "values": 13,
       "digest": "c14280f4b354b6e4e082ffdcf2e9da94b564b635eac9a36e23b69f1b41ff735a"
+    },
+    "http://hl7.org/fhir/SearchParameter/DeviceRequest-event-date": {
+      "values": 13,
+      "digest": "7530744160010a692cff6a530499a6c637ed5fe554dac13298249d3bd23434b4"
     },
     "http://hl7.org/fhir/SearchParameter/DeviceRequest-group-identifier": {
       "values": 14,
@@ -1358,6 +1490,10 @@
       "values": 43,
       "digest": "54531ff8863ff324c3002d1917904c7691ff43182563af5bcd1f7abded880f25"
     },
+    "http://hl7.org/fhir/SearchParameter/DiagnosticReport-issued": {
+      "values": 8,
+      "digest": "ba8421a3d987ddfb9d0fb9fe5cdda1a5be6d67122b66fc409b69f71fc65166f1"
+    },
     "http://hl7.org/fhir/SearchParameter/DiagnosticReport-media": {
       "values": 25,
       "digest": "6b3a43f514d1ea35227a46bcb095c459eb1336ca30b58aeb11377107fda8edf1"
@@ -1389,6 +1525,10 @@
     "http://hl7.org/fhir/SearchParameter/DocumentManifest-author": {
       "values": 42,
       "digest": "87a69ee08938e2120337b290662f5948f86a783dc1122c1c7f5e771ae40d351e"
+    },
+    "http://hl7.org/fhir/SearchParameter/DocumentManifest-created": {
+      "values": 23,
+      "digest": "32cf0ab73b1911cc326ddc85810dc8cdbd71db58da28c83918850ec9a818de8a"
     },
     "http://hl7.org/fhir/SearchParameter/DocumentManifest-description": {
       "values": 23,
@@ -1442,6 +1582,10 @@
       "values": 7,
       "digest": "23758059ff4ff3afce4c5549636ab9555665dcaf38f313e8f713bf7c07639a09"
     },
+    "http://hl7.org/fhir/SearchParameter/DocumentReference-date": {
+      "values": 7,
+      "digest": "3e1408654f0b498d405dcf22447dcb2d835f2ee0f9084c94d90f03091a576910"
+    },
     "http://hl7.org/fhir/SearchParameter/DocumentReference-description": {
       "values": 7,
       "digest": "afb9eacb31b2224754a84256a2163921858dd47f7b06e436fd68834040dbaa0b"
@@ -1465,6 +1609,10 @@
     "http://hl7.org/fhir/SearchParameter/DocumentReference-location": {
       "values": 26,
       "digest": "55bd0d68e2e3bf22ba1785b90b0a27f8afe30841f581b1a5d4472dba7ae93e8e"
+    },
+    "http://hl7.org/fhir/SearchParameter/DocumentReference-period": {
+      "values": 7,
+      "digest": "a8b64d035180eead067a4e7c462dda95f5fd80155c1ca5f5d250fa63466f2209"
     },
     "http://hl7.org/fhir/SearchParameter/DocumentReference-related": {
       "values": 26,
@@ -1502,9 +1650,17 @@
       "values": 28,
       "digest": "f6768354d1061541f23e9a0143f98044c0256af9bc20b0113362b1bf33a1ebdc"
     },
+    "http://hl7.org/fhir/SearchParameter/EffectEvidenceSynthesis-date": {
+      "values": 10,
+      "digest": "3054d7fc4c940da4d3426603c1bcd0fc17d2b46607f4daca1c4c698e8dfe8479"
+    },
     "http://hl7.org/fhir/SearchParameter/EffectEvidenceSynthesis-description": {
       "values": 10,
       "digest": "fe01ba66b4bc99b7bb5dfcaf2d3ac73b9fa79e933d4edea7bcb5558d7e28f812"
+    },
+    "http://hl7.org/fhir/SearchParameter/EffectEvidenceSynthesis-effective": {
+      "values": 10,
+      "digest": "396aa94ef4f0e272ac79adabd18246e750527288b07044cae853006d92cffa0a"
     },
     "http://hl7.org/fhir/SearchParameter/EffectEvidenceSynthesis-identifier": {
       "values": 27,
@@ -1565,6 +1721,10 @@
     "http://hl7.org/fhir/SearchParameter/Encounter-location": {
       "values": 21,
       "digest": "d9459135ed1495fa0d4596f27c722005a4c4520c6819608ff3ad848991315993"
+    },
+    "http://hl7.org/fhir/SearchParameter/Encounter-location-period": {
+      "values": 21,
+      "digest": "d26782dc30f5a66c2f266c04c623153985068c1f629a6046dd0f2ed66d3b32cd"
     },
     "http://hl7.org/fhir/SearchParameter/Encounter-part-of": {
       "values": 6,
@@ -1690,6 +1850,10 @@
       "values": 26,
       "digest": "475e87d5a8e6d6891f69491733790f890e384c232a95869e3a54138289640594"
     },
+    "http://hl7.org/fhir/SearchParameter/EventDefinition-date": {
+      "values": 7,
+      "digest": "e2a24c05b8aa74a9c4b3677d62c5a1c1df729c32db49be118963380deb09b756"
+    },
     "http://hl7.org/fhir/SearchParameter/EventDefinition-depends-on": {
       "values": 2,
       "digest": "e756907192fd5072b1995ab23aae2fd6a9cf38ea88309a20f6f864d9f7594da2"
@@ -1701,6 +1865,10 @@
     "http://hl7.org/fhir/SearchParameter/EventDefinition-description": {
       "values": 7,
       "digest": "63584eb87280ba747b1cdcc57e027f3182b0f8e8bd4eed1dc22a4c39c984ee0d"
+    },
+    "http://hl7.org/fhir/SearchParameter/EventDefinition-effective": {
+      "values": 7,
+      "digest": "df2313c988322dd71f72badbda1d0c72f6dcb956adb6ef60950b5564010111f4"
     },
     "http://hl7.org/fhir/SearchParameter/EventDefinition-identifier": {
       "values": 26,
@@ -1758,6 +1926,10 @@
       "values": 28,
       "digest": "35eff75e3b6ff20de194ed4320b33a4ee47394ad245e467a292ea24e640e5de7"
     },
+    "http://hl7.org/fhir/SearchParameter/Evidence-date": {
+      "values": 10,
+      "digest": "7308b99053aa332983d30d8c173b1ef549686f9b91fa61f1d440030e6191c25c"
+    },
     "http://hl7.org/fhir/SearchParameter/Evidence-depends-on": {
       "values": 2,
       "digest": "5d77766c638e88f0bff7b4f92f7e3490bd77204344722186e08edf28e83e00de"
@@ -1769,6 +1941,10 @@
     "http://hl7.org/fhir/SearchParameter/Evidence-description": {
       "values": 10,
       "digest": "bc857bb4d36e472e738b739737545f150fcdfa67c8443977b9cd56333555e397"
+    },
+    "http://hl7.org/fhir/SearchParameter/Evidence-effective": {
+      "values": 10,
+      "digest": "7cc0f4ce9c103e4f6c652e4c9d10b287680a352fd0caebdd44be3f05ac1d783a"
     },
     "http://hl7.org/fhir/SearchParameter/Evidence-identifier": {
       "values": 29,
@@ -1826,6 +2002,10 @@
       "values": 30,
       "digest": "a7a05347e3d57ab8d2d060533510cc71535f9e155c3213cc68845d438ec42801"
     },
+    "http://hl7.org/fhir/SearchParameter/EvidenceVariable-date": {
+      "values": 12,
+      "digest": "6b23840547cf1563f5993939ca6ce03f4423f067fac064efa6f793eceaaa81ff"
+    },
     "http://hl7.org/fhir/SearchParameter/EvidenceVariable-depends-on": {
       "values": 2,
       "digest": "4056edb40fc4c040938b57535cc66a8a28af9919ed1a383b83971ce0723175d1"
@@ -1837,6 +2017,10 @@
     "http://hl7.org/fhir/SearchParameter/EvidenceVariable-description": {
       "values": 12,
       "digest": "f674c383a9278e5729ca991192283f46c91919d057c5ef6b96409ccca24714ec"
+    },
+    "http://hl7.org/fhir/SearchParameter/EvidenceVariable-effective": {
+      "values": 12,
+      "digest": "a806c0a422ef08f478796ddb8dc5f7eedf7e867f309fd4750efaffc8d8c0eda6"
     },
     "http://hl7.org/fhir/SearchParameter/EvidenceVariable-identifier": {
       "values": 31,
@@ -1890,6 +2074,10 @@
       "values": 25,
       "digest": "9028881a05fe20fce7106ff97754497457802140e34e30f298235ee3830d350e"
     },
+    "http://hl7.org/fhir/SearchParameter/ExampleScenario-date": {
+      "values": 7,
+      "digest": "793f2c9aa7d04ffa7168238061d731d29448f0fc565dc8c48e72c10720f7b981"
+    },
     "http://hl7.org/fhir/SearchParameter/ExampleScenario-identifier": {
       "values": 24,
       "digest": "ae95a3e6b25b973c2d0486bc709a5205a0f6432d1f77de01a12a38a125ce037f"
@@ -1929,6 +2117,10 @@
     "http://hl7.org/fhir/SearchParameter/ExplanationOfBenefit-coverage": {
       "values": 24,
       "digest": "834a1b53f6ee978d2e6d890f900768d5c0a188f2b49ae275eecae44477d9774d"
+    },
+    "http://hl7.org/fhir/SearchParameter/ExplanationOfBenefit-created": {
+      "values": 15,
+      "digest": "9208d84bd90534e807562496295ebf482c4d8c546874d0abf08e489bdbe52fe3"
     },
     "http://hl7.org/fhir/SearchParameter/ExplanationOfBenefit-detail-udi": {
       "values": 34,
@@ -2026,9 +2218,17 @@
       "values": 13,
       "digest": "9a8de1774dfd1dfc1b7385a2bb4bdc2c30c3845ed640a32415071b186847fdab"
     },
+    "http://hl7.org/fhir/SearchParameter/Goal-start-date": {
+      "values": 12,
+      "digest": "75dcd945b72b4a0a54eece3ada3b2c0bc6ad690cb5f49b2f34619f229f204fb8"
+    },
     "http://hl7.org/fhir/SearchParameter/Goal-subject": {
       "values": 13,
       "digest": "a56e76d966ae00c016e723c1ac1e0d804ee2b2713b56c574a1e774e266db8524"
+    },
+    "http://hl7.org/fhir/SearchParameter/Goal-target-date": {
+      "values": 31,
+      "digest": "c8c7185f063933fc325a529c2bcd6e99345ec468473174ef5ce777a7b2ba3789"
     },
     "http://hl7.org/fhir/SearchParameter/GraphDefinition-start": {
       "values": 7,
@@ -2182,6 +2382,10 @@
       "values": 25,
       "digest": "ca3c49be655c1c8d236482ad1316ad6e5103da6613c81e2f8e4bb40507799b63"
     },
+    "http://hl7.org/fhir/SearchParameter/ImagingStudy-started": {
+      "values": 11,
+      "digest": "58b37577489b253523594d245329029456db489b1fb135034b7e2ae26246340e"
+    },
     "http://hl7.org/fhir/SearchParameter/ImagingStudy-status": {
       "values": 11,
       "digest": "bf2caf9ac32056839bbe338dadeee55682a7ab18ea6f3e88edab113cc726400b"
@@ -2209,6 +2413,10 @@
     "http://hl7.org/fhir/SearchParameter/Immunization-reaction": {
       "values": 16,
       "digest": "0b5ae3962ce908c00f4020867a1a7879aee88df6c23c48726ddd743e8146b183"
+    },
+    "http://hl7.org/fhir/SearchParameter/Immunization-reaction-date": {
+      "values": 16,
+      "digest": "075aea5ba14eca8118c49b009d0ef5d4449a5955448715039f2ae88df18ec7b1"
     },
     "http://hl7.org/fhir/SearchParameter/Immunization-reason-code": {
       "values": 11,
@@ -2238,6 +2446,10 @@
       "values": 9,
       "digest": "6cf3a98cecc0073df9b6eab64995b5b4a8f33203ff3a53b519ffbfd61d9d6e17"
     },
+    "http://hl7.org/fhir/SearchParameter/ImmunizationEvaluation-date": {
+      "values": 5,
+      "digest": "28d265b61cb8e85b58a931a61f143bc4c17fdb712bd9f9196325bbc55970cdb7"
+    },
     "http://hl7.org/fhir/SearchParameter/ImmunizationEvaluation-dose-status": {
       "values": 6,
       "digest": "663dfdaaecdf75b0e3cee1f4e48db6ddfbbb5ceef2dfb931c6735095b71e1f7d"
@@ -2261,6 +2473,10 @@
     "http://hl7.org/fhir/SearchParameter/ImmunizationEvaluation-target-disease": {
       "values": 5,
       "digest": "2f94639ee3054a6f2fdc68f318b4357ff2703fe86d89ff528d78cdab5115ceae"
+    },
+    "http://hl7.org/fhir/SearchParameter/ImmunizationRecommendation-date": {
+      "values": 5,
+      "digest": "876ab90aef0f41568f52268dbba2534ce918a94fdc6dfbb007e43c561bb8ded4"
     },
     "http://hl7.org/fhir/SearchParameter/ImmunizationRecommendation-identifier": {
       "values": 24,
@@ -2366,6 +2582,10 @@
       "values": 11,
       "digest": "965830c1b4f64abefd5a5f749381d5ab0ec2590b500102a2570f7a017da6e3e7"
     },
+    "http://hl7.org/fhir/SearchParameter/Invoice-date": {
+      "values": 11,
+      "digest": "4288a7f7366f247d5f00abd798c3ab1e77e7662c95b890d61f779528ad2314ae"
+    },
     "http://hl7.org/fhir/SearchParameter/Invoice-identifier": {
       "values": 28,
       "digest": "297e46903213d8e6db269016e7544a1fee347655c6a030dbeb3fe77b08070a95"
@@ -2418,6 +2638,10 @@
       "values": 26,
       "digest": "249d1cb558812311673a351be1ac939b7567d8d2ae1f7e79bb3033a73f338589"
     },
+    "http://hl7.org/fhir/SearchParameter/Library-date": {
+      "values": 7,
+      "digest": "7ca5e5ddb48030dae69bb907c9f1b9409e7637bd47c2bb93388154572d634b7b"
+    },
     "http://hl7.org/fhir/SearchParameter/Library-depends-on": {
       "values": 2,
       "digest": "3843e394d018f35fe46c1bc4763a002341e2706b634c26f20d63f773f4e87a44"
@@ -2429,6 +2653,10 @@
     "http://hl7.org/fhir/SearchParameter/Library-description": {
       "values": 7,
       "digest": "c6091047cfe6e7e1ab0ab49b6ac0906b28de149824a09981fc2b3e36425ea862"
+    },
+    "http://hl7.org/fhir/SearchParameter/Library-effective": {
+      "values": 7,
+      "digest": "0893d0080d9e255a4b83cb4202e980778ec60b3eb9175d7b0b3505153d416c6a"
     },
     "http://hl7.org/fhir/SearchParameter/Library-identifier": {
       "values": 26,
@@ -2586,6 +2814,10 @@
       "values": 26,
       "digest": "3d644f6c3cf09a4cac119c7fa02fb70f3064929620d823f2ae84276172365858"
     },
+    "http://hl7.org/fhir/SearchParameter/Measure-date": {
+      "values": 7,
+      "digest": "3b7bd5315901b13c5aed0c51347e5d7f5dd16f686e354181ea0d6ddb07d09ee0"
+    },
     "http://hl7.org/fhir/SearchParameter/Measure-depends-on": {
       "values": 10,
       "digest": "af1c517954fbb3051bbdd2c43f555049c3f8cb5944bc3f28ed45ed3481c67878"
@@ -2597,6 +2829,10 @@
     "http://hl7.org/fhir/SearchParameter/Measure-description": {
       "values": 7,
       "digest": "aa8e0d2f7a75a8e1d1015b52cee56edddb993933ec05e5868bd4beabbeb64cc4"
+    },
+    "http://hl7.org/fhir/SearchParameter/Measure-effective": {
+      "values": 7,
+      "digest": "ea0db5e9874a5954d401c458d59301754e5dda6e20047490b5e0223d25eda39e"
     },
     "http://hl7.org/fhir/SearchParameter/Measure-identifier": {
       "values": 26,
@@ -2642,6 +2878,10 @@
       "values": 7,
       "digest": "c3ea891b40b487664576507b06aa2d1c42ae31a00da3ed0156300a3ec0009d10"
     },
+    "http://hl7.org/fhir/SearchParameter/MeasureReport-date": {
+      "values": 10,
+      "digest": "e17b845166688a65505ca6da58e832fa3ba0ca558269f861cdfbfe41a6698857"
+    },
     "http://hl7.org/fhir/SearchParameter/MeasureReport-evaluated-resource": {
       "values": 29,
       "digest": "273f9a2a55dc78a1190f23086135193f3bc40899fe4e9280e1ac3d1d2bf04b85"
@@ -2658,6 +2898,10 @@
       "values": 4,
       "digest": "2a193e8a7eac277a240517ff93aec5cd1d2815d983a305b904dbd112e8196437"
     },
+    "http://hl7.org/fhir/SearchParameter/MeasureReport-period": {
+      "values": 10,
+      "digest": "9ca31501a80c2fc99145571a2fb993755b8470718e8c86000cef75cba8b425a9"
+    },
     "http://hl7.org/fhir/SearchParameter/MeasureReport-reporter": {
       "values": 10,
       "digest": "c102612953c02cd42675dcfb34e067b2a958d49b026e8dd80a6cd2b8632d7845"
@@ -2673,6 +2917,10 @@
     "http://hl7.org/fhir/SearchParameter/Media-based-on": {
       "values": 30,
       "digest": "4c264270747ffaaccfd6f7108154e8f61fe4b3ac4562e7113857c274d79886c6"
+    },
+    "http://hl7.org/fhir/SearchParameter/Media-created": {
+      "values": 11,
+      "digest": "b511ca6102ace66552080e12836a2fd6849385254da04db4d2d461783acae57b"
     },
     "http://hl7.org/fhir/SearchParameter/Media-device": {
       "values": 11,
@@ -2718,6 +2966,10 @@
       "values": 12,
       "digest": "08c68afb97b4ad8ec0584354ea57af035955b0b8f1cfb9f806916fe0a9b5cc78"
     },
+    "http://hl7.org/fhir/SearchParameter/Medication-expiration-date": {
+      "values": 5,
+      "digest": "f3acbc89ba93c5701fdca46d67f050acbedfa9585e45f62ab641347d72a57142"
+    },
     "http://hl7.org/fhir/SearchParameter/Medication-form": {
       "values": 6,
       "digest": "1770a999d9e5697816a06b0b064a7aef73b380ee9ba89c38918fd8520d923647"
@@ -2753,6 +3005,10 @@
     "http://hl7.org/fhir/SearchParameter/MedicationAdministration-device": {
       "values": 28,
       "digest": "1f5a92253c5d1fd69f7f1f8bf2f38fcacefb0a50b552a19acfafed3b3f47ab37"
+    },
+    "http://hl7.org/fhir/SearchParameter/MedicationAdministration-effective-time": {
+      "values": 9,
+      "digest": "300aa321c339b783993041c48b5cfb261f5a273a136f9bcb39c4eb09d1ae5f92"
     },
     "http://hl7.org/fhir/SearchParameter/MedicationAdministration-performer": {
       "values": 18,
@@ -2801,6 +3057,14 @@
     "http://hl7.org/fhir/SearchParameter/MedicationDispense-type": {
       "values": 11,
       "digest": "6be05c4bb122ccfcdcd8ff9c505f2ee69dfdb48c0185bed00a6bf5abef9481ce"
+    },
+    "http://hl7.org/fhir/SearchParameter/MedicationDispense-whenhandedover": {
+      "values": 11,
+      "digest": "ed8b9e9bcf93a2f4e6125a281f14cc27f48b5c2278baf40dfcc2f7459bc81420"
+    },
+    "http://hl7.org/fhir/SearchParameter/MedicationDispense-whenprepared": {
+      "values": 11,
+      "digest": "ed8b9e9bcf93a2f4e6125a281f14cc27f48b5c2278baf40dfcc2f7459bc81420"
     },
     "http://hl7.org/fhir/SearchParameter/MedicationKnowledge-classification": {
       "values": 16,
@@ -2854,6 +3118,10 @@
       "values": 9,
       "digest": "dfb65e261a7cbe41ecc0a98161167838f341db7330b57c3f1faa413fcd64e61e"
     },
+    "http://hl7.org/fhir/SearchParameter/MedicationRequest-authoredon": {
+      "values": 12,
+      "digest": "0675cbff4076f83a335f52886e3ffc77bad0dddb6b8011d0820c62f9147b3ff9"
+    },
     "http://hl7.org/fhir/SearchParameter/MedicationRequest-category": {
       "values": 19,
       "digest": "3cceed0ecb29a7ebcbbac29b9d74332e21fdba377b271d29590c2e59277f9ab1"
@@ -2893,6 +3161,10 @@
     "http://hl7.org/fhir/SearchParameter/MedicationStatement-context": {
       "values": 10,
       "digest": "4b54c1b4e6c8e5e22449aed6df88b02fd85852e5fb6a36469a5f59a567d83211"
+    },
+    "http://hl7.org/fhir/SearchParameter/MedicationStatement-effective": {
+      "values": 10,
+      "digest": "f43379c47610183ef707cf68587016785ba45a50e68a87e8cb3741213b32b431"
     },
     "http://hl7.org/fhir/SearchParameter/MedicationStatement-part-of": {
       "values": 29,
@@ -3078,6 +3350,10 @@
       "values": 7,
       "digest": "3b390879923dbc01ef608b0ce0a6747960ea9b3b74a463de5934bcc49898a91c"
     },
+    "http://hl7.org/fhir/SearchParameter/NamingSystem-period": {
+      "values": 10,
+      "digest": "64576aa0cf8940731f74a1eba49ce1539d77ab3af686e7621b0bdc20b62207f2"
+    },
     "http://hl7.org/fhir/SearchParameter/NamingSystem-responsible": {
       "values": 7,
       "digest": "0672cd1d822c1d3ce75d9c70bf07d17258b0a76f40b923180bb48fd41290ac42"
@@ -3097,6 +3373,10 @@
     "http://hl7.org/fhir/SearchParameter/NutritionOrder-additive": {
       "values": 10,
       "digest": "8b93360eec557b601585e71ea42c9443c15d6ce1a4a5d503ac7cc82ae6b67fe1"
+    },
+    "http://hl7.org/fhir/SearchParameter/NutritionOrder-datetime": {
+      "values": 9,
+      "digest": "a9370843a6378fabd83d1899c787aeae8b5e121ee3c920095f41461e2ce5ad31"
     },
     "http://hl7.org/fhir/SearchParameter/NutritionOrder-formula": {
       "values": 10,
@@ -3206,6 +3486,10 @@
       "values": 1,
       "digest": "2381d848aa6a4126d42ae321f762bfa983e71665705d1f008265c60d0f8b8315"
     },
+    "http://hl7.org/fhir/SearchParameter/Observation-value-date": {
+      "values": 2,
+      "digest": "0c3b822011509c4b3c5a13822825ca88f973441eb2088c455d71cb1761eeed18"
+    },
     "http://hl7.org/fhir/SearchParameter/Observation-value-string": {
       "values": 2,
       "digest": "b6c19cde2e66e6696c0c1b0185eb16d7121c83cb9f9ec46eda21134c3af77954"
@@ -3298,6 +3582,10 @@
       "values": 4,
       "digest": "0e734945da3fe0c0e108ae8850e8bcd29acd8342ced4eef2e390cad8085bbd33"
     },
+    "http://hl7.org/fhir/SearchParameter/OrganizationAffiliation-date": {
+      "values": 4,
+      "digest": "70419f0749790b620fcbe4ecfc73277658eb3726adacf3677d4002ba9e394720"
+    },
     "http://hl7.org/fhir/SearchParameter/OrganizationAffiliation-email": {
       "values": 1,
       "digest": "eaa7922459d776308b341c459e23d6ef08af100a35b0f36bb86805b55b6bc56b"
@@ -3350,6 +3638,10 @@
       "values": 6,
       "digest": "995ebd62dc73193fa230e0ee68edd8b03e41c3f406864c3e20f2e1198d2ea9e2"
     },
+    "http://hl7.org/fhir/SearchParameter/Patient-death-date": {
+      "values": 1,
+      "digest": "a0f549b50cb65e51080560d620773c84667488082eef9c6f1631feeb72efe3c5"
+    },
     "http://hl7.org/fhir/SearchParameter/Patient-deceased": {
       "values": 6,
       "digest": "995ebd62dc73193fa230e0ee68edd8b03e41c3f406864c3e20f2e1198d2ea9e2"
@@ -3378,6 +3670,10 @@
       "values": 6,
       "digest": "9837a396574fbd211d3b57f10d541171799142b8a04e76646888d3abd1fbe34a"
     },
+    "http://hl7.org/fhir/SearchParameter/PaymentNotice-created": {
+      "values": 24,
+      "digest": "450c1fe55c91d2594351558d4c1ead08fb145f0dd8105c8615d9658887efec1c"
+    },
     "http://hl7.org/fhir/SearchParameter/PaymentNotice-identifier": {
       "values": 43,
       "digest": "f8b58f1377c2985eecea08382e084bf32e4cd8f3581701655e6895a7745d0934"
@@ -3401,6 +3697,10 @@
     "http://hl7.org/fhir/SearchParameter/PaymentNotice-status": {
       "values": 24,
       "digest": "05bc783d3fff2d30f6306adb6cd0362ff2f319c4078f77bf0ac8544405dc35ad"
+    },
+    "http://hl7.org/fhir/SearchParameter/PaymentReconciliation-created": {
+      "values": 8,
+      "digest": "5608526cb22e703e08dbd0549a367fce23987f26f6d9e61de590e3314176e351"
     },
     "http://hl7.org/fhir/SearchParameter/PaymentReconciliation-disposition": {
       "values": 8,
@@ -3470,6 +3770,10 @@
       "values": 28,
       "digest": "98f6f699780ffe1655e43dca215e16d8a2add55e59cd07c083c1ea5779db395b"
     },
+    "http://hl7.org/fhir/SearchParameter/PlanDefinition-date": {
+      "values": 9,
+      "digest": "4a7290edf96d037327e62eb786ff835ec38e7513145c3011d83e02d0260cda73"
+    },
     "http://hl7.org/fhir/SearchParameter/PlanDefinition-definition": {
       "values": 28,
       "digest": "c7385e19119e35dcf60e6a3aa804983b3f5e0b96b4ed7452e38fae4302999233"
@@ -3485,6 +3789,10 @@
     "http://hl7.org/fhir/SearchParameter/PlanDefinition-description": {
       "values": 9,
       "digest": "d07c70b89cd4e115d1fe84f8baf968e0cc9189a05d1ec66ef927d2590f047645"
+    },
+    "http://hl7.org/fhir/SearchParameter/PlanDefinition-effective": {
+      "values": 9,
+      "digest": "ec8afa0bc0dfb5c3099965d0f4a38f075d34cbb948c51a3a43fbc3f4a85df09b"
     },
     "http://hl7.org/fhir/SearchParameter/PlanDefinition-identifier": {
       "values": 28,
@@ -3553,6 +3861,10 @@
     "http://hl7.org/fhir/SearchParameter/PractitionerRole-active": {
       "values": 4,
       "digest": "c6051201654044d1c0bed6b0952a46e684b357dc9831eacf68db53d7075caa77"
+    },
+    "http://hl7.org/fhir/SearchParameter/PractitionerRole-date": {
+      "values": 4,
+      "digest": "a29857c7b3dec64019d4476137c2b4f75dc25dec49bed0cebd30baf26f76561d"
     },
     "http://hl7.org/fhir/SearchParameter/PractitionerRole-endpoint": {
       "values": 23,
@@ -3654,6 +3966,10 @@
       "values": 23,
       "digest": "4f31721102305577a1ab530404a2374dc13583a6bb685da74ac4e65e9553449d"
     },
+    "http://hl7.org/fhir/SearchParameter/Provenance-recorded": {
+      "values": 24,
+      "digest": "3b156441507790ef378b3fa3c24980f97956a74b5e71ba0bea448202fd0ded98"
+    },
     "http://hl7.org/fhir/SearchParameter/Provenance-signature-type": {
       "values": 43,
       "digest": "6f552815e1352f2b32602cf144c5e9b6a09ca2d2f7f313ae1530f4fe91401699"
@@ -3661,6 +3977,10 @@
     "http://hl7.org/fhir/SearchParameter/Provenance-target": {
       "values": 43,
       "digest": "5d7596ba91c47a831dcd517ff44595baaf00f26eaab1dc2b372ea171ef2c5034"
+    },
+    "http://hl7.org/fhir/SearchParameter/Provenance-when": {
+      "values": 1,
+      "digest": "04fdff856a7f663576cdad90f0fd8d8aa44dd7e97405982a083e1259b2747a95"
     },
     "http://hl7.org/fhir/SearchParameter/Questionnaire-code": {
       "values": 33,
@@ -3674,6 +3994,10 @@
       "values": 33,
       "digest": "e252bab7dbffd3c27971c550bebb8a65dcc511b686a3f956b4910a5ce6a1acf0"
     },
+    "http://hl7.org/fhir/SearchParameter/Questionnaire-date": {
+      "values": 15,
+      "digest": "41647f9664ec2fbb496bc38c529cb889c609b80e211617f590400b12767baa58"
+    },
     "http://hl7.org/fhir/SearchParameter/Questionnaire-definition": {
       "values": 34,
       "digest": "7696d2b81d421dccc84b920460d8e37c8bc8a2d551af2bc99e98760f6a82bd5e"
@@ -3681,6 +4005,10 @@
     "http://hl7.org/fhir/SearchParameter/Questionnaire-description": {
       "values": 15,
       "digest": "77d10380830da72ff4090aba1d1d8ab12b0d6271dcaf466faeebd93e47a74533"
+    },
+    "http://hl7.org/fhir/SearchParameter/Questionnaire-effective": {
+      "values": 15,
+      "digest": "7b9f7bbbc3e3dad59342774e43f061f5de2d8aab5c73962e352fbbf19e5fb0af"
     },
     "http://hl7.org/fhir/SearchParameter/Questionnaire-identifier": {
       "values": 32,
@@ -3721,6 +4049,10 @@
     "http://hl7.org/fhir/SearchParameter/QuestionnaireResponse-author": {
       "values": 34,
       "digest": "dfd5317c8cfef0bfa6d44e9b6951818e7ea22cb9367813ecbaf07a76ede26418"
+    },
+    "http://hl7.org/fhir/SearchParameter/QuestionnaireResponse-authored": {
+      "values": 34,
+      "digest": "500b6db40d22fa13ce8251e66968f9beaeb41c7913983e0a3acd35002df591a8"
     },
     "http://hl7.org/fhir/SearchParameter/QuestionnaireResponse-based-on": {
       "values": 53,
@@ -3782,6 +4114,10 @@
       "values": 15,
       "digest": "a6de0c58b623071f2040b119344ba21662072bc689dbe06c736b8f5875b8e388"
     },
+    "http://hl7.org/fhir/SearchParameter/RequestGroup-authored": {
+      "values": 15,
+      "digest": "972afd9616ac6dcfaab57586405ff780fd0debf034ea734eca74bdc1d7f7b87f"
+    },
     "http://hl7.org/fhir/SearchParameter/RequestGroup-code": {
       "values": 15,
       "digest": "61cd6f91d4f7353743377985890f801afd62dbffaffa828875013773f4180b62"
@@ -3842,6 +4178,10 @@
       "values": 26,
       "digest": "2d8417d6b607c8f02b6d877a964637e0d88bbb0734da0c06cf22f6d05c2b83a4"
     },
+    "http://hl7.org/fhir/SearchParameter/ResearchDefinition-date": {
+      "values": 7,
+      "digest": "0e737a6dfe63758fd8ce5e6711b929bd455bd465c4da9bf2ce95fedb10385026"
+    },
     "http://hl7.org/fhir/SearchParameter/ResearchDefinition-depends-on": {
       "values": 10,
       "digest": "a2162cfb5c4a0116033272cffc041743f1e764faee5600fee796ef8a3ea6996c"
@@ -3853,6 +4193,10 @@
     "http://hl7.org/fhir/SearchParameter/ResearchDefinition-description": {
       "values": 7,
       "digest": "0e77df1e408744c80cbbd5d737ec4fd4116fe5d5036b689a0db6e128cd9b51d1"
+    },
+    "http://hl7.org/fhir/SearchParameter/ResearchDefinition-effective": {
+      "values": 7,
+      "digest": "59a894266c25a532e99363bebdc5cc650438421ee1d9f60eec839621e95be5da"
     },
     "http://hl7.org/fhir/SearchParameter/ResearchDefinition-identifier": {
       "values": 26,
@@ -3910,6 +4254,10 @@
       "values": 26,
       "digest": "76e738d4967737b63d3befc1662d745d5e92dbbccd7054c0c072ecaa89f4e092"
     },
+    "http://hl7.org/fhir/SearchParameter/ResearchElementDefinition-date": {
+      "values": 7,
+      "digest": "9e67afa2b6de6c369a8fbc2b920ca3a63d3f6bc4e54e12f01102d802ecffc9ae"
+    },
     "http://hl7.org/fhir/SearchParameter/ResearchElementDefinition-depends-on": {
       "values": 10,
       "digest": "30b1563b4cb42a557be83c1e0a6b6bc3c9332fe63ee3294e6de039a0da9dc4ad"
@@ -3921,6 +4269,10 @@
     "http://hl7.org/fhir/SearchParameter/ResearchElementDefinition-description": {
       "values": 7,
       "digest": "a156ceeacb98956be84241cca8e964d2604d7d66692bb0fc0e361942bac01670"
+    },
+    "http://hl7.org/fhir/SearchParameter/ResearchElementDefinition-effective": {
+      "values": 7,
+      "digest": "0fe824cf18e4d703276f30fc9cb883467c4b526f4859fbbb72e45453ee60bbdb"
     },
     "http://hl7.org/fhir/SearchParameter/ResearchElementDefinition-identifier": {
       "values": 26,
@@ -3970,6 +4322,10 @@
       "values": 19,
       "digest": "27717b6400cb813f7ffa09445a0d37bd3c0bd60f9bca3d1173d3e274ce0d7817"
     },
+    "http://hl7.org/fhir/SearchParameter/ResearchStudy-date": {
+      "values": 8,
+      "digest": "453cb95c65338ccbb094af40ac0754e8d460ce6385865dcf9a3538d5cb5867a9"
+    },
     "http://hl7.org/fhir/SearchParameter/ResearchStudy-focus": {
       "values": 19,
       "digest": "43827f3acb13f7b38c430bb62d67221ef52aa4fe47dfde6f945ba359d184bab5"
@@ -4014,6 +4370,10 @@
       "values": 8,
       "digest": "608ae123ba13bf56fd84ed4ce4aa634703fd3aeab2e08f686e09cbdcda878c8f"
     },
+    "http://hl7.org/fhir/SearchParameter/ResearchSubject-date": {
+      "values": 4,
+      "digest": "4da6101496dfb8bb127dd232e444888bfbd9ea5d68bf1a97a4998ceb4f353cee"
+    },
     "http://hl7.org/fhir/SearchParameter/ResearchSubject-identifier": {
       "values": 21,
       "digest": "194223013930949436b49daf7b26fdb33ae62e892e439606aa7e069c820d10dc"
@@ -4037,6 +4397,10 @@
     "http://hl7.org/fhir/SearchParameter/Resource-id": {
       "values": 1575,
       "digest": "e0b463a5e913c277e304a8d151d31f234584bbcdf53bb7941ddd55e4532e6c4e"
+    },
+    "http://hl7.org/fhir/SearchParameter/Resource-lastUpdated": {
+      "values": 1575,
+      "digest": "5df16ad095fad24582f25e0b363cf5dd04e6508ebdeec7d060f5e4b4edb63a0a"
     },
     "http://hl7.org/fhir/SearchParameter/Resource-profile": {
       "values": 1721,
@@ -4082,9 +4446,17 @@
       "values": 28,
       "digest": "af0ee82364cfa8e83bd6e0ffc9eb425906653f62c5ecd148b90986374dee4b9e"
     },
+    "http://hl7.org/fhir/SearchParameter/RiskEvidenceSynthesis-date": {
+      "values": 10,
+      "digest": "877e2e65e8631587151a95c3c43300f087afc84e0aef19d4feb25094fd2a156a"
+    },
     "http://hl7.org/fhir/SearchParameter/RiskEvidenceSynthesis-description": {
       "values": 10,
       "digest": "ec7f8e2b2cf4550569eed1ba57bbe46055954fc5ca5e642b5bd850c35f03f50b"
+    },
+    "http://hl7.org/fhir/SearchParameter/RiskEvidenceSynthesis-effective": {
+      "values": 10,
+      "digest": "27dae9a6d293e62c0d5885118d6b8559ed282eb91fb087ab47dd82d1b2a05862"
     },
     "http://hl7.org/fhir/SearchParameter/RiskEvidenceSynthesis-identifier": {
       "values": 27,
@@ -4126,6 +4498,10 @@
       "values": 23,
       "digest": "f6673f0f7e2e6fcb63a464eb00870a1e3c2e189f7ab7a114cbff08c55eda9991"
     },
+    "http://hl7.org/fhir/SearchParameter/Schedule-date": {
+      "values": 4,
+      "digest": "529dcfd8a7d9e6505a7008a1c3f1ed4d26b69fdabfc842c28be60795db09a85e"
+    },
     "http://hl7.org/fhir/SearchParameter/Schedule-identifier": {
       "values": 21,
       "digest": "c84fc1471a0661cd54ade1b6e61b1761361c78e5bcac7e64671b96c03dc37227"
@@ -4166,6 +4542,10 @@
       "values": 7,
       "digest": "d2482e14b0af9b8e1870d6f24258e3a393987dd9f0856cc76a7df53518e215c2"
     },
+    "http://hl7.org/fhir/SearchParameter/ServiceRequest-authored": {
+      "values": 11,
+      "digest": "3a1130d5e07271ac93ca08dce3a6457dfdf0f6e654a82b34fb6e3a603c53d111"
+    },
     "http://hl7.org/fhir/SearchParameter/ServiceRequest-based-on": {
       "values": 30,
       "digest": "d46ac12a0f1332fe6c50e721f5e1c6445db509cc22e62d4cdd30611640ec424b"
@@ -4189,6 +4569,10 @@
     "http://hl7.org/fhir/SearchParameter/ServiceRequest-intent": {
       "values": 11,
       "digest": "43d8bc2c709494b1c41486c1fd1790a8d4ce035b04ffea3beffb56af74c740fc"
+    },
+    "http://hl7.org/fhir/SearchParameter/ServiceRequest-occurrence": {
+      "values": 11,
+      "digest": "eb6cc63e8bb4f7f2b572edb02d8ac5ab1f56693e2dae6379ac82213ba5a7c3eb"
     },
     "http://hl7.org/fhir/SearchParameter/ServiceRequest-performer": {
       "values": 30,
@@ -4250,6 +4634,10 @@
       "values": 43,
       "digest": "ac972a8ef109ef58fb4e4f5e431a218fe9bd2080b62681b13a9ed94ceb049d71"
     },
+    "http://hl7.org/fhir/SearchParameter/Slot-start": {
+      "values": 4,
+      "digest": "9a5c542692de4b39173533269767c8f2b261a2de3205df5971623e284b1a788d"
+    },
     "http://hl7.org/fhir/SearchParameter/Slot-status": {
       "values": 4,
       "digest": "ca4661122839d4c8a23e4967f2216acb913f7f17bd8d817720b2fa27ff9b8c6f"
@@ -4261,6 +4649,10 @@
     "http://hl7.org/fhir/SearchParameter/Specimen-bodysite": {
       "values": 10,
       "digest": "5f459ee4fb7c0bfd926f987315a0b5e2328b7c180b5d6173a3c9df551e7fe2c6"
+    },
+    "http://hl7.org/fhir/SearchParameter/Specimen-collected": {
+      "values": 9,
+      "digest": "6c7538407aa263eb5074f69a96d11447ecc13dad86ae71d6d11e24ba98abef48"
     },
     "http://hl7.org/fhir/SearchParameter/Specimen-collector": {
       "values": 9,
@@ -4390,6 +4782,10 @@
       "values": 6,
       "digest": "3aa62297275cfea9f073a3a20b3fa677253c93000bf991be7c9e0abd0ceb4862"
     },
+    "http://hl7.org/fhir/SearchParameter/Substance-expiry": {
+      "values": 6,
+      "digest": "8ead66367a8734bd75d616860808226febbba2d3241dadf7f65202ae9b200d35"
+    },
     "http://hl7.org/fhir/SearchParameter/Substance-identifier": {
       "values": 22,
       "digest": "3c8045754d1856996a6ff0f673c8ebec4db8e80aee9f4c7540378e2cd13c2519"
@@ -4438,6 +4834,10 @@
       "values": 31,
       "digest": "aca880b93f6ef50e3cf32911c2ad85c80b74454c8202ccaee9037ec913f1a816"
     },
+    "http://hl7.org/fhir/SearchParameter/Task-authored-on": {
+      "values": 73,
+      "digest": "b940e0338b7a09eaee2c41d330f51a8f94b417e66c1c0b158571d531b1c3c4fd"
+    },
     "http://hl7.org/fhir/SearchParameter/Task-based-on": {
       "values": 92,
       "digest": "6d424273369c8e5851e62cbdb38d481748b7f80889f6cf98cdb919a4fbc46274"
@@ -4470,6 +4870,10 @@
       "values": 73,
       "digest": "000a90dcda64184e7ba34ed7de69fca0f8ef07a69a53d676c6421f19ce585673"
     },
+    "http://hl7.org/fhir/SearchParameter/Task-modified": {
+      "values": 73,
+      "digest": "b940e0338b7a09eaee2c41d330f51a8f94b417e66c1c0b158571d531b1c3c4fd"
+    },
     "http://hl7.org/fhir/SearchParameter/Task-owner": {
       "values": 73,
       "digest": "04241848e69456c999c278dc92d7791b81f510219734de23f31eb657f6746d88"
@@ -4485,6 +4889,10 @@
     "http://hl7.org/fhir/SearchParameter/Task-performer": {
       "values": 112,
       "digest": "c2f14357f5403709aaae2e57055fa347b7d38e589fb522d3f859b8cb874ffd4b"
+    },
+    "http://hl7.org/fhir/SearchParameter/Task-period": {
+      "values": 73,
+      "digest": "9a4a8cea6933a2c427e237f6003aee19c3324c57503a944d244ec8123966ed18"
     },
     "http://hl7.org/fhir/SearchParameter/Task-priority": {
       "values": 73,
@@ -4505,6 +4913,10 @@
     "http://hl7.org/fhir/SearchParameter/TestReport-identifier": {
       "values": 4,
       "digest": "0ff0e5b312fae4660de9170a1f1f3221643fcb3569a5a1cc23c697de245b67e1"
+    },
+    "http://hl7.org/fhir/SearchParameter/TestReport-issued": {
+      "values": 4,
+      "digest": "c70f006c55266931a7410ed17095073910b24cac5605e3c7da452294f5dcec9b"
     },
     "http://hl7.org/fhir/SearchParameter/TestReport-participant": {
       "values": 6,
@@ -4529,6 +4941,10 @@
     "http://hl7.org/fhir/SearchParameter/TestScript-context-type": {
       "values": 25,
       "digest": "11b3841d18f9c25c9b95f4346095a75cced52682bc4f12ffbd1974bd7d74ab12"
+    },
+    "http://hl7.org/fhir/SearchParameter/TestScript-date": {
+      "values": 7,
+      "digest": "d48abd074ed05c789eec369130e95ee59d788a4a5e0256a96afa25d53b2cde3c"
     },
     "http://hl7.org/fhir/SearchParameter/TestScript-description": {
       "values": 7,
@@ -4586,6 +5002,10 @@
       "values": 30,
       "digest": "c50a82404a4e27f36d0e51919df34ebb27a13713337062135115b32d7e498879"
     },
+    "http://hl7.org/fhir/SearchParameter/VisionPrescription-datewritten": {
+      "values": 8,
+      "digest": "e7c21df8c49e2260478026174072548138d86fa089645ac7941450fec1089498"
+    },
     "http://hl7.org/fhir/SearchParameter/VisionPrescription-prescriber": {
       "values": 8,
       "digest": "91af3b4dbb9f132da62f83ec49e724993ac328c68194b1f11bb70d503ef3f530"
@@ -4597,6 +5017,10 @@
     "http://hl7.org/fhir/SearchParameter/clinical-code": {
       "values": 191,
       "digest": "5db40eae677a2b32c92c62b64bfa11f7998e528f89014b4aad49ca578ad0aa21"
+    },
+    "http://hl7.org/fhir/SearchParameter/clinical-date": {
+      "values": 213,
+      "digest": "ca7a1d59444fcfe4793907b0718db932bc393025e3837db0c7b237494e864fcc"
     },
     "http://hl7.org/fhir/SearchParameter/clinical-encounter": {
       "values": 177,
@@ -4621,6 +5045,10 @@
     "http://hl7.org/fhir/SearchParameter/conformance-context-type": {
       "values": 344,
       "digest": "11516c76d78fd73c37761780d96885d31a95601cb1d5d49aa0cf8765c582d0af"
+    },
+    "http://hl7.org/fhir/SearchParameter/conformance-date": {
+      "values": 217,
+      "digest": "72a810fc17aa6a27bc932368c9879bdd5cc440dc6875217d4c1b2a47cee0e48d"
     },
     "http://hl7.org/fhir/SearchParameter/conformance-description": {
       "values": 217,
@@ -4682,6 +5110,10 @@
       "values": 37,
       "digest": "0950f55cb1cd7fba36ca6311c1a92ed66124bc959a183dcaa4ff8de3901357d6"
     },
+    "http://hl7.org/fhir/SearchParameter/individual-birthdate": {
+      "values": 17,
+      "digest": "27ce3156d26ef9eb02bde1252f292454fe81851463d77e3ab518c8564ba5297f"
+    },
     "http://hl7.org/fhir/SearchParameter/individual-email": {
       "values": 5,
       "digest": "4be4a4b927735e382b6365ebfaf3ef80fd76d597b9d9fa93ad402b6569721add"
@@ -4709,6 +5141,10 @@
     "http://hl7.org/fhir/SearchParameter/individual-telecom": {
       "values": 50,
       "digest": "020eb06d724d51f114e8f8167d708f0df075be1ee284d54816a45e36198ce67f"
+    },
+    "http://hl7.org/fhir/SearchParameter/medications-date": {
+      "values": 21,
+      "digest": "ec9e5117675c5eb9308182a08a180fc6b706278234edbb53d9d628bd9de4157c"
     },
     "http://hl7.org/fhir/SearchParameter/medications-encounter": {
       "values": 12,

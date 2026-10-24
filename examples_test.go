@@ -116,12 +116,22 @@ func (p *paramGolden) digestValues(name string, ix searchindex.Index, code strin
 	if p.hash == nil {
 		p.hash = sha256.New()
 	}
-	b, _ := json.Marshal([]any{name, ix.Tokens[code], ix.Strings[code], ix.URIs[code], ix.References[code]})
+	b, _ := json.Marshal(digestOf(name, ix, code))
 	p.hash.Write(b)
 }
 
+// digestOf son los valores de un parámetro que entran en el digest. Las fechas
+// (plan 002) se agregan solo si hay, para no cambiar el digest de los demás.
+func digestOf(name string, ix searchindex.Index, code string) []any {
+	out := []any{name, ix.Tokens[code], ix.Strings[code], ix.URIs[code], ix.References[code]}
+	if d := ix.Dates[code]; len(d) > 0 {
+		out = append(out, d)
+	}
+	return out
+}
+
 func valuesOf(ix searchindex.Index, code string) int {
-	return len(ix.Tokens[code]) + len(ix.Strings[code]) + len(ix.URIs[code]) + len(ix.References[code])
+	return len(ix.Tokens[code]) + len(ix.Strings[code]) + len(ix.URIs[code]) + len(ix.References[code]) + len(ix.Dates[code])
 }
 
 // warningKind recorta el detalle variable del motivo (el texto de la
@@ -163,7 +173,7 @@ func TestOfficialExamples(t *testing.T) {
 				}
 				for _, sp := range defs.SearchParameters(ex.resourceType) {
 					switch sp.Type {
-					case "token", "string", "uri", "reference":
+					case "token", "string", "uri", "reference", "date":
 					default:
 						continue
 					}

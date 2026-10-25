@@ -127,11 +127,19 @@ func digestOf(name string, ix searchindex.Index, code string) []any {
 	if d := ix.Dates[code]; len(d) > 0 {
 		out = append(out, d)
 	}
+	// Con su escala: decimal.Decimal se serializa sin los ceros finales.
+	for _, n := range ix.Numbers[code] {
+		out = append(out, keyOfNumber(n))
+	}
+	for _, q := range ix.Quantities[code] {
+		out = append(out, keyOfQuantity(q))
+	}
 	return out
 }
 
 func valuesOf(ix searchindex.Index, code string) int {
-	return len(ix.Tokens[code]) + len(ix.Strings[code]) + len(ix.URIs[code]) + len(ix.References[code]) + len(ix.Dates[code])
+	return len(ix.Tokens[code]) + len(ix.Strings[code]) + len(ix.URIs[code]) + len(ix.References[code]) + len(ix.Dates[code]) +
+		len(ix.Numbers[code]) + len(ix.Quantities[code])
 }
 
 // warningKind recorta el detalle variable del motivo (el texto de la
@@ -173,7 +181,7 @@ func TestOfficialExamples(t *testing.T) {
 				}
 				for _, sp := range defs.SearchParameters(ex.resourceType) {
 					switch sp.Type {
-					case "token", "string", "uri", "reference", "date":
+					case "token", "string", "uri", "reference", "date", "number", "quantity":
 					default:
 						continue
 					}

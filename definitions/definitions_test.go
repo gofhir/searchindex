@@ -122,3 +122,32 @@ func TestIsArrayElement(t *testing.T) {
 		}
 	}
 }
+
+// D2 (plan 003): el sistema de Money.currency sale de su binding required, el
+// ValueSet currencies, que incluye solo urn:iso:std:iso:4217 en las tres
+// versiones (datatypes.html, Money). Un binding a un ValueSet que mezcla
+// sistemas no tiene uno solo, y un binding extensible no cuenta.
+func TestBindingSystem(t *testing.T) {
+	for _, name := range []string{"R4", "R4B", "R5"} {
+		s := load(t, name)
+		if got, ok := s.BindingSystem("Money.currency"); !ok || got != "urn:iso:std:iso:4217" {
+			t.Errorf("%s: Money.currency = %q, %v", name, got, ok)
+		}
+		// Quantity.comparator: required, CodeSystem quantity-comparator.
+		if got, ok := s.BindingSystem("Quantity.comparator"); !ok || got != "http://hl7.org/fhir/quantity-comparator" {
+			t.Errorf("%s: Quantity.comparator = %q, %v", name, got, ok)
+		}
+		// Observation.code: binding example, no required.
+		if got, ok := s.BindingSystem("Observation.code"); ok {
+			t.Errorf("%s: Observation.code = %q, want no system", name, got)
+		}
+		// Task.intent: required a task-intent, que incluye task-intent y
+		// request-intent; con dos sistemas no hay uno solo.
+		if got, ok := s.BindingSystem("Task.intent"); ok {
+			t.Errorf("%s: Task.intent (two systems) = %q, want no system", name, got)
+		}
+		if got, ok := s.BindingSystem("Patient.maritalStatus"); ok {
+			t.Errorf("%s: Patient.maritalStatus (extensible) = %q, want no system", name, got)
+		}
+	}
+}

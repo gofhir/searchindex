@@ -1,6 +1,6 @@
 # Incremento 002 — Parámetros `date`
 
-**Estado:** 002a cerrado el 22-10-2026, sin commit. **002b:** el usuario aprobó el diseño (§11) el 22-10-2026; paso 5, tests primero. El usuario aprobó el plan general el 22-10-2026.
+**Estado:** cerrado. 002a el 22-10-2026 y 002b el 23-10-2026 (§11.14); commit local `a1762de` (24-10-2026).
 
 ## 1. Revisión previa (paso 1)
 

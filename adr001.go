@@ -5,7 +5,9 @@ package searchindex
 // prosa (R4 search.html §3.1.1.4.8-13; matriz de tipos de R5 §3.2.1.11), no en
 // definiciones, así que es una excepción a la regla 5 de NUCLEO.md. Los
 // nombres de tipos y elementos FHIR del código de producción están solo en
-// este archivo, y cada regla tiene su test en extractor_test.go.
+// este archivo, y cada regla tiene su test: en extractor_test.go, en
+// date_test.go las de date y en number_quantity_test.go las de number y
+// quantity (plan 003).
 //
 // Los subtipos (url → uri, code → string) se reconocen con el modelo
 // (Model.IsSubtype), no con listas.
@@ -15,6 +17,7 @@ import (
 	"time"
 
 	"github.com/gofhir/fhirpath/types"
+	"github.com/shopspring/decimal"
 )
 
 // Tipos de SearchParameter (SearchParameter.type, ValueSet search-param-type)
@@ -25,6 +28,8 @@ const (
 	paramURI       = "uri"
 	paramReference = "reference"
 	paramDate      = "date"
+	paramNumber    = "number"
+	paramQuantity  = "quantity"
 )
 
 // typeUnresolved es el tipo que fhirpath da a un objeto cuyo tipo no resolvió
@@ -50,6 +55,14 @@ const (
 	typeInstant           = "instant"
 	typePeriod            = "Period"
 	typeTiming            = "Timing"
+	typeDecimal           = "decimal"
+	typeInteger           = "integer"
+	typeQuantity          = "Quantity"
+	typeCount             = "Count"
+	typeDistance          = "Distance"
+	typeMoney             = "Money"
+	typeRange             = "Range"
+	typeSampledData       = "SampledData"
 )
 
 // outcome de aplicar una regla a un valor.
@@ -539,5 +552,273 @@ func (x *Extractor) timingRange(o *types.ObjectValue, sink dateSink) outcome {
 		return reported
 	}
 	sink.add(hull(ranges))
+	return produced
+}
+
+// --- number (R4 §3.1.1.4.6, R5 §3.2.1.5.9; plan 003) ----------------------
+
+// number: decimal, e integer con sus derivados (positiveInt, unsignedInt, por
+// baseDefinition en el modelo). La tabla cruzada (R4 §3.1.1.9, R5 §3.2.1.11)
+// no admite Range ni integer64 (R5), que no derivan de ninguno de los dos. El
+// tipo sale del elemento, no del valor JSON: 100 en un decimal es decimal.
+func (x *Extractor) number(v types.Value, add func(Number)) outcome {
+	t := v.Type()
+	integer := t == types.TypeNameInteger || x.isA(t, typeInteger)
+	if !integer && t != types.TypeNameDecimal && !x.isA(t, typeDecimal) {
+		return unsupported
+	}
+	if types.IsValueless(v) {
+		return empty
+	}
+	d, ok := decimalOf(v)
+	if !ok {
+		return unsupported
+	}
+	add(Number{Value: d, Integer: integer})
+	return produced
+}
+
+// decimalOf: el valor de un decimal con su escala, o de un integer.
+func decimalOf(v types.Value) (decimal.Decimal, bool) {
+	switch n := v.(type) {
+	case types.Decimal:
+		return n.Value(), true
+	case types.Integer:
+		return decimal.NewFromInt(n.Value()), true
+	}
+	return decimal.Decimal{}, false
+}
+
+// --- quantity (R4 §3.1.1.4.11, R5 §3.2.1.5.10; plan 003) ------------------
+
+// Motivos de las advertencias de cantidades (plan 003 §2.1.1).
+const (
+	reasonQuantityNoValue   = "quantity without value"
+	reasonQuantityNotNumber = "quantity value is not a decimal"
+	reasonRangeNoBound      = "Range without low or high value"
+	reasonRangeBoundNoValue = "Range bound without value"
+	reasonRangeUnits        = "Range bounds with different units"
+	reasonSampledNoData     = "SampledData without readable data"
+	reasonSampledNoOrigin   = "SampledData origin without value"
+)
+
+// Los códigos de SampledData.data que no son valores (datatypes.html,
+// SampledData): «E» error, «L» bajo el límite inferior, «U» sobre el superior.
+var sampledNonValues = map[string]bool{"E": true, "L": true, "U": true}
+
+// quantitySink recibe lo que produce la regla quantity.
+type quantitySink struct {
+	add  func(Quantity)
+	warn func(reason string)
+}
+
+// quantity: Quantity y sus derivados (Age, Duration, perfiles), Money, Range
+// y SampledData (tabla cruzada). Count y Distance derivan de Quantity, pero
+// la tabla dice «Not used in search»: la exclusión precede a la herencia.
+// Ratio tampoco se usa.
+func (x *Extractor) quantity(v types.Value, sink quantitySink) outcome {
+	t := v.Type()
+	o, isObject := v.(*types.ObjectValue)
+	if x.isA(t, typeCount) || x.isA(t, typeDistance) || !isObject {
+		return unsupported
+	}
+	var read func(*types.ObjectValue, quantitySink) outcome
+	switch {
+	case x.isA(t, typeRange):
+		read = x.rangeQuantity
+	case x.isA(t, typeSampledData):
+		read = x.sampledData
+	case x.isA(t, typeMoney):
+		read = x.money
+	case x.isA(t, typeQuantity):
+		read = x.pointQuantity
+	default:
+		return unsupported
+	}
+	if types.IsValueless(o) {
+		return empty
+	}
+	return read(o, sink)
+}
+
+// pointQuantity: el valor con su escala y el comparador tal como viene («The
+// comparator element can never be ignored», datatypes.html, Quantity). Sin
+// value no hay qué comparar: un 0 coincidiría con eq0.
+func (x *Extractor) pointQuantity(o *types.ObjectValue, sink quantitySink) outcome {
+	q, reason := x.readQuantity(o)
+	if reason != "" {
+		sink.warn(reason)
+		return reported
+	}
+	sink.add(q)
+	return produced
+}
+
+func (x *Extractor) readQuantity(o *types.ObjectValue) (Quantity, string) {
+	raw, ok := o.Get("value")
+	if !ok {
+		return Quantity{}, reasonQuantityNoValue
+	}
+	value, ok := decimalOf(raw)
+	if !ok {
+		return Quantity{}, reasonQuantityNotNumber
+	}
+	q := Quantity{Value: value}
+	q.Comparator, _ = o.ReadString("comparator")
+	q.System, _ = o.ReadString("system")
+	q.Code, _ = o.ReadString("code")
+	q.Unit, _ = o.ReadString("unit")
+	q.Canonical = x.canonical(q)
+	return q, ""
+}
+
+// canonical: solo con el sistema de UCUM (%ucum, que fija FHIRPath) y un
+// código; la unidad para humanos no se convierte.
+func (x *Extractor) canonical(q Quantity) *CanonicalQuantity {
+	if x.canon == nil || q.System != types.UCUMSystem || q.Code == "" {
+		return nil
+	}
+	c, ok := x.canon.Canonical(q.Value, q.Code)
+	if !ok {
+		return nil
+	}
+	return &c
+}
+
+// money: currency es el código; el sistema es el del binding required de
+// Money.currency, que da Definitions (plan 003, D2).
+func (x *Extractor) money(o *types.ObjectValue, sink quantitySink) outcome {
+	raw, ok := o.Get("value")
+	if !ok {
+		sink.warn(reasonQuantityNoValue)
+		return reported
+	}
+	value, ok := decimalOf(raw)
+	if !ok {
+		sink.warn(reasonQuantityNotNumber)
+		return reported
+	}
+	q := Quantity{Value: value}
+	if currency, ok := o.ReadString("currency"); ok {
+		q.Code = currency
+		q.System, _ = x.defs.BindingSystem(typeMoney + ".currency")
+	}
+	sink.add(q)
+	return produced
+}
+
+// rangeQuantity: «If the target value is a Range [...] the target is
+// explicitly a range»; «The low and the high values are inclusive», y un
+// límite ausente no se conoce: queda abierto (datatypes.html, Range).
+func (x *Extractor) rangeQuantity(o *types.ObjectValue, sink quantitySink) outcome {
+	var bounds [2]*Quantity
+	var valueless []string
+	for i, name := range []string{"low", "high"} {
+		b, ok := object(o, name)
+		if !ok {
+			continue
+		}
+		q, reason := x.readQuantity(b)
+		if reason != "" {
+			if reason == reasonQuantityNoValue {
+				reason = reasonRangeBoundNoValue
+			}
+			valueless = append(valueless, reason)
+			continue
+		}
+		bounds[i] = &q
+	}
+	if bounds[0] == nil && bounds[1] == nil {
+		sink.warn(reasonRangeNoBound)
+		return reported
+	}
+	for _, reason := range valueless {
+		sink.warn(reason)
+	}
+	r := Quantity{Range: true, Low: bounds[0], High: bounds[1]}
+	switch {
+	case r.Low != nil && r.High != nil && !sameUnit(*r.Low, *r.High):
+		// datatypes.html, Range: «the unit and code/system elements of the low or high
+		// elements SHALL match». Cada límite conserva los suyos.
+		sink.warn(reasonRangeUnits)
+	case r.Low != nil:
+		r.System, r.Code, r.Unit = r.Low.System, r.Low.Code, r.Low.Unit
+	default:
+		r.System, r.Code, r.Unit = r.High.System, r.High.Code, r.High.Unit
+	}
+	sink.add(r)
+	return produced
+}
+
+func sameUnit(a, b Quantity) bool {
+	return a.System == b.System && a.Code == b.Code && a.Unit == b.Unit
+}
+
+// sampledData: «just search on the bounds of the values in sampled data»
+// (descripción de Observation-value-quantity en las tres versiones; plan 003,
+// D3). Un Range con el mínimo y el máximo de data × factor + origin, en la
+// unidad de origin (datatypes.html, SampledData); E, L y U no son valores.
+// Donde el tipo define codeMap (R5), data admite «decimal values or codes»:
+// un código tampoco es un valor. Sin codeMap, solo decimales.
+func (x *Extractor) sampledData(o *types.ObjectValue, sink quantitySink) outcome {
+	origin, ok := object(o, "origin")
+	if !ok {
+		sink.warn(reasonSampledNoOrigin)
+		return reported
+	}
+	base, reason := x.readQuantity(origin)
+	if reason != "" {
+		sink.warn(reasonSampledNoOrigin)
+		return reported
+	}
+	data, hasData := o.ReadString("data")
+	if !hasData {
+		sink.warn(reasonSampledNoData)
+		return reported
+	}
+	codes := x.model.TypeOf(typeSampledData+".codeMap") != ""
+	factor := decimal.NewFromInt(1)
+	if raw, ok := o.Get("factor"); ok {
+		if factor, ok = decimalOf(raw); !ok {
+			sink.warn(reasonSampledNoData)
+			return reported
+		}
+	}
+	var lo, hi decimal.Decimal
+	seen := false
+	for _, field := range strings.Fields(data) {
+		if sampledNonValues[field] {
+			continue
+		}
+		// data es texto, no un decimal que fhirpath haya leído: se le pone
+		// la misma cota (types.DecimalDigits), para que un exponente enorme no
+		// pida una asignación desproporcionada.
+		d, err := decimal.NewFromString(field)
+		if err != nil && codes {
+			continue
+		}
+		if err != nil || !types.InDecimalRange(d) {
+			sink.warn(reasonSampledNoData)
+			return reported
+		}
+		d = d.Mul(factor).Add(base.Value)
+		if !seen || d.LessThan(lo) {
+			lo = d
+		}
+		if !seen || d.GreaterThan(hi) {
+			hi = d
+		}
+		seen = true
+	}
+	if !seen {
+		sink.warn(reasonSampledNoData)
+		return reported
+	}
+	bound := func(v decimal.Decimal) *Quantity {
+		q := Quantity{Value: v, System: base.System, Code: base.Code, Unit: base.Unit}
+		q.Canonical = x.canonical(q)
+		return &q
+	}
+	sink.add(Quantity{Range: true, System: base.System, Code: base.Code, Unit: base.Unit, Low: bound(lo), High: bound(hi)})
 	return produced
 }

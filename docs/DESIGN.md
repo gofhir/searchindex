@@ -128,12 +128,18 @@ type Reference struct {
 }
 
 type Quantity struct {
-    Value             decimal.Decimal // exacto, con su escala
+    Value              decimal.Decimal    // exacto, con su escala
+    Comparator         string             // tal como viene (plan 003)
     System, Code, Unit string
-    Canonical         *CanonicalQuantity // valor y código UCUM canónicos, si aplica
+    Canonical          *CanonicalQuantity // valor y código UCUM canónicos, si aplica
+    Range              bool               // Range o límites de un SampledData (plan 003)
+    Low, High          *Quantity          // límites inclusivos de un Range; nil: abierto
 }
 
-type Number struct{ Value decimal.Decimal } // conserva la escala (rango implícito en búsqueda)
+type Number struct {
+    Value   decimal.Decimal // conserva la escala (rango implícito en búsqueda)
+    Integer bool            // integer o derivado: comparación exacta (plan 003)
+}
 
 type Composite struct {
     Components map[string][]Value // por Code del componente, del MISMO elemento
@@ -147,7 +153,7 @@ type Composite struct {
 | Subpaquete | Contenido |
 | --- | --- |
 | `definitions` | Implementación de `Definitions` que carga `search-parameters.json` y `StructureDefinition` desde un package FHIR (R4, R4B, R5). La usan los tests, `paitodb` y quien no tenga `fhircontext` |
-| `ucum` | `QuantityCanonicalizer` sobre `gofhir/ucum` |
+| `ucum` | `QuantityCanonicalizer` sobre `gofhir/ucum` v4.3.0, con la conversión exacta (`CanonicalRat`): el centro redondeado half-even a `Digits` = 34 cifras y `Exact`, y `Bounds` para que la búsqueda convierta los límites hacia afuera (plan 003, D1). Una unidad sin conversión racional (`[pH]`, logaritmos) no tiene forma canónica |
 | `datebounds` | Límites de fecha que usan los *query builders* (`LocalDayBounds`, `LocalDaysBounds`, `MinuteBounds`, `ApproximateDateMargin`). Deben coincidir con la extracción, por eso viven junto a ella. El 002 trae los límites del día: la envolvente de los instantes con esa fecha local, que cubre las fechas que retroceden (ADR-008). `StartOfLocalDay` de `server` no se toma: con una fecha local que retrocede, el inicio de un día no es el fin del anterior. `MinuteBounds` y `ApproximateDateMargin` llegan con la migración de `server` |
 
 ## 5. Qué se toma del Extractor de server
@@ -162,9 +168,10 @@ type Composite struct {
 - **La cirugía de textos de expresiones** (`extractBasePath`, `findArrayPathInExpression`, `buildSubExpression`, `hasTypeFiltering`, la regex de `as`). Para correlacionar composites, la librería evalúa la expresión del composite y luego cada `component.expression` sobre cada elemento resultante, con la API pública de `fhirpath` (`eval.NewContextForRoot` + `Expression.EvaluateWithContext`). El elemento conserva su tipo y su ruta (`Observation.component`), así que el modelo sigue resolviendo `value.ofType(Quantity)`. Verificado en R4 y R5.
 - **La detección del error de singleton por texto** (`strings.Contains(err, "singleton")`): un error de evaluación es una advertencia en `Result.Warnings` (R8).
 - **La lista fija de partes de `HumanName` y `Address`** (`family`, `given`, `text`, `city`, `state`, `postalCode`, `country`, `line`). Spec R4 §3.1.1.4.8: «When a string search parameter refers to the types HumanName and Address, the search covers the elements of type string, and does not cover elements such as use and period». La librería toma del modelo los hijos de tipo `string` de cualquier tipo complejo (regla 5). La lista vieja omitía `HumanName.text`, `prefix`, `suffix` y `Address.district`.
+- **Number y quantity en `float64`** (`extractNumber`, `extractQuantity`): se toma el despacho de `Decimal` e `Integer`, pero el valor queda exacto y con su escala (plan 003 §1.6). Tampoco se toma la canonicalización por `float64` de `UCUMService`: la conversión es exacta (`CanonicalRat`), y `CanonicalKey` se descarta por gofhir/ucum#54.
 - **La decisión por claves del JSON** (`coding` presente → `CodeableConcept`; sin `code` → `Identifier`). Se decide por el tipo FHIR que da el modelo (`ObjectValue.Type()`), verificado en R4, R4B y R5: `CodeableConcept` solo con `text`, referencia lógica y `Quantity` dentro de `component`.
 
-**Excepción a la regla 5 (ADR-001 de la librería):** qué tipos de dato acepta cada tipo de parámetro y qué campos aportan. La especificación lo define en prosa: R4 §3.1.1.4.10 para `token`, §3.1.1.4.8 para `string`, §3.1.1.4.9 para `uri`, §3.1.1.4.12 para `reference`, §3.1.1.4.11 para `quantity` y §3.1.1.4.7 para `date`. Así, `token` sobre `Coding` toma `system` y `code`; sobre `CodeableConcept`, cada `coding`; sobre `Identifier`, `system` y `value`; sobre `ContactPoint`, `value`; y sobre `code`, `boolean`, `uri`, `string` e `id`, el valor. Esa tabla va en un solo archivo y lleva un test por fila.
+**Excepción a la regla 5 (ADR-001 de la librería):** qué tipos de dato acepta cada tipo de parámetro y qué campos aportan. La especificación lo define en prosa: R4 §3.1.1.4.10 para `token`, §3.1.1.4.8 para `string`, §3.1.1.4.9 para `uri`, §3.1.1.4.12 para `reference`, §3.1.1.4.11 para `quantity`, §3.1.1.4.6 para `number` y §3.1.1.4.7 para `date`, con la tabla cruzada de §3.1.1.9. `number` acepta `decimal`, e `integer` con sus derivados; `quantity`, `Quantity` con sus derivados salvo Count y Distance, `Money` (con el sistema del binding de `currency`), `Range` y `SampledData` (plan 003). Así, `token` sobre `Coding` toma `system` y `code`; sobre `CodeableConcept`, cada `coding`; sobre `Identifier`, `system` y `value`; sobre `ContactPoint`, `value`; y sobre `code`, `boolean`, `uri`, `string` e `id`, el valor. Esa tabla va en un solo archivo y lleva un test por fila.
 
 ## 6. Versiones FHIR
 
@@ -176,14 +183,19 @@ type Composite struct {
 
 Comportamientos de hoy que la librería **corrige**. Cada uno se documenta en la prueba diferencial como diferencia intencional, citando la especificación. Como `server` no tiene instalaciones, el cambio solo exige reindexar en desarrollo.
 
-**Qué prueba el diferencial (plan 001f).** Explica cada diferencia con `server`. Cada valor de searchindex tiene que salir de una fuente distinta de la evaluación directa de `server` (`raw`), con todos sus campos iguales a la lectura que dan la especificación y la ADR-002. No es el oráculo de corrección de searchindex: ese papel lo cumple el oráculo de índice esperado sobre los generados, que corre antes como precondición. `raw` llega sin modelo, así que esa prueba reconstruye la estructura y tiene límites conocidos, registrados en el plan 001f §6. Desde el plan 002b compara también los parámetros `date`: cada intervalo de los dos lados se recalcula desde el valor de `raw` con la lectura de cada uno (`compareDates`), y cada diferencia lleva su clase (plan 002 §11.3). La sustitución de formas (`TestDateFormSubstitution`) cambia cada hoja de fecha de los generados por las formas de la tabla y compara con el oráculo.
+**Qué prueba el diferencial (plan 001f).** Explica cada diferencia con `server`. Cada valor de searchindex tiene que salir de una fuente distinta de la evaluación directa de `server` (`raw`), con todos sus campos iguales a la lectura que dan la especificación y la ADR-002. No es el oráculo de corrección de searchindex: ese papel lo cumple el oráculo de índice esperado sobre los generados, que corre antes como precondición. `raw` llega sin modelo, así que esa prueba reconstruye la estructura y tiene límites conocidos, registrados en el plan 001f §6. Desde el plan 002b compara también los parámetros `date`: cada intervalo de los dos lados se recalcula desde el valor de `raw` con la lectura de cada uno (`compareDates`), y cada diferencia lleva su clase (plan 002 §11.3). La sustitución de formas (`TestDateFormSubstitution`) cambia cada hoja de fecha de los generados por las formas de la tabla y compara con el oráculo. Desde el plan 003 compara también `number` y `quantity` (`compareQuantities`). El tipo de cada valor de `raw` sale de evaluar la misma expresión con el modelo, emparejando por el JSON del elemento, y con él se recalculan los dos lados. La forma canónica se compara con la de `server`, que el volcado calcula con su `UCUMService`.
 
 | Hoy | Librería | Motivo |
 | --- | --- | --- |
 | `Patient/1/_history/2` → tipo `_history`, id `2` | → (Patient, 1, versión 2) | Bug |
 | Composite con un solo componente: `expression_root` = `component` en una ruta y `component[0]` en otra; probablemente no correlaciona | Correlación por elemento según `SearchParameter.component` | Bug probable (sin test) |
 | `CodeableConcept` solo con `text`: no produce nada (`:text` lo pierde) | Token sin código con `Text` | Spec: `:text` busca en `CodeableConcept.text` |
-| Cantidad sin `value` → 0; SampledData → fila con 0 | Sin fila para la cantidad; advertencia para SampledData | Un 0 inventado coincide con `eq0` |
+| Cantidad sin `value` → 0; SampledData → fila con 0 | Sin fila para la cantidad, con advertencia; SampledData, los límites de sus datos como un Range (plan 003, D3) | Un 0 inventado coincide con `eq0`; las descripciones de `Observation-value-quantity` piden «the bounds of the values in sampled data» |
+| Comparador de `Quantity`: se descarta | Se indexa tal como viene (plan 003) | datatypes.html, Quantity: «The comparator element can never be ignored» |
+| `Range` → fila con valor 0 | Una entrada con `Low` y `High` inclusivos; un límite ausente queda abierto (plan 003) | Spec R4 §3.1.1.4.11: el valor del recurso es «explicitly a range» |
+| `Money`: sin `currency`, con código y sistema vacíos | `Code` = `currency` y `System` = el sistema del binding required (plan 003, D2) | datatypes.html, Money: `currency` es su unidad, ligada a ISO 4217 |
+| Count, Distance y Ratio: se indexan como cantidad | En `Unsupported`, con su `ValueType` (plan 003) | La tabla cruzada (§3.1.1.9) dice «Not used in search» |
+| Forma canónica por `float64` (`UCUMService`, también para `dB`) | Exacta (`CanonicalRat`), y sin forma canónica para una unidad sin conversión racional (plan 003, D1) | El orden y el redondeo no dependen de los últimos bits; `dB` no conserva las diferencias |
 | String: solo minúsculas | Minúsculas y sin diacríticos | Spec: comparación insensible a acentos |
 | Números en `float64` | Decimal exacto con precisión | Spec: rango implícito según precisión |
 | `dateTime` con segundos = un punto | Intervalo de su precisión (1 s, o 1 ms con fracción) | Spec: los valores tienen precisión implícita (decisión 2, §9) |

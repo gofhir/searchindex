@@ -28,6 +28,7 @@ type Set struct {
 	byBase   map[string][]searchindex.SearchParameter
 	arrays   map[string]map[string]bool
 	bases    map[string]string // tipo → tipo base (StructureDefinition.baseDefinition)
+	bindings map[string]string // ruta → sistema del binding required
 }
 
 var _ searchindex.Definitions = (*Set)(nil)
@@ -90,6 +91,7 @@ func fromData(d *Data) (*Set, error) {
 		byBase:   map[string][]searchindex.SearchParameter{},
 		arrays:   make(map[string]map[string]bool, len(d.ArrayPaths)),
 		bases:    d.BaseTypes,
+		bindings: d.BindingSystems,
 	}
 	for _, sp := range d.SearchParameters {
 		s.byURL[sp.URL] = sp
@@ -158,11 +160,18 @@ func (s *Set) IsArrayElement(resourceType, path string) bool {
 	return s.arrays[resourceType][path]
 }
 
+// BindingSystem implementa searchindex.Definitions.
+func (s *Set) BindingSystem(path string) (string, bool) {
+	system, ok := s.bindings[path]
+	return system, ok
+}
+
 // Equal informa si dos conjuntos tienen las mismas definiciones: los mismos
-// SearchParameter, rutas repetibles y tipos base.
+// SearchParameter, rutas repetibles, tipos base y sistemas de bindings.
 func (s *Set) Equal(o *Set) bool {
 	return s.version == o.version &&
 		reflect.DeepEqual(s.byURL, o.byURL) &&
 		reflect.DeepEqual(s.arrays, o.arrays) &&
-		reflect.DeepEqual(s.bases, o.bases)
+		reflect.DeepEqual(s.bases, o.bases) &&
+		reflect.DeepEqual(s.bindings, o.bindings)
 }

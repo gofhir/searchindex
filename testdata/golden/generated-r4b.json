@@ -1,6 +1,6 @@
 {
   "instances": 1594,
-  "ambiguous": 1867,
+  "ambiguous": 1918,
   "params": {
     "http://hl7.org/fhir/SearchParameter/Account-identifier": {
       "values": 23,
@@ -41,6 +41,10 @@
     "http://hl7.org/fhir/SearchParameter/ActivityDefinition-context": {
       "values": 47,
       "digest": "a839291578bdcc218e09f37016ab01530d7adb87b988efb27b2810ab28ddf20c"
+    },
+    "http://hl7.org/fhir/SearchParameter/ActivityDefinition-context-quantity": {
+      "values": 2,
+      "digest": "de366f63fe38c3cca6d34612f6444018f2155187997fb6457fc76660b0dce73a"
     },
     "http://hl7.org/fhir/SearchParameter/ActivityDefinition-context-type": {
       "values": 30,
@@ -598,6 +602,10 @@
       "values": 13,
       "digest": "c37582bcf7469046599b7611fd58d99a7a81277acdf89214aa986646b9491025"
     },
+    "http://hl7.org/fhir/SearchParameter/ChargeItem-factor-override": {
+      "values": 13,
+      "digest": "1c437968c838e1c0ac1d73d96ea8b554a66ab5804dabb6f959053f4924353017"
+    },
     "http://hl7.org/fhir/SearchParameter/ChargeItem-identifier": {
       "values": 31,
       "digest": "30954ba06f18cb7f30ce4ab385d1f93299e9dab363511ddbae2aec502b77a323"
@@ -622,6 +630,14 @@
       "values": 13,
       "digest": "9827f543d8011dfeadb4ac19af7544386b7b91b2d6aa88dfcba2a80aa6d13bfb"
     },
+    "http://hl7.org/fhir/SearchParameter/ChargeItem-price-override": {
+      "values": 13,
+      "digest": "0bd6dfe3105884f1cb27b3167086f3ea0832b4b919c22bf84a765990179b7399"
+    },
+    "http://hl7.org/fhir/SearchParameter/ChargeItem-quantity": {
+      "values": 13,
+      "digest": "eb69907c8ebb1ac524d4a71996ed3062b3ba1f8ded39a15eccf29bfed0a9cf7b"
+    },
     "http://hl7.org/fhir/SearchParameter/ChargeItem-requesting-organization": {
       "values": 13,
       "digest": "ae1722bb012be16052a886d18e92c942f1afd25e07b9d81f86015d47bd13a3c5"
@@ -637,6 +653,10 @@
     "http://hl7.org/fhir/SearchParameter/ChargeItemDefinition-context": {
       "values": 44,
       "digest": "15e151eb18c3f1c43c02338ec41cfa95895d100ff26385a596d1a68e7e69ab32"
+    },
+    "http://hl7.org/fhir/SearchParameter/ChargeItemDefinition-context-quantity": {
+      "values": 2,
+      "digest": "563ee1d470038e331fb613f89869e310f876a31d2698daa3e5f98f1c6b0c6639"
     },
     "http://hl7.org/fhir/SearchParameter/ChargeItemDefinition-context-type": {
       "values": 26,
@@ -685,6 +705,10 @@
     "http://hl7.org/fhir/SearchParameter/Citation-context": {
       "values": 46,
       "digest": "b2a408a0c40fd23731da239f54aad432d97f165b83ed5f2e78ed604d30915ae2"
+    },
+    "http://hl7.org/fhir/SearchParameter/Citation-context-quantity": {
+      "values": 2,
+      "digest": "e05c6b13200d7684be9aad1714e3b7349ad7544a546a2324ffce19945d91d057"
     },
     "http://hl7.org/fhir/SearchParameter/Citation-context-type": {
       "values": 28,
@@ -1182,6 +1206,10 @@
       "values": 6,
       "digest": "54b7b33c75af1edf5e7f32836d490f9e02f2d5f9c035bc1dbe7f9cb618088279"
     },
+    "http://hl7.org/fhir/SearchParameter/Condition-abatement-age": {
+      "values": 2,
+      "digest": "1386e431f5adb8a76eee8fe42110080f459c3838f3d143296b94a1defbfd705c"
+    },
     "http://hl7.org/fhir/SearchParameter/Condition-abatement-date": {
       "values": 8,
       "digest": "fa89e9c2eb9c2d17df3eeb055daf7988a080c847fb944335b9407be72ad12271"
@@ -1217,6 +1245,10 @@
     "http://hl7.org/fhir/SearchParameter/Condition-evidence-detail": {
       "values": 30,
       "digest": "46f5e0e83ac59dcdcdd6648dac7f2548e0c04df5ce67405d427f5127a0f194b2"
+    },
+    "http://hl7.org/fhir/SearchParameter/Condition-onset-age": {
+      "values": 2,
+      "digest": "a6c5d34b23fa0ea7bff7e26b013281172106fac55dd4d314f56cc43c40d7922d"
     },
     "http://hl7.org/fhir/SearchParameter/Condition-onset-date": {
       "values": 8,
@@ -1794,6 +1826,10 @@
       "values": 25,
       "digest": "0b6261ed71028b3045625554677785c8d205ad57b29cd5312215b303b741a86e"
     },
+    "http://hl7.org/fhir/SearchParameter/Encounter-length": {
+      "values": 6,
+      "digest": "b0a8fac79bca69a4607436179a20eee3d70adfefdd44e893d56a41112265b121"
+    },
     "http://hl7.org/fhir/SearchParameter/Encounter-location": {
       "values": 21,
       "digest": "d9459135ed1495fa0d4596f27c722005a4c4520c6819608ff3ad848991315993"
@@ -1922,6 +1958,10 @@
       "values": 43,
       "digest": "e6182f4791197c3630b914a55b7a17cd79edf146a31ed99ab2f27a4108f9ed1c"
     },
+    "http://hl7.org/fhir/SearchParameter/EventDefinition-context-quantity": {
+      "values": 2,
+      "digest": "c6b320bcf31519ec1116bd1a37d1417300af4b86cebc70eb46915c834983d56d"
+    },
     "http://hl7.org/fhir/SearchParameter/EventDefinition-context-type": {
       "values": 26,
       "digest": "475e87d5a8e6d6891f69491733790f890e384c232a95869e3a54138289640594"
@@ -1994,6 +2034,10 @@
       "values": 46,
       "digest": "368771d6ef76f3605d2e794e24ad1ea90ac29d38353542a35c1f87e52d8b4651"
     },
+    "http://hl7.org/fhir/SearchParameter/Evidence-context-quantity": {
+      "values": 2,
+      "digest": "8d014773ef6dc7ea3ac0467465453cd450d3cb91fcdd359dad3d9ebfdc369bee"
+    },
     "http://hl7.org/fhir/SearchParameter/Evidence-context-type": {
       "values": 28,
       "digest": "35eff75e3b6ff20de194ed4320b33a4ee47394ad245e467a292ea24e640e5de7"
@@ -2034,6 +2078,10 @@
       "values": 47,
       "digest": "1f0792db49b6252509059c0f5facc3ef849fde1ee44df435f12bd0bc74aa444f"
     },
+    "http://hl7.org/fhir/SearchParameter/EvidenceReport-context-quantity": {
+      "values": 2,
+      "digest": "9124ec78e5336b29b8291810128034eaad68fe47812c6d4c16268e0c7d7f81fb"
+    },
     "http://hl7.org/fhir/SearchParameter/EvidenceReport-context-type": {
       "values": 29,
       "digest": "aa0fe08eeb7711a6378da130f7c4f93bc4579587c8c15cbfd341a7a2ec8ce7e8"
@@ -2057,6 +2105,10 @@
     "http://hl7.org/fhir/SearchParameter/EvidenceVariable-context": {
       "values": 46,
       "digest": "d1f9ce1daea14c407632bc070a71c4d51cd6985157fb8746b21ae0b141ac9d73"
+    },
+    "http://hl7.org/fhir/SearchParameter/EvidenceVariable-context-quantity": {
+      "values": 2,
+      "digest": "17a3beddf882a976bc86782d3258bf2520a758484594ec1fafd300d2b536f8e8"
     },
     "http://hl7.org/fhir/SearchParameter/EvidenceVariable-context-type": {
       "values": 28,
@@ -2101,6 +2153,10 @@
     "http://hl7.org/fhir/SearchParameter/ExampleScenario-context": {
       "values": 43,
       "digest": "e9578ab22f7800257a9d2db1f6c5683f82dc36d0c26dc4b55bb50674b245d1a3"
+    },
+    "http://hl7.org/fhir/SearchParameter/ExampleScenario-context-quantity": {
+      "values": 2,
+      "digest": "edfc965875b756b2da971d77bb4f92118cce715a5ff00e91560ba25b13fc9228"
     },
     "http://hl7.org/fhir/SearchParameter/ExampleScenario-context-type": {
       "values": 25,
@@ -2678,6 +2734,14 @@
       "values": 11,
       "digest": "0169e7017ca87592f5d826772c3b4062d5c96643a75d0cca115f4262f1b2d6b8"
     },
+    "http://hl7.org/fhir/SearchParameter/Invoice-totalgross": {
+      "values": 11,
+      "digest": "9e7bfcc7d33ee7dfab8b88f2a6659f47e31172ed754c2c6f60b20ed66092f9b0"
+    },
+    "http://hl7.org/fhir/SearchParameter/Invoice-totalnet": {
+      "values": 11,
+      "digest": "6eaaacc70bc57b8ec4bfb8fc3821076462ef7c822c6b324423651de71c58d4a1"
+    },
     "http://hl7.org/fhir/SearchParameter/Invoice-type": {
       "values": 11,
       "digest": "e3c8321bb22a310aeb8743f77f2e1ef489a63307493628c20715ffd95e1d7611"
@@ -2693,6 +2757,10 @@
     "http://hl7.org/fhir/SearchParameter/Library-context": {
       "values": 43,
       "digest": "43f822a8b5aac7ef8e66ec2244662a34280514657f0a17b136e08091db856dc3"
+    },
+    "http://hl7.org/fhir/SearchParameter/Library-context-quantity": {
+      "values": 2,
+      "digest": "195beee0d898ca8d76c6299c1875cbb05cf80e5b1c4bd690be2869fa44f89388"
     },
     "http://hl7.org/fhir/SearchParameter/Library-context-type": {
       "values": 26,
@@ -2881,6 +2949,10 @@
     "http://hl7.org/fhir/SearchParameter/Measure-context": {
       "values": 43,
       "digest": "592356f8c9b71413e83711bd9f4d29c8f5cca15804afcc07253070bd2f0376ff"
+    },
+    "http://hl7.org/fhir/SearchParameter/Measure-context-quantity": {
+      "values": 2,
+      "digest": "392097bca63e4aa7f2c155feedc872ff968a0a92f0c93a7f569e549a013a9bb4"
     },
     "http://hl7.org/fhir/SearchParameter/Measure-context-type": {
       "values": 26,
@@ -3390,6 +3462,22 @@
       "values": 5,
       "digest": "9506fef1f38eae4986035fa727d858c86d7fb60b2286e0ca152155a0b31ca8b4"
     },
+    "http://hl7.org/fhir/SearchParameter/MolecularSequence-variant-end": {
+      "values": 6,
+      "digest": "8bdcd03340ba0c3422c66ec886d7fb486fe793caa57a3b5ff40bae25c5cde3e0"
+    },
+    "http://hl7.org/fhir/SearchParameter/MolecularSequence-variant-start": {
+      "values": 6,
+      "digest": "8bdcd03340ba0c3422c66ec886d7fb486fe793caa57a3b5ff40bae25c5cde3e0"
+    },
+    "http://hl7.org/fhir/SearchParameter/MolecularSequence-window-end": {
+      "values": 5,
+      "digest": "2de065e391469245c7da292a20affa4f4996a222066d5d6dfa4806b25048a811"
+    },
+    "http://hl7.org/fhir/SearchParameter/MolecularSequence-window-start": {
+      "values": 5,
+      "digest": "2de065e391469245c7da292a20affa4f4996a222066d5d6dfa4806b25048a811"
+    },
     "http://hl7.org/fhir/SearchParameter/NamingSystem-contact": {
       "values": 8,
       "digest": "3e5015942a632bd3b1dbc53d7fd148fc1d917764090e72bd541a155c28b227ca"
@@ -3486,6 +3574,10 @@
       "values": 2,
       "digest": "ad862d0a400f94f524f0ddab409ff14f06136b78f12d34e34c25178ca6496dc8"
     },
+    "http://hl7.org/fhir/SearchParameter/Observation-combo-value-quantity": {
+      "values": 43,
+      "digest": "4fc0a056b5a66b25a659c82a22cacb07cdbd8c2d9c61893159d29a5c2c5542b7"
+    },
     "http://hl7.org/fhir/SearchParameter/Observation-component-code": {
       "values": 60,
       "digest": "fd7f1d89859cfceb95ff910819194a7d93bbf180b00ad50744a5ebf1a44feeae"
@@ -3497,6 +3589,10 @@
     "http://hl7.org/fhir/SearchParameter/Observation-component-value-concept": {
       "values": 1,
       "digest": "e60bb79d215e01e6f5b31c56d1394f97e51feacd0800e0777ce714848963bd41"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-component-value-quantity": {
+      "values": 31,
+      "digest": "007ea74fdd520e29265e1993e236eee65ce1c91ea35c4fdb0ebbab5a461097fa"
     },
     "http://hl7.org/fhir/SearchParameter/Observation-data-absent-reason": {
       "values": 23,
@@ -3549,6 +3645,10 @@
     "http://hl7.org/fhir/SearchParameter/Observation-value-date": {
       "values": 2,
       "digest": "0c3b822011509c4b3c5a13822825ca88f973441eb2088c455d71cb1761eeed18"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-value-quantity": {
+      "values": 12,
+      "digest": "039ca8682bc71434470d61a56c6e31d9c7a84c0ab8fe333d8f45672c6560df29"
     },
     "http://hl7.org/fhir/SearchParameter/Observation-value-string": {
       "values": 2,
@@ -3870,6 +3970,10 @@
       "values": 45,
       "digest": "2a0b0a15d54c346bfdcb15e772e9f33fbfe4bede200c14a55defba909449b227"
     },
+    "http://hl7.org/fhir/SearchParameter/PlanDefinition-context-quantity": {
+      "values": 2,
+      "digest": "9df4d9f5d612180209932374e937f7253f01e76953585e7c641dc2c4009fb776"
+    },
     "http://hl7.org/fhir/SearchParameter/PlanDefinition-context-type": {
       "values": 28,
       "digest": "98f6f699780ffe1655e43dca215e16d8a2add55e59cd07c083c1ea5779db395b"
@@ -4094,6 +4198,10 @@
       "values": 51,
       "digest": "68b5e62d0db9d19af21743e18188740b6a86c37671336c59e43e045ccdfbed89"
     },
+    "http://hl7.org/fhir/SearchParameter/Questionnaire-context-quantity": {
+      "values": 2,
+      "digest": "bb49cb909f6df93845ee6da02579772e1dfb74b5672aac1045517b8099620576"
+    },
     "http://hl7.org/fhir/SearchParameter/Questionnaire-context-type": {
       "values": 33,
       "digest": "e252bab7dbffd3c27971c550bebb8a65dcc511b686a3f956b4910a5ce6a1acf0"
@@ -4306,6 +4414,10 @@
       "values": 43,
       "digest": "d37af24307cf1832b9b0e2c41f3d7607edc3dc07232d3fbc8ce57d25f5f6d46e"
     },
+    "http://hl7.org/fhir/SearchParameter/ResearchDefinition-context-quantity": {
+      "values": 2,
+      "digest": "2636a06f124d883772035927df3f6e088c69dcf17d9031176516f1d5ad14027b"
+    },
     "http://hl7.org/fhir/SearchParameter/ResearchDefinition-context-type": {
       "values": 26,
       "digest": "2d8417d6b607c8f02b6d877a964637e0d88bbb0734da0c06cf22f6d05c2b83a4"
@@ -4381,6 +4493,10 @@
     "http://hl7.org/fhir/SearchParameter/ResearchElementDefinition-context": {
       "values": 43,
       "digest": "8ef53f893c4ce6392ccd63abc1378b05edcdf5a3773e309616bfcd8a6b73fe00"
+    },
+    "http://hl7.org/fhir/SearchParameter/ResearchElementDefinition-context-quantity": {
+      "values": 2,
+      "digest": "580be878ad86d3f00f1ec8943ca2edff23bda913fd5f166593ef9ae5c6c98c26"
     },
     "http://hl7.org/fhir/SearchParameter/ResearchElementDefinition-context-type": {
       "values": 26,
@@ -4561,6 +4677,10 @@
     "http://hl7.org/fhir/SearchParameter/RiskAssessment-performer": {
       "values": 11,
       "digest": "337dfc750196eb2447610cee122faf39e73dbb91c721fc22e513e7740c88a46f"
+    },
+    "http://hl7.org/fhir/SearchParameter/RiskAssessment-probability": {
+      "values": 16,
+      "digest": "d0301045c4bc8d4a54f18cefc3ee50f54b4eed2b9fbfb9496fc3ffb623bb65d2"
     },
     "http://hl7.org/fhir/SearchParameter/RiskAssessment-risk": {
       "values": 23,
@@ -4906,6 +5026,10 @@
       "values": 22,
       "digest": "3c8045754d1856996a6ff0f673c8ebec4db8e80aee9f4c7540378e2cd13c2519"
     },
+    "http://hl7.org/fhir/SearchParameter/Substance-quantity": {
+      "values": 6,
+      "digest": "17909f140e589cd0fa0c97c331f76bcd8125b0db9e18a4d4d91cc166aec7bfcf"
+    },
     "http://hl7.org/fhir/SearchParameter/Substance-status": {
       "values": 5,
       "digest": "c9950d67e76ef1693a6e6c87cada99e027db613da1d82adf877d9737d8ac118f"
@@ -5070,6 +5194,10 @@
       "values": 43,
       "digest": "e776436b518644212d2d92df6c4f977f8196589a09d8d45ca1ef79049197ce62"
     },
+    "http://hl7.org/fhir/SearchParameter/TestScript-context-quantity": {
+      "values": 2,
+      "digest": "a94a1b1a55425b6f957fde21ad9014e924f40c80344558c01269393a0e27dd09"
+    },
     "http://hl7.org/fhir/SearchParameter/TestScript-context-type": {
       "values": 25,
       "digest": "11b3841d18f9c25c9b95f4346095a75cced52682bc4f12ffbd1974bd7d74ab12"
@@ -5173,6 +5301,10 @@
     "http://hl7.org/fhir/SearchParameter/conformance-context": {
       "values": 722,
       "digest": "4b5f1662275e6d7069fa6caa622daa76e531089ac24a4b554fcca674af1965f8"
+    },
+    "http://hl7.org/fhir/SearchParameter/conformance-context-quantity": {
+      "values": 28,
+      "digest": "e9ff05b5718becd505ecbe60e4a713c942a64387f036df55edf6122c17c0fdf2"
     },
     "http://hl7.org/fhir/SearchParameter/conformance-context-type": {
       "values": 345,

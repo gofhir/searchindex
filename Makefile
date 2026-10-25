@@ -16,6 +16,8 @@ vet:
 
 test:
 	go test ./...
+	# El canonicalizador se comparte entre Extract concurrentes (plan 003).
+	go test -race -run TestCanonicalizerIsConcurrent ./ucum
 
 # Descarga los packages oficiales (checksums fijados) y verifica que los datos
 # embebidos son idénticos a cargarlos en tiempo de ejecución. Corre todos los

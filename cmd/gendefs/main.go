@@ -47,7 +47,7 @@ func run(pkgs []string, out string) error {
 	if err := d.Encode(f); err != nil {
 		return err
 	}
-	fmt.Printf("%s: FHIR %s, %d SearchParameters, %d types with repeating paths, %d types with a base (%s)\n",
-		out, d.FHIRVersion, len(d.SearchParameters), len(d.ArrayPaths), len(d.BaseTypes), strings.Join(d.Packages, ", "))
+	fmt.Printf("%s: FHIR %s, %d SearchParameters, %d types with repeating paths, %d types with a base, %d binding systems (%s)\n",
+		out, d.FHIRVersion, len(d.SearchParameters), len(d.ArrayPaths), len(d.BaseTypes), len(d.BindingSystems), strings.Join(d.Packages, ", "))
 	return nil
 }

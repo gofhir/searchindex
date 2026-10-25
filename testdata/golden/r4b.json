@@ -71,6 +71,13 @@
       "resources": 4,
       "digest": "f19aa6e6fa6f2645898a8a785d50b882a6ab9de8643a8729c3af67b8bb83a8c5"
     },
+    "http://hl7.org/fhir/SearchParameter/ActivityDefinition-context-quantity": {
+      "code": "context-quantity",
+      "type": "quantity",
+      "values": 1,
+      "resources": 1,
+      "digest": "1be8f7baa89e29cddf88e016895c96fddcdbad2704bd8be157d4c744e0b0e86e"
+    },
     "http://hl7.org/fhir/SearchParameter/ActivityDefinition-context-type": {
       "code": "context-type",
       "type": "token",
@@ -1008,6 +1015,13 @@
       "resources": 1,
       "digest": "279a136f955f29e70b5557d8f6d8606b1738b83372ffe5fcc7ea55c0ead30b25"
     },
+    "http://hl7.org/fhir/SearchParameter/ChargeItem-factor-override": {
+      "code": "factor-override",
+      "type": "number",
+      "values": 1,
+      "resources": 1,
+      "digest": "400b280a9e0ef26f4200ef166948de8acecf86806c898ea28ac61f050c6ec8fd"
+    },
     "http://hl7.org/fhir/SearchParameter/ChargeItem-identifier": {
       "code": "identifier",
       "type": "token",
@@ -1049,6 +1063,20 @@
       "values": 1,
       "resources": 1,
       "digest": "03dbd4794d03528d1d3567ce7b055cc9d547aeeaedabdc37ef18979092b3775b"
+    },
+    "http://hl7.org/fhir/SearchParameter/ChargeItem-price-override": {
+      "code": "price-override",
+      "type": "quantity",
+      "values": 1,
+      "resources": 1,
+      "digest": "0f1df6426efe6858ad3cdfb1b486c3b32c1ec54afd2cf67e7afee34ada50b53a"
+    },
+    "http://hl7.org/fhir/SearchParameter/ChargeItem-quantity": {
+      "code": "quantity",
+      "type": "quantity",
+      "values": 1,
+      "resources": 1,
+      "digest": "56e0fe57562da075049922d04f59c6d64ab725dccd723e07a5806811f33e7df6"
     },
     "http://hl7.org/fhir/SearchParameter/ChargeItem-requesting-organization": {
       "code": "requesting-organization",
@@ -1825,6 +1853,13 @@
       "resources": 2,
       "digest": "89fc950a105c4fe832d0a405d020079fcce681d877c057efd011b99773570b6c"
     },
+    "http://hl7.org/fhir/SearchParameter/Condition-abatement-age": {
+      "code": "abatement-age",
+      "type": "quantity",
+      "values": 1,
+      "resources": 1,
+      "digest": "eed4fab3d4d96c093da4272505f1870d7d6a9f75f327b580b1348bfb3b4d4794"
+    },
     "http://hl7.org/fhir/SearchParameter/Condition-abatement-date": {
       "code": "abatement-date",
       "type": "date",
@@ -1887,6 +1922,13 @@
       "values": 3,
       "resources": 3,
       "digest": "265a1bc5e04c35d1c7a7c79d135eaab667e5b17442c3078013d0db13d4050fea"
+    },
+    "http://hl7.org/fhir/SearchParameter/Condition-onset-age": {
+      "code": "onset-age",
+      "type": "quantity",
+      "values": 1,
+      "resources": 1,
+      "digest": "b96b076834637d9b0b1db07054a90c14c031fd865ed23b2610306e2ad897fc44"
     },
     "http://hl7.org/fhir/SearchParameter/Condition-onset-date": {
       "code": "onset-date",
@@ -2793,6 +2835,13 @@
       "resources": 1,
       "digest": "d42628f6f4f3f8b0fbb820b8a0ed57c61331d8db5e8a51ae4c01bcf7835af032"
     },
+    "http://hl7.org/fhir/SearchParameter/Encounter-length": {
+      "code": "length",
+      "type": "quantity",
+      "values": 4,
+      "resources": 4,
+      "digest": "10dc255e2e5dae98f6870946ab4dd93ad65a6d7906f7325ecd2c3ff850227d14"
+    },
     "http://hl7.org/fhir/SearchParameter/Encounter-location": {
       "code": "location",
       "type": "reference",
@@ -3015,6 +3064,13 @@
       "resources": 5,
       "digest": "1e78fb89af8f68b4036fb08a6b2e5ef3b41264e512139dfc442c0e67e6d339c4"
     },
+    "http://hl7.org/fhir/SearchParameter/Evidence-context-quantity": {
+      "code": "context-quantity",
+      "type": "quantity",
+      "values": 2,
+      "resources": 2,
+      "digest": "66f1bd7b8268fd7c34e70440cb83ba84bb33fcdd9cead13878bf4696a37590c2"
+    },
     "http://hl7.org/fhir/SearchParameter/Evidence-context-type": {
       "code": "context-type",
       "type": "token",
@@ -3063,6 +3119,13 @@
       "values": 10,
       "resources": 10,
       "digest": "b78e25bd0337c4b30b847c3b4519ff8355619a2f262cc6225a71d8106dfe1fa2"
+    },
+    "http://hl7.org/fhir/SearchParameter/EvidenceVariable-context-quantity": {
+      "code": "context-quantity",
+      "type": "quantity",
+      "values": 1,
+      "resources": 1,
+      "digest": "b139fc133955a03478e6ef21dc3b18468814874dd2a48b0a763720b32b71dc8a"
     },
     "http://hl7.org/fhir/SearchParameter/EvidenceVariable-context-type": {
       "code": "context-type",
@@ -3882,6 +3945,20 @@
       "resources": 1,
       "digest": "f482c222a9277bbe0475e7ac8291eaeecb8dacc65e7f10895b32be38b6d537c8"
     },
+    "http://hl7.org/fhir/SearchParameter/Invoice-totalgross": {
+      "code": "totalgross",
+      "type": "quantity",
+      "values": 1,
+      "resources": 1,
+      "digest": "099db170fce079c01791498ffbc5f5752c0851506eb92698435a90bdfcb8eb69"
+    },
+    "http://hl7.org/fhir/SearchParameter/Invoice-totalnet": {
+      "code": "totalnet",
+      "type": "quantity",
+      "values": 1,
+      "resources": 1,
+      "digest": "200f1058957aa1d77bd70101db95068eee652352385868a4cea3fe9eab38041c"
+    },
     "http://hl7.org/fhir/SearchParameter/Library-composed-of": {
       "code": "composed-of",
       "type": "reference",
@@ -3902,6 +3979,13 @@
       "values": 25,
       "resources": 11,
       "digest": "0c14ffd97fdb8a2148b6edd24465deeccf2c6acc9fa138ddfa4c876ef2293843"
+    },
+    "http://hl7.org/fhir/SearchParameter/Library-context-quantity": {
+      "code": "context-quantity",
+      "type": "quantity",
+      "values": 1,
+      "resources": 1,
+      "digest": "5c02ba349900677dc439df87d92536441dd136a47deead47ff054be0b8b7c0bc"
     },
     "http://hl7.org/fhir/SearchParameter/Library-context-type": {
       "code": "context-type",
@@ -4220,6 +4304,13 @@
       "values": 1,
       "resources": 1,
       "digest": "545d002a4f4b94e89fcc2c84967923b550b0aed140fa0fb969be95f57475cb73"
+    },
+    "http://hl7.org/fhir/SearchParameter/Measure-context-quantity": {
+      "code": "context-quantity",
+      "type": "quantity",
+      "values": 1,
+      "resources": 1,
+      "digest": "fbdecffea8c1f9acb89080475846fc7c4676a660030275c1e0f6b9b8bb364164"
     },
     "http://hl7.org/fhir/SearchParameter/Measure-context-type": {
       "code": "context-type",
@@ -4988,6 +5079,34 @@
       "resources": 15,
       "digest": "72da8c771ea60861ebda396b10cd1febc0bac74b318d59b1a7e3198e15bed375"
     },
+    "http://hl7.org/fhir/SearchParameter/MolecularSequence-variant-end": {
+      "code": "variant-end",
+      "type": "number",
+      "values": 18,
+      "resources": 14,
+      "digest": "0ac9b4816d1e4518c2dce89c1ee83896f15758132b52bff8ef946488ecc264db"
+    },
+    "http://hl7.org/fhir/SearchParameter/MolecularSequence-variant-start": {
+      "code": "variant-start",
+      "type": "number",
+      "values": 18,
+      "resources": 14,
+      "digest": "6e48667219d446e292f757c2ee14244ca08952a90443c25ca92f214659cb1d1a"
+    },
+    "http://hl7.org/fhir/SearchParameter/MolecularSequence-window-end": {
+      "code": "window-end",
+      "type": "number",
+      "values": 17,
+      "resources": 17,
+      "digest": "34a1d9696e7c4c20ba020a29e1dc9f87d135487546db87ce4df82a260a68e161"
+    },
+    "http://hl7.org/fhir/SearchParameter/MolecularSequence-window-start": {
+      "code": "window-start",
+      "type": "number",
+      "values": 17,
+      "resources": 17,
+      "digest": "50f5340e0e58b2f41243b609a03310ac020f889b1c24a2fff067ebb80ccdfed7"
+    },
     "http://hl7.org/fhir/SearchParameter/NamingSystem-contact": {
       "code": "contact",
       "type": "string",
@@ -5135,6 +5254,13 @@
       "resources": 22,
       "digest": "b2beac82aab2876188057b51164be695b25b14c7d28118f330ca2c3f32bfca17"
     },
+    "http://hl7.org/fhir/SearchParameter/Observation-combo-value-quantity": {
+      "code": "combo-value-quantity",
+      "type": "quantity",
+      "values": 41,
+      "resources": 35,
+      "digest": "7cf683838f312dbf759ee16168cbc504348a3298b8e31d714a7d29921a54fb82"
+    },
     "http://hl7.org/fhir/SearchParameter/Observation-component-code": {
       "code": "component-code",
       "type": "token",
@@ -5155,6 +5281,13 @@
       "values": 61,
       "resources": 8,
       "digest": "bb84097b589b87617b8d42a4034484ba27304957f5f308bdf755f3c2f7061676"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-component-value-quantity": {
+      "code": "component-value-quantity",
+      "type": "quantity",
+      "values": 11,
+      "resources": 5,
+      "digest": "3b2b6c31a0bbe02f67741d652d3c8e88f4c3a6a3aeea890c9f7ffb46ecbe8371"
     },
     "http://hl7.org/fhir/SearchParameter/Observation-data-absent-reason": {
       "code": "data-absent-reason",
@@ -5255,6 +5388,13 @@
       "values": 1,
       "resources": 1,
       "digest": "30144afe497b76b226a1895c99203f6c734a6ca468f6516ea7ec3167f3e3a10c"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-value-quantity": {
+      "code": "value-quantity",
+      "type": "quantity",
+      "values": 30,
+      "resources": 30,
+      "digest": "52df841c5492dfad472a62f155842c47d134dec6a2544ce135c62fa8a89aedc6"
     },
     "http://hl7.org/fhir/SearchParameter/Observation-value-string": {
       "code": "value-string",
@@ -5790,6 +5930,13 @@
       "values": 28,
       "resources": 11,
       "digest": "cb96eb6163fa0f454766108e529ffc14d5b932c76b2a914017d89c3a15ed6575"
+    },
+    "http://hl7.org/fhir/SearchParameter/PlanDefinition-context-quantity": {
+      "code": "context-quantity",
+      "type": "quantity",
+      "values": 1,
+      "resources": 1,
+      "digest": "414774818e1fdec1251a70e80486a6afc9e765f386806dcfae2852aeee550ab9"
     },
     "http://hl7.org/fhir/SearchParameter/PlanDefinition-context-type": {
       "code": "context-type",
@@ -6618,6 +6765,13 @@
       },
       "digest": "91760ac2420673e4f4c5f52853a87ac67cf2266c8273b9ed6697e426396887ba"
     },
+    "http://hl7.org/fhir/SearchParameter/RiskAssessment-probability": {
+      "code": "probability",
+      "type": "number",
+      "values": 10,
+      "resources": 3,
+      "digest": "1363eab93725faedf7998757fda09e7f33fe868e2012fc02c9a31299b35c5def"
+    },
     "http://hl7.org/fhir/SearchParameter/RiskAssessment-risk": {
       "code": "risk",
       "type": "token",
@@ -7184,6 +7338,13 @@
       "resources": 3,
       "digest": "4480d3f0c5bdc9b0ac6eea075bdc52efa80b3d90a28d4cd9299d3bdf05e08074"
     },
+    "http://hl7.org/fhir/SearchParameter/Substance-quantity": {
+      "code": "quantity",
+      "type": "quantity",
+      "values": 1,
+      "resources": 1,
+      "digest": "a27e3ce78dd19bbbec6fd6f30f84bbe238c3d82d19f48502fb71ffd3141ce031"
+    },
     "http://hl7.org/fhir/SearchParameter/Substance-status": {
       "code": "status",
       "type": "token",
@@ -7667,6 +7828,13 @@
       "resources": 9,
       "digest": "c67fabe5fdf110691c01299b2aece8aef9ba562bd78352aa30891922769af515"
     },
+    "http://hl7.org/fhir/SearchParameter/conformance-context-quantity": {
+      "code": "context-quantity",
+      "type": "quantity",
+      "values": 1,
+      "resources": 1,
+      "digest": "e974c830e2f06c9fdc8e33056ddc0fbc7004362a8a100fc40f34c7d2f27f8dea"
+    },
     "http://hl7.org/fhir/SearchParameter/conformance-context-type": {
       "code": "context-type",
       "type": "token",
@@ -7962,14 +8130,6 @@
       "Reason": "SearchParameter without expression"
     },
     {
-      "Param": "abatement-age",
-      "URL": "http://hl7.org/fhir/SearchParameter/Condition-abatement-age",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "Condition.abatement.as(Age) | Condition.abatement.as(Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "activity-date",
       "URL": "http://hl7.org/fhir/SearchParameter/CarePlan-activity-date",
       "ParamType": "date",
@@ -7983,7 +8143,7 @@
       "ParamType": "number",
       "ValueType": "",
       "Expression": "",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "SearchParameter without expression"
     },
     {
       "Param": "birthOrderBoolean",
@@ -8066,14 +8226,6 @@
       "Reason": "parameter type not implemented yet"
     },
     {
-      "Param": "combo-value-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/Observation-combo-value-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(Observation.value as Quantity) | (Observation.value as SampledData) | (Observation.component.value as Quantity) | (Observation.component.value as SampledData)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "component-code-value-concept",
       "URL": "http://hl7.org/fhir/SearchParameter/Observation-component-code-value-concept",
       "ParamType": "composite",
@@ -8087,142 +8239,6 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Observation.component",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "component-value-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/Observation-component-value-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(Observation.component.value as Quantity) | (Observation.component.value as SampledData)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/ActivityDefinition-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(ActivityDefinition.useContext.value as Quantity) | (ActivityDefinition.useContext.value as Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/ChargeItemDefinition-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(ChargeItemDefinition.useContext.value as Quantity) | (ChargeItemDefinition.useContext.value as Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/Citation-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(Citation.useContext.value as Quantity) | (Citation.useContext.value as Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/EventDefinition-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(EventDefinition.useContext.value as Quantity) | (EventDefinition.useContext.value as Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/Evidence-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(Evidence.useContext.value as Quantity) | (Evidence.useContext.value as Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/EvidenceReport-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(EvidenceReport.useContext.value as Quantity) | (EvidenceReport.useContext.value as Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/EvidenceVariable-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(EvidenceVariable.useContext.value as Quantity) | (EvidenceVariable.useContext.value as Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/ExampleScenario-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(ExampleScenario.useContext.value as Quantity) | (ExampleScenario.useContext.value as Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/Library-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(Library.useContext.value as Quantity) | (Library.useContext.value as Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/Measure-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(Measure.useContext.value as Quantity) | (Measure.useContext.value as Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/PlanDefinition-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(PlanDefinition.useContext.value as Quantity) | (PlanDefinition.useContext.value as Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/Questionnaire-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(Questionnaire.useContext.value as Quantity) | (Questionnaire.useContext.value as Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/ResearchDefinition-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(ResearchDefinition.useContext.value as Quantity) | (ResearchDefinition.useContext.value as Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/ResearchElementDefinition-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(ResearchElementDefinition.useContext.value as Quantity) | (ResearchElementDefinition.useContext.value as Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/TestScript-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(TestScript.useContext.value as Quantity) | (TestScript.useContext.value as Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/conformance-context-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(CapabilityStatement.useContext.value as Quantity) | (CapabilityStatement.useContext.value as Range) | (CodeSystem.useContext.value as Quantity) | (CodeSystem.useContext.value as Range) | (CompartmentDefinition.useContext.value as Quantity) | (CompartmentDefinition.useContext.value as Range) | (ConceptMap.useContext.value as Quantity) | (ConceptMap.useContext.value as Range) | (GraphDefinition.useContext.value as Quantity) | (GraphDefinition.useContext.value as Range) | (ImplementationGuide.useContext.value as Quantity) | (ImplementationGuide.useContext.value as Range) | (MessageDefinition.useContext.value as Quantity) | (MessageDefinition.useContext.value as Range) | (NamingSystem.useContext.value as Quantity) | (NamingSystem.useContext.value as Range) | (OperationDefinition.useContext.value as Quantity) | (OperationDefinition.useContext.value as Range) | (SearchParameter.useContext.value as Quantity) | (SearchParameter.useContext.value as Range) | (StructureDefinition.useContext.value as Quantity) | (StructureDefinition.useContext.value as Range) | (StructureMap.useContext.value as Quantity) | (StructureMap.useContext.value as Range) | (TerminologyCapabilities.useContext.value as Quantity) | (TerminologyCapabilities.useContext.value as Range) | (ValueSet.useContext.value as Quantity) | (ValueSet.useContext.value as Range)",
       "Reason": "parameter type not implemented yet"
     },
     {
@@ -8482,28 +8498,12 @@
       "Reason": "parameter type not implemented yet"
     },
     {
-      "Param": "factor-override",
-      "URL": "http://hl7.org/fhir/SearchParameter/ChargeItem-factor-override",
-      "ParamType": "number",
-      "ValueType": "",
-      "Expression": "ChargeItem.factorOverride",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "gene-identifier",
       "URL": "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier",
       "ParamType": "token",
       "ValueType": "Extension",
       "Expression": "Observation.extension('http://hl7.org/fhir/StructureDefinition/observation-geneticsGene')",
       "Reason": "value type not supported for token (ADR-001)"
-    },
-    {
-      "Param": "length",
-      "URL": "http://hl7.org/fhir/SearchParameter/Encounter-length",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "Encounter.length",
-      "Reason": "parameter type not implemented yet"
     },
     {
       "Param": "manufacturer",
@@ -8519,46 +8519,6 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "Location.position",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "onset-age",
-      "URL": "http://hl7.org/fhir/SearchParameter/Condition-onset-age",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "Condition.onset.as(Age) | Condition.onset.as(Range)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "price-override",
-      "URL": "http://hl7.org/fhir/SearchParameter/ChargeItem-price-override",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "ChargeItem.priceOverride",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "probability",
-      "URL": "http://hl7.org/fhir/SearchParameter/RiskAssessment-probability",
-      "ParamType": "number",
-      "ValueType": "",
-      "Expression": "RiskAssessment.prediction.probability",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/ChargeItem-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "ChargeItem.quantity",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/Substance-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "Substance.instance.quantity",
       "Reason": "parameter type not implemented yet"
     },
     {
@@ -8592,62 +8552,6 @@
       "ValueType": "Attachment",
       "Expression": "Consent.source",
       "Reason": "value type not supported for reference (ADR-001)"
-    },
-    {
-      "Param": "totalgross",
-      "URL": "http://hl7.org/fhir/SearchParameter/Invoice-totalgross",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "Invoice.totalGross",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "totalnet",
-      "URL": "http://hl7.org/fhir/SearchParameter/Invoice-totalnet",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "Invoice.totalNet",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "value-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/Observation-value-quantity",
-      "ParamType": "quantity",
-      "ValueType": "",
-      "Expression": "(Observation.value as Quantity) | (Observation.value as SampledData)",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "variant-end",
-      "URL": "http://hl7.org/fhir/SearchParameter/MolecularSequence-variant-end",
-      "ParamType": "number",
-      "ValueType": "",
-      "Expression": "MolecularSequence.variant.end",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "variant-start",
-      "URL": "http://hl7.org/fhir/SearchParameter/MolecularSequence-variant-start",
-      "ParamType": "number",
-      "ValueType": "",
-      "Expression": "MolecularSequence.variant.start",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "window-end",
-      "URL": "http://hl7.org/fhir/SearchParameter/MolecularSequence-window-end",
-      "ParamType": "number",
-      "ValueType": "",
-      "Expression": "MolecularSequence.referenceSeq.windowEnd",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "window-start",
-      "URL": "http://hl7.org/fhir/SearchParameter/MolecularSequence-window-start",
-      "ParamType": "number",
-      "ValueType": "",
-      "Expression": "MolecularSequence.referenceSeq.windowStart",
-      "Reason": "parameter type not implemented yet"
     }
   ]
 }

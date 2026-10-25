@@ -11,6 +11,7 @@ import (
 
 	"github.com/gofhir/fhirpath"
 	"github.com/gofhir/fhirpath/types"
+	"github.com/shopspring/decimal"
 )
 
 // Config configura un Extractor.
@@ -29,6 +30,16 @@ type Config struct {
 	// fhirpath. Cero usa defaultMaxCollectionSize. Una expresión que lo supera
 	// es una advertencia y el parámetro queda sin valores en ese recurso.
 	MaxCollectionSize int
+	// Quantities da la forma canónica UCUM de las cantidades (opcional; p. ej.
+	// el subpaquete ucum). Sin él, Quantity.Canonical queda en nil.
+	Quantities QuantityCanonicalizer
+}
+
+// QuantityCanonicalizer convierte una cantidad UCUM a su forma canónica. ok es
+// false si la unidad no la tiene (no es UCUM, o no tiene conversión
+// racional). Tiene que ser seguro para uso concurrente.
+type QuantityCanonicalizer interface {
+	Canonical(value decimal.Decimal, code string) (c CanonicalQuantity, ok bool)
 }
 
 // defaultCacheSize supera las expresiones distintas de los SearchParameter de
@@ -51,6 +62,7 @@ type Extractor struct {
 	cache    *fhirpath.ExpressionCache
 	resolver *resolver
 	opts     []fhirpath.EvalOption
+	canon    QuantityCanonicalizer
 
 	mu          sync.Mutex
 	unsupported map[unsupportedKey]Unsupported
@@ -85,6 +97,7 @@ func New(cfg Config) (*Extractor, error) {
 		cache:       fhirpath.NewExpressionCache(size),
 		resolver:    &resolver{isResource: cfg.Model.IsResource},
 		unsupported: map[unsupportedKey]Unsupported{},
+		canon:       cfg.Quantities,
 	}
 	x.opts = []fhirpath.EvalOption{fhirpath.WithModel(x.model), fhirpath.WithResolver(x.resolver)}
 	limit := cfg.MaxCollectionSize
@@ -130,7 +143,7 @@ func (x *Extractor) Extract(resourceType string, resource []byte, loc *time.Loca
 
 func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, loc *time.Location, res *Result) {
 	switch sp.Type {
-	case paramToken, paramString, paramURI, paramReference, paramDate:
+	case paramToken, paramString, paramURI, paramReference, paramDate, paramNumber, paramQuantity:
 	default:
 		x.unsupport(sp, "", "parameter type not implemented yet")
 		return
@@ -171,6 +184,16 @@ func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, loc
 			out = x.date(v, dateSink{
 				loc: loc,
 				add: func(d DateRange) { res.Index.addDate(sp.Code, d) },
+				warn: func(reason string) {
+					res.Warnings = append(res.Warnings, Warning{Param: sp.Code, Expression: sp.Expression, Reason: reason, Value: value})
+				},
+			})
+		case paramNumber:
+			out = x.number(v, func(n Number) { res.Index.addNumber(sp.Code, n) })
+		case paramQuantity:
+			value := rawValue(v)
+			out = x.quantity(v, quantitySink{
+				add: func(q Quantity) { res.Index.addQuantity(sp.Code, q) },
 				warn: func(reason string) {
 					res.Warnings = append(res.Warnings, Warning{Param: sp.Code, Expression: sp.Expression, Reason: reason, Value: value})
 				},
@@ -258,6 +281,20 @@ func (ix *Index) addDate(code string, d DateRange) {
 		ix.Dates = map[string][]DateRange{}
 	}
 	ix.Dates[code] = append(ix.Dates[code], d)
+}
+
+func (ix *Index) addNumber(code string, n Number) {
+	if ix.Numbers == nil {
+		ix.Numbers = map[string][]Number{}
+	}
+	ix.Numbers[code] = append(ix.Numbers[code], n)
+}
+
+func (ix *Index) addQuantity(code string, q Quantity) {
+	if ix.Quantities == nil {
+		ix.Quantities = map[string][]Quantity{}
+	}
+	ix.Quantities[code] = append(ix.Quantities[code], q)
 }
 
 func (ix *Index) addReference(code string, r Reference) {

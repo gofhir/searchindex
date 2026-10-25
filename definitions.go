@@ -17,6 +17,10 @@ type Definitions interface {
 	// las rutas del snapshot del recurso, no los elementos internos de sus
 	// tipos de datos (HumanName.given).
 	IsArrayElement(resourceType, path string) bool
+	// BindingSystem es el sistema de códigos del binding required de un
+	// elemento (p. ej. "Money.currency"), cuando su ValueSet incluye un solo
+	// sistema completo (plan 003, D2).
+	BindingSystem(path string) (system string, ok bool)
 }
 
 // SearchParameter es la definición de un parámetro de búsqueda, sin depender

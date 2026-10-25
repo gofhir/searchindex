@@ -156,6 +156,10 @@ type leaves struct {
 	at      map[string]gen.Node
 	byValue map[string][]gen.Node
 	nodes   []gen.Node
+	// sampledCodes: SampledData.data admite códigos además de decimales,
+	// «decimal values or codes» en la definición de R5; R4 y R4B solo
+	// decimales (plan 003, ronda 1 del review).
+	sampledCodes bool
 }
 
 func newLeaves(nodes []gen.Node) leaves {
@@ -325,6 +329,10 @@ func (lv leaves) expected(paramType string, v types.Value, loc string, isResourc
 			}
 			e.reasons = append(e.reasons, oracleDateReasons(typ, s)...)
 			add(r)
+		case "number":
+			lv.expectedNumber(&e, typ, s)
+		case "quantity":
+			e.unsupported = true // un primitivo no es una cantidad
 		}
 		return e
 	}
@@ -411,6 +419,15 @@ func (lv leaves) expected(paramType string, v types.Value, loc string, isResourc
 		e.unsupported = true
 	case "date":
 		lv.expectedDate(&e, typ, loc, add)
+	case "number":
+		switch {
+		case oracleDecimalTypes[typ] || oracleIntegerTypes[typ]:
+			e.warning = true // una primitiva sin valor, solo con extensiones
+		default:
+			e.unsupported = true // p. ej. Range (R4 RiskAssessment.probability[x])
+		}
+	case "quantity":
+		lv.expectedQuantity(&e, typ, loc)
 	case "reference":
 		switch {
 		case typ == "Reference" || typ == "CodeableReference":
@@ -462,6 +479,12 @@ func actualEntries(ix searchindex.Index, code string) []string {
 	for _, d := range ix.Dates[code] {
 		out = append(out, entryKey(d))
 	}
+	for _, n := range ix.Numbers[code] {
+		out = append(out, keyOfNumber(n))
+	}
+	for _, q := range ix.Quantities[code] {
+		out = append(out, keyOfQuantity(q))
+	}
 	return out
 }
 
@@ -512,98 +535,9 @@ func TestGeneratedResources(t *testing.T) {
 					failures = append(failures, fmt.Sprintf(f, args...))
 				}
 			}
+			run := oracleRun{st: &st, fail: fail, e: e, defs: defs, v: v, res: res, cache: cache}
 			for _, gi := range generatedInstances(t, dir, v) {
-				rt, in := gi.resourceType, gi.Instance
-				st.instances++
-				raw := in.JSON()
-				extracted, err := e.Extract(rt, raw, nil)
-				if err != nil {
-					fail("%s: %v", in.Name, err)
-					continue
-				}
-				// Metamórfico: las claves en orden inverso dan el mismo Index.
-				if doc, err := decodeNumbers(raw); err == nil {
-					if re, err := json.Marshal(reorder(doc)); err == nil {
-						if again, err := e.Extract(rt, re, nil); err != nil || !reflect.DeepEqual(again.Index, extracted.Index) {
-							fail("%s: reordering keys changed the Index (err=%v)", in.Name, err)
-						}
-					}
-				}
-				warned := map[string][]string{}
-				for _, w := range extracted.Warnings {
-					warned[w.Param] = append(warned[w.Param], w.Reason)
-				}
-				lv := newLeaves(in.Nodes)
-				doc, err := fhirpath.NewDocument(raw)
-				if err != nil {
-					t.Fatal(err)
-				}
-				expectWarn := map[string]int{}         // advertencias esperadas por parámetro
-				expectReasons := map[string][]string{} // advertencias de fecha esperadas, por motivo
-				evalErr := map[string]bool{}           // R5 «as» sobre listas
-				for _, sp := range defs.SearchParameters(rt) {
-					switch sp.Type {
-					case "token", "string", "uri", "reference", "date":
-					default:
-						continue
-					}
-					if sp.Expression == "" {
-						continue
-					}
-					empties, reasons, asErr := checkExpected(&st, fail, e, in, lv, doc, cache, v, res, sp, extracted.Index)
-					expectWarn[sp.Code] += empties
-					expectReasons[sp.Code] = append(expectReasons[sp.Code], reasons...)
-					st.tableWarnings += empties
-					if asErr {
-						evalErr[sp.Code] = true
-					}
-				}
-				// Exactamente una advertencia por valor vacío de la tabla, y una
-				// por la de R5 «as» sobre listas (FHIRPath N1; plan 001b H11).
-				for code, reasons := range warned {
-					empty, singleton := 0, 0
-					pending := slices.Clone(expectReasons[code])
-					for _, r := range reasons {
-						switch {
-						case evalErr[code] && strings.HasPrefix(r, "evaluation error: SingletonExpectedError"):
-							singleton++
-							st.expectedWarnings++
-						case strings.HasSuffix(r, "produced no entries") || strings.HasPrefix(r, "the model did not resolve"):
-							empty++
-						case slices.Contains(pending, r):
-							// Una advertencia de fecha que el oráculo espera (plan 002).
-							i := slices.Index(pending, r)
-							pending = slices.Delete(pending, i, i+1)
-							st.expectedWarnings++
-						default:
-							fail("%s %s: unexpected warning %q", in.Name, code, r)
-						}
-					}
-					if len(pending) > 0 {
-						fail("%s %s: the oracle expects the warnings %q", in.Name, code, pending)
-					}
-					if empty != expectWarn[code] {
-						fail("%s %s: %d empty-value warnings, the oracle expects %d", in.Name, code, empty, expectWarn[code])
-					}
-					if evalErr[code] && singleton != 1 {
-						fail("%s %s: %d evaluation-error warnings, the oracle expects 1", in.Name, code, singleton)
-					}
-				}
-				for code := range evalErr {
-					if len(warned[code]) == 0 {
-						fail("%s %s: the oracle expects an evaluation-error warning and there is none", in.Name, code)
-					}
-				}
-				for code, rs := range expectReasons {
-					if len(rs) > 0 && len(warned[code]) == 0 {
-						fail("%s %s: the oracle expects the warnings %q and there is none", in.Name, code, rs)
-					}
-				}
-				for code, n := range expectWarn {
-					if n > 0 && len(warned[code]) == 0 {
-						fail("%s %s: the oracle expects %d warnings (empty values) and there is none", in.Name, code, n)
-					}
-				}
+				run.check(t, gi)
 			}
 			t.Logf("%s: %d instances, %d entries compared, %d primitive results untraceable, %d ambiguous, %d results unsupported by the oracle table, %d empty values warned as the table expects, %d R5 «as» warnings",
 				v.name, st.instances, st.entries, st.untraceable, st.ambiguous, st.unsupported, st.tableWarnings, st.expectedWarnings)
@@ -619,6 +553,115 @@ func TestGeneratedResources(t *testing.T) {
 			checkGeneratedReach(t, v.name, defs, g.ResourceTypes(), st.params)
 			checkGeneratedGolden(t, v.name, st)
 		})
+	}
+}
+
+// oracleRun es una corrida del oráculo sobre una población de instancias.
+type oracleRun struct {
+	st    *generatedStats
+	fail  func(string, ...any)
+	e     *searchindex.Extractor
+	defs  searchindex.Definitions
+	v     version
+	res   testResolver
+	cache *fhirpath.ExpressionCache
+}
+
+// check compara el Index de una instancia con el oráculo, parámetro por
+// parámetro, y sus advertencias con las que el oráculo espera.
+func (run oracleRun) check(t *testing.T, gi generatedInstance) {
+	st, fail, e, defs, v, res, cache := run.st, run.fail, run.e, run.defs, run.v, run.res, run.cache
+	rt, in := gi.resourceType, gi.Instance
+	st.instances++
+	raw := in.JSON()
+	extracted, err := e.Extract(rt, raw, nil)
+	if err != nil {
+		fail("%s: %v", in.Name, err)
+		return
+	}
+	// Metamórfico: las claves en orden inverso dan el mismo Index.
+	if doc, err := decodeNumbers(raw); err == nil {
+		if re, err := json.Marshal(reorder(doc)); err == nil {
+			if again, err := e.Extract(rt, re, nil); err != nil || !reflect.DeepEqual(again.Index, extracted.Index) {
+				fail("%s: reordering keys changed the Index (err=%v)", in.Name, err)
+			}
+		}
+	}
+	warned := map[string][]string{}
+	for _, w := range extracted.Warnings {
+		warned[w.Param] = append(warned[w.Param], w.Reason)
+	}
+	lv := newLeaves(in.Nodes)
+	lv.sampledCodes = run.v.name == "R5"
+	doc, err := fhirpath.NewDocument(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectWarn := map[string]int{}         // advertencias esperadas por parámetro
+	expectReasons := map[string][]string{} // advertencias de fecha esperadas, por motivo
+	evalErr := map[string]bool{}           // R5 «as» sobre listas
+	for _, sp := range defs.SearchParameters(rt) {
+		switch sp.Type {
+		case "token", "string", "uri", "reference", "date", "number", "quantity":
+		default:
+			continue
+		}
+		if sp.Expression == "" {
+			continue
+		}
+		empties, reasons, asErr := checkExpected(st, fail, e, in, lv, doc, cache, v, res, sp, extracted.Index)
+		expectWarn[sp.Code] += empties
+		expectReasons[sp.Code] = append(expectReasons[sp.Code], reasons...)
+		st.tableWarnings += empties
+		if asErr {
+			evalErr[sp.Code] = true
+		}
+	}
+	// Exactamente una advertencia por valor vacío de la tabla, y una
+	// por la de R5 «as» sobre listas (FHIRPath N1; plan 001b H11).
+	for code, reasons := range warned {
+		empty, singleton := 0, 0
+		pending := slices.Clone(expectReasons[code])
+		for _, r := range reasons {
+			switch {
+			case evalErr[code] && strings.HasPrefix(r, "evaluation error: SingletonExpectedError"):
+				singleton++
+				st.expectedWarnings++
+			case strings.HasSuffix(r, "produced no entries") || strings.HasPrefix(r, "the model did not resolve"):
+				empty++
+			case slices.Contains(pending, r):
+				// Una advertencia de fecha que el oráculo espera (plan 002).
+				i := slices.Index(pending, r)
+				pending = slices.Delete(pending, i, i+1)
+				st.expectedWarnings++
+			default:
+				fail("%s %s: unexpected warning %q", in.Name, code, r)
+			}
+		}
+		if len(pending) > 0 {
+			fail("%s %s: the oracle expects the warnings %q", in.Name, code, pending)
+		}
+		if empty != expectWarn[code] {
+			fail("%s %s: %d empty-value warnings, the oracle expects %d", in.Name, code, empty, expectWarn[code])
+		}
+		if evalErr[code] && singleton != 1 {
+			fail("%s %s: %d evaluation-error warnings, the oracle expects 1", in.Name, code, singleton)
+		}
+	}
+	for code := range evalErr {
+		if len(warned[code]) == 0 {
+			fail("%s %s: the oracle expects an evaluation-error warning and there is none", in.Name, code)
+		}
+	}
+	for code, rs := range expectReasons {
+		if len(rs) > 0 && len(warned[code]) == 0 {
+			fail("%s %s: the oracle expects the warnings %q and there is none", in.Name, code, rs)
+		}
+	}
+	for code, n := range expectWarn {
+		if n > 0 && len(warned[code]) == 0 {
+			fail("%s %s: the oracle expects %d warnings (empty values) and there is none", in.Name, code, n)
+		}
 	}
 }
 
@@ -781,7 +824,7 @@ func checkGeneratedReach(t *testing.T, version string, defs interface {
 				continue
 			}
 			switch sp.Type {
-			case "token", "string", "uri", "reference", "date":
+			case "token", "string", "uri", "reference", "date", "number", "quantity":
 			default:
 				continue
 			}

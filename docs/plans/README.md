@@ -6,16 +6,22 @@ Se actualiza al terminar cada paso (carta `NUCLEO.md` §10). **Leer primero al r
 
 ## Ahora
 
-**Actualizado:** 23-10-2026, al cerrar el 002b.
+**Actualizado:** 25-10-2026, al cerrar el 003.
 
-- **Incremento activo:** ninguno. El **002b** (fechas: diferencial con `server` y sustitución de formas) está cerrado; plan [002-fechas.md](002-fechas.md) §11.
-- **Estado del árbol:** el 001f está en el commit local `3f7b72f`, sin push. **El 002a y el 002b están cerrados sin commit**: se commitean solo si el usuario lo pide.
+- **Incremento activo:** ninguno. El **003** (`number` y `quantity`) quedó cerrado el 25-10-2026, en su commit local, sin push (plan 003 §8). El usuario aprobó el plan [003](003-number-quantity.md) el 24-10-2026, con D1 a D3 (§4).
+- **Estado del árbol:** el 001f está en el commit local `3f7b72f`, sin push. El 002 (002a y 002b) está en el commit local `a1762de` (24-10-2026, pedido por el usuario), sin push.
 - **Cierre del 002a:**
   - tres rondas de review (plan §9);
   - evidencia en `docs/evidence/2026-10-22-1746.md`;
   - mutaciones sin caché, todas detectadas (`docs/evidence/2026-10-22-1638-mutations.md`);
   - pérdidas conocidas, con tests: golang/go#81583 (requisito de tzdata «fat», ADR-008) y gofhir/fhirpath#231.
-- **Próximo paso concreto:** que el usuario decida el commit del 002 y el incremento siguiente (001e u otro). Historia del 002b (plan §11):
+- **Próximo paso concreto:** que el usuario publique el anexo B del plan 003 (texto listo; el clasificador bloqueó `gh issue create`); después, elegir el siguiente incremento de la carta §6. Evidencia del cierre: `docs/evidence/2026-10-25-1434.md` y `docs/evidence/2026-10-25-1250-mutations.md`.
+  - **Paso 7 cerrado el 24-10-2026:** las mutaciones K1 a K35 (plan 003 §6) y todas las del repo sin caché quedaron detectadas (`docs/evidence/2026-10-24-1653-mutations.md`).
+  - **Paso 6 cerrado el 24-10-2026,** con `make check` en verde y el diferencial sin diferencias sin explicar. El registro está en el plan 003, §5:
+    - tipos, reglas, `BindingSystem` y `ucum/`;
+    - el oráculo, la sustitución y el diferencial, con sus tests unitarios;
+    - DESIGN §4, §5 y §7, y CLAUDE.md.
+  - **Pendiente para el usuario:** el anexo B del plan 003, un borrador de issue para `gofhir/fhirpath` sobre `DecimalDigits`, sin publicar. gofhir/ucum#54 ya está publicado. Revisión previa y plan en el plan 003, §1 y §2; issue redactado para `gofhir/ucum` (anexo A). Historia del 002b (plan §11):
   - **Hecho:** `compareDates` con sus casos a mano y `serverdump` con fechas y con la expresión que evaluó `server`. `make check-server-diff` no deja diferencias `date` sin explicar, y el dorado de clases está al día. Hay cuatro clases nuevas, salidas de la corrida (plan §11.7).
   - **Hecho también:** el oráculo ampliado y la sustitución por estratos, `TestDateFormSubstitution` (plan §11.8).
   - **Hecho también:** la muestra de HL7 de la tabla de formas (`TestHL7DateForms`, plan §11.9). Coincide con lo esperado.
@@ -55,7 +61,8 @@ Se actualiza al terminar cada paso (carta `NUCLEO.md` §10). **Leer primero al r
 | 001d-2 | Perfiles de tipo y Attachment en `gen` | Cerrado (commit local «Build profiled types…») | [001d-2](001d-2-invariantes-y-perfiles.md) |
 | 001e | Cobertura validada por nodo | Por hacer | — |
 | 001f | Diferencial con `server` sobre los generados | Cerrado sin commit (5 rondas; el usuario decidió cerrar tras la 5) | [001f](001f-diferencial-sobre-generados.md) |
-| 002 | Fechas | 002a (3 rondas) y 002b (converge en la ronda 3) cerrados sin commit | [002](002-fechas.md) |
+| 002 | Fechas | Cerrado: 002a (3 rondas) y 002b (converge en la ronda 3); commit local `a1762de` | [002](002-fechas.md) |
+| 003 | `number` y `quantity` | Cerrado, commit local | [003](003-number-quantity.md) |
 
 ## Herramientas (20-10-2026)
 

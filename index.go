@@ -1,6 +1,10 @@
 package searchindex
 
-import "time"
+import (
+	"time"
+
+	"github.com/shopspring/decimal"
+)
 
 // Result es lo que Extract obtiene de un recurso.
 type Result struct {
@@ -20,14 +24,15 @@ type Warning struct {
 }
 
 // Index son los valores de búsqueda por Code de SearchParameter. Los campos de
-// números, cantidades, coordenadas y composites se agregan en sus incrementos
-// (docs/plans).
+// coordenadas y composites se agregan en sus incrementos (docs/plans).
 type Index struct {
 	Tokens     map[string][]Token
 	Strings    map[string][]String
 	URIs       map[string][]string
 	References map[string][]Reference
 	Dates      map[string][]DateRange
+	Numbers    map[string][]Number
+	Quantities map[string][]Quantity
 }
 
 // Token es un valor de un SearchParameter token (R4 search.html §3.1.1.4.10).
@@ -75,6 +80,48 @@ type DateRange struct {
 	// Precision es la del valor primitivo. En Period y Timing es PrecisionNone,
 	// porque sus límites vienen de valores con precisiones distintas.
 	Precision Precision
+}
+
+// Number es un valor de un SearchParameter number (R4 search.html §3.1.1.4.6,
+// R5 §3.2.1.5.9; plan 003).
+type Number struct {
+	// Value conserva la escala del texto: 2.0 y 2.00 tienen el mismo valor y
+	// distinta precisión implícita (§3.1.1.4.6: «2.0 has an implicit range of
+	// 1.95 to 2.05»).
+	Value decimal.Decimal
+	// Integer indica que el elemento es integer o un derivado: la búsqueda
+	// compara exacto, sin precisión implícita.
+	Integer bool
+}
+
+// Quantity es un valor de un SearchParameter quantity (R4 search.html
+// §3.1.1.4.11, R5 §3.2.1.5.10; plan 003).
+//
+// Un Range, o los límites de un SampledData, es una sola entrada con Range en
+// true: Low y High son sus límites inclusivos, sin precisión implícita, y nil
+// es un límite abierto. Value y Comparator quedan vacíos; System, Code y Unit
+// son los de los límites cuando coinciden.
+type Quantity struct {
+	Value      decimal.Decimal // con la escala del texto
+	Comparator string          // tal como viene: «can never be ignored»
+	System     string
+	Code       string
+	Unit       string
+	// Canonical es la forma canónica UCUM, si hay Config.Quantities y el
+	// valor la tiene.
+	Canonical *CanonicalQuantity
+	Range     bool
+	Low, High *Quantity
+}
+
+// CanonicalQuantity es una cantidad en las unidades base de UCUM (plan 003,
+// D1).
+type CanonicalQuantity struct {
+	// Value es el centro, redondeado half-even a las cifras significativas
+	// del canonicalizador.
+	Value decimal.Decimal
+	Code  string
+	Exact bool // Value es exacto, sin redondeo
 }
 
 // Precision es la precisión con que se escribió una fecha.

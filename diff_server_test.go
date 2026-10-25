@@ -35,6 +35,7 @@ import (
 
 	"github.com/gofhir/fhirpath"
 	"github.com/gofhir/searchindex"
+	"github.com/gofhir/searchindex/ucum"
 )
 
 type oldToken struct{ Param, System, Value, Text, TypeSystem, TypeCode string }
@@ -64,6 +65,8 @@ type oldLine struct {
 	References   []oldRef
 	URIs         []struct{ Param, Value string }
 	Dates        []oldDate          `json:"dates"`
+	Numbers      []oldNumber        `json:"numbers"`
+	Quantities   []oldQuantity      `json:"quantities"`
 	Raw          map[string]rawEval `json:"raw"`
 }
 
@@ -72,6 +75,9 @@ type diffCount struct {
 	byVerdict   map[string]map[string]int // por clase, cuántas en recursos valid, invalid…
 	verdict     string                    // el veredicto de HL7 del recurso en curso
 	unexplained []string
+	// canonicals: cuántas cantidades tienen forma canónica en los dos lados,
+	// es decir, cuántas comparó canonicalClass (plan 003).
+	canonicals int
 }
 
 func newDiffCount() *diffCount {
@@ -143,6 +149,14 @@ type cmpCtx struct {
 	// modelStrings: cuántas veces da la expresión cada texto que el modelo
 	// de la versión tipa string (modelStringsOf). Nil: ninguno.
 	modelStrings func() map[string]int
+	// sampledCodes: SampledData.data admite códigos en la versión (R5,
+	// «decimal values or codes»).
+	sampledCodes bool
+	// typed: el tipo que da el modelo a cada valor de la expresión
+	// (typedRaw), para number y quantity.
+	typed func() map[string][]string
+	// canon: el canonicalizador con que se extrajo el Index.
+	canon *ucum.Canonicalizer
 }
 
 func TestDiffAgainstServerExtractor(t *testing.T) {
@@ -173,7 +187,15 @@ func TestDiffAgainstServerExtractor(t *testing.T) {
 	for _, v := range versions {
 		t.Run(v.name, func(t *testing.T) {
 			defs, _ := v.defs()
-			e := newExtractor(t, v)
+			// Con forma canónica: server la calcula (plan 003, C8b).
+			canon, err := ucum.New()
+			if err != nil {
+				t.Fatal(err)
+			}
+			e, err := searchindex.New(searchindex.Config{Definitions: defs, Model: v.model, Quantities: canon})
+			if err != nil {
+				t.Fatal(err)
+			}
 			examples := filepath.Join(pkgs, examplePackages[v.name])
 			contact := contactPointSystems(t, filepath.Join(pkgs, corePackages[v.name]))
 			generated := generatedInputs(t, pkgs, v)
@@ -216,16 +238,17 @@ func TestDiffAgainstServerExtractor(t *testing.T) {
 					}
 					for _, sp := range defs.SearchParameters(ex.resourceType) {
 						switch sp.Type {
-						case "token", "string", "uri", "reference", "date":
+						case "token", "string", "uri", "reference", "date", "number", "quantity":
 						default:
 							notCompared[sp.Type]++
 							continue
 						}
 						compared[sp.Type]++
-						compareParam(cmpCtx{d: d, where: ex.name + " " + sp.Code, sp: sp, raw: o.Raw[sp.Code], res: ex.raw, isResource: v.model.IsResource, contactSystem: contact, isType: knownType(v.model), unsupportedType: func(t string) bool { return unsupportedFor(e, sp.URL, t) }, modelStrings: func() map[string]int { return modelStringsOf(v.model, ex.raw, sp.Expression) }}, e, o, res.Index)
+						compareParam(cmpCtx{d: d, where: ex.name + " " + sp.Code, sp: sp, raw: o.Raw[sp.Code], res: ex.raw, isResource: v.model.IsResource, contactSystem: contact, isType: knownType(v.model), unsupportedType: func(t string) bool { return unsupportedFor(e, sp.URL, t) }, modelStrings: func() map[string]int { return modelStringsOf(v.model, ex.raw, sp.Expression) }, typed: func() map[string][]string { return typedRaw(v.model, ex.raw, sp.Expression) }, canon: canon, sampledCodes: v.name == "R5"}, e, o, res.Index)
 					}
 				}
 				logDiff(t, v.name+" "+src.name, d, compared, notCompared)
+				t.Logf("%s %s: %d quantities with a canonical form on both sides", v.name, src.name, d.canonicals)
 				golden[v.name][src.name] = d.classes
 				if len(d.unexplained) > 0 {
 					t.Errorf("%s %s: %d unexplained differences; first ones:\n  %s", v.name, src.name, d.classes["UNEXPLAINED"], strings.Join(d.unexplained[:min(40, len(d.unexplained))], "\n  "))
@@ -262,6 +285,10 @@ func compareParam(c cmpCtx, e *searchindex.Extractor, o oldLine, ix searchindex.
 		compareReferences(c, filter(o.References, func(x oldRef) bool { return x.Param == code }), ix.References[code])
 	case "date":
 		compareDates(c, filter(o.Dates, func(x oldDate) bool { return x.Param == code }), ix.Dates[code])
+	case "number":
+		compareNumbers(c, c.typed(), filter(o.Numbers, func(x oldNumber) bool { return x.Param == code }), ix.Numbers[code])
+	case "quantity":
+		compareQuantities(c, c.canon, c.typed(), filter(o.Quantities, func(x oldQuantity) bool { return x.Param == code }), ix.Quantities[code])
 	}
 }
 

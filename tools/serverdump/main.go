@@ -30,6 +30,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -38,6 +39,7 @@ import (
 
 	"github.com/gofhir/server/internal/fhircontext"
 	"github.com/gofhir/server/internal/storage/index"
+	"github.com/gofhir/server/internal/terminology/ucum"
 	"github.com/gofhir/server/pkg/fhirdefs"
 )
 
@@ -63,6 +65,20 @@ type date struct {
 	Param, Start, End, Precision string
 }
 
+// number es un NumberValue de server (plan 003). Los float64 van como texto
+// (strconv 'g', -1): exactos, y un infinito no rompe el JSON.
+type number struct {
+	Param, Value string
+}
+
+// quantity es un QuantityValue de server, con su forma canónica: server
+// conecta su UCUMService con SetQuantityCanonicalizer (plan 003, C8b).
+type quantity struct {
+	Param, Value, System, Code, Unit, ValueNormalized, CodeCanonical string
+}
+
+func float(f float64) string { return strconv.FormatFloat(f, 'g', -1, 64) }
+
 // rawEval es la evaluación directa de la expresión con el fhirpath de server, sin
 // modelo (como la hace su Extractor), antes de cualquier regla del Extractor:
 // permite distinguir lo que pierde fhirpath de lo que pierde el Extractor.
@@ -85,6 +101,8 @@ type line struct {
 	References   []ref              `json:"references"`
 	URIs         []uri              `json:"uris"`
 	Dates        []date             `json:"dates"`
+	Numbers      []number           `json:"numbers"`
+	Quantities   []quantity         `json:"quantities"`
 	Raw          map[string]rawEval `json:"raw"` // por Code
 }
 
@@ -163,6 +181,13 @@ func run(version, pkg, ndjson, out, dumperSHA string) error {
 		return err
 	}
 	ex := index.NewExtractor(ctx)
+	// Como server en su arranque, sin terminología detrás: el UCUMService
+	// solo atiende UCUM.
+	canon, err := ucum.NewUCUMService(nil)
+	if err != nil {
+		return err
+	}
+	ex.SetQuantityCanonicalizer(canon)
 	o, err := os.Create(out)
 	if err != nil {
 		return err
@@ -288,6 +313,12 @@ func dump(ctx *fhircontext.Registry, ex *index.Extractor, enc *json.Encoder, nam
 		}
 		for _, d := range idx.Dates {
 			l.Dates = append(l.Dates, date{d.ParamName, d.DateStart.UTC().Format(time.RFC3339Nano), d.DateEnd.UTC().Format(time.RFC3339Nano), string(d.Precision)})
+		}
+		for _, n := range idx.Numbers {
+			l.Numbers = append(l.Numbers, number{n.ParamName, float(n.Value)})
+		}
+		for _, q := range idx.Quantities {
+			l.Quantities = append(l.Quantities, quantity{q.ParamName, float(q.Value), q.System, q.Code, q.Unit, float(q.ValueNormalized), q.CodeCanonical})
 		}
 	}
 	l.Raw = map[string]rawEval{}

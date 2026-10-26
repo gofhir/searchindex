@@ -320,7 +320,7 @@ Las mutaciones completas sin caché corrieron antes de la ronda, todas detectada
 | 1 | Codex 1, Fable 1 | Media | En R5, un código en `SampledData.data` descartaba los valores | **Aceptado.** Donde el tipo define `codeMap` (el modelo, sin nombrar la versión), un código no es un valor. Casos en `TestQuantity` para R5 y R4/R4B. El oráculo de los generados y el diferencial reciben la regla de la versión de forma independiente. La sustitución pone un código en R5. Mutaciones K38, K43, K44 |
 | 2 | Codex 3, Fable 2 | Media | `classQtyNoRational` se probaba con el propio canonicalizador, y aceptaba un canónico inventado de `server` | **Aceptado.** `noRationalProof` usa `gofhir/ucum` directamente: `CanonicalRat` da `ErrNotRational`, y el canónico de `server` se recalcula con el servicio `float64` que usa su `UCUMService`. `TestDiffNoRationalProof`. Mutaciones K36, K39, K40 |
 | 3 | Codex 4 | Media | Un código canónico corrupto pasaba los oráculos | **Aceptado.** `TestCanonicalOfDefinitionsFollowsEssence` lee las 243 definiciones no especiales de la esencia con un lector propio de expresiones UCUM. El código canónico tiene que ser solo de unidades base, sin factor y con las mismas dimensiones. Mutaciones K37, K45 |
-| 4 | Codex 2 | Media | Un `number` fuera de `DecimalDigits` se pierde sin advertencia | **Aceptado como pérdida conocida de fhirpath** (anexo B). `TestNumber` la documenta. No se rodea |
+| 4 | Codex 2 | Media | Un `number` fuera de `DecimalDigits` se pierde sin advertencia | **Aceptado como pérdida conocida de fhirpath** (anexo B, gofhir/fhirpath#232). `TestNumber` la documenta. No se rodea |
 | 5 | Fable 3 | Baja | Un límite de Range conserva un `comparator` que sqty-1 prohíbe | **Documentado:** el dato es inválido y el límite conserva lo que trae. Caso en `TestQuantity` |
 | 6 | Fable 4 | Baja | `TestQuantitySubstitution` tardaba 15,7 s | **Aceptado.** `gen.TypeOf` solo se llama en las hojas `code` y `data`: 8,1 s y 695 MB de RSS. Las instancias generadas no se comparten entre tests, para no mantener la memoria alta. Mutación K46 |
 | 7 | Fable 5 | Baja | El canónico exacto llevaba ceros de relleno (`5400…0e-36`) | **Aceptado.** `round` los quita cuando es exacto, y `TestCanonical` lo comprueba. Mutación K41 |
@@ -366,7 +366,7 @@ Antes de la ronda corrieron las mutaciones completas sin caché, todas detectada
 
 - Evidencia de los comandos (`make check`, `check-packages`, `check-hl7`, `hl7-causes` y `check-server-diff`, todos con salida 0): `docs/evidence/2026-10-25-1434.md`.
 - Mutaciones completas sin caché, todas detectadas: `docs/evidence/2026-10-25-1250-mutations.md`.
-- Pendiente para el usuario: el anexo B, sin publicar. Observaciones sin issue: `go-fhir-mutator` no tiene una variante «quantity sin valor»; para HL7, la inconsistencia de `integer` en R5 (§1.5) y la de SampledData, que la tabla cruzada marca «Not used in search» (§2.1); `gen` debería emitir `ad` en R5.
+- El anexo B se publicó como gofhir/fhirpath#232. Observaciones sin issue: `go-fhir-mutator` no tiene una variante «quantity sin valor»; para HL7, la inconsistencia de `integer` en R5 (§1.5) y la de SampledData, que la tabla cruzada marca «Not used in search» (§2.1); `gen` debería emitir `ad` en R5.
 
 ## Anexo A. Issue para `gofhir/ucum`: publicado como gofhir/ucum#54 (24-10-2026)
 
@@ -384,7 +384,7 @@ Antes de la ronda corrieron las mutaciones completas sin caché, todas detectada
 - **Causa:** `fhir/quantity.go:281` llama a `c.svc.Canonical(q.float(), q.Code)`, y `q.float()` convierte `Exact` antes de multiplicar. La documentación de `Exact` (`fhir/quantity.go:22`) dice que se usa tal como viene.
 - **Propuesta:** si `q.Exact != nil` y el código es racional, usar `CanonicalRat` y redondear una vez. Exponer además una variante que devuelva el `*big.Rat` (p. ej. `CanonicalKeyRat`), para que un índice pueda guardar el valor exacto.
 
-## Anexo B. Posible issue para `gofhir/fhirpath` (borrador, sin publicar)
+## Anexo B. Issue para `gofhir/fhirpath`: publicado como gofhir/fhirpath#232 (25-10-2026)
 
 Reproducido de nuevo el 25-10-2026 sobre v1.16.6, con `fhirpath.Evaluate`: `1e999` da 1 elemento y `1e1000` da 0, sin error. Se buscaron duplicados y no hay ninguno. El relacionado es gofhir/fhirpath#130 (cerrado), que originó la cota; el issue lo enlaza.
 

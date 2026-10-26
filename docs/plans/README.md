@@ -15,13 +15,13 @@ Se actualiza al terminar cada paso (carta `NUCLEO.md` §10). **Leer primero al r
   - evidencia en `docs/evidence/2026-10-22-1746.md`;
   - mutaciones sin caché, todas detectadas (`docs/evidence/2026-10-22-1638-mutations.md`);
   - pérdidas conocidas, con tests: golang/go#81583 (requisito de tzdata «fat», ADR-008) y gofhir/fhirpath#231.
-- **Próximo paso concreto:** que el usuario publique el anexo B del plan 003 (texto listo; el clasificador bloqueó `gh issue create`); después, elegir el siguiente incremento de la carta §6. Evidencia del cierre: `docs/evidence/2026-10-25-1434.md` y `docs/evidence/2026-10-25-1250-mutations.md`.
+- **Próximo paso concreto:** elegir (el usuario) el siguiente incremento de la carta §6. Evidencia del cierre: `docs/evidence/2026-10-25-1434.md` y `docs/evidence/2026-10-25-1250-mutations.md`.
   - **Paso 7 cerrado el 24-10-2026:** las mutaciones K1 a K35 (plan 003 §6) y todas las del repo sin caché quedaron detectadas (`docs/evidence/2026-10-24-1653-mutations.md`).
   - **Paso 6 cerrado el 24-10-2026,** con `make check` en verde y el diferencial sin diferencias sin explicar. El registro está en el plan 003, §5:
     - tipos, reglas, `BindingSystem` y `ucum/`;
     - el oráculo, la sustitución y el diferencial, con sus tests unitarios;
     - DESIGN §4, §5 y §7, y CLAUDE.md.
-  - **Pendiente para el usuario:** el anexo B del plan 003, un borrador de issue para `gofhir/fhirpath` sobre `DecimalDigits`, sin publicar. gofhir/ucum#54 ya está publicado. Revisión previa y plan en el plan 003, §1 y §2; issue redactado para `gofhir/ucum` (anexo A). Historia del 002b (plan §11):
+  - **Pendiente para el usuario:** el siguiente incremento. Del 003 se publicaron gofhir/ucum#54 y gofhir/fhirpath#232 (anexo B, `DecimalDigits`). Revisión previa y plan en el plan 003, §1 y §2; issue redactado para `gofhir/ucum` (anexo A). Historia del 002b (plan §11):
   - **Hecho:** `compareDates` con sus casos a mano y `serverdump` con fechas y con la expresión que evaluó `server`. `make check-server-diff` no deja diferencias `date` sin explicar, y el dorado de clases está al día. Hay cuatro clases nuevas, salidas de la corrida (plan §11.7).
   - **Hecho también:** el oráculo ampliado y la sustitución por estratos, `TestDateFormSubstitution` (plan §11.8).
   - **Hecho también:** la muestra de HL7 de la tabla de formas (`TestHL7DateForms`, plan §11.9). Coincide con lo esperado.

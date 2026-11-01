@@ -142,11 +142,23 @@ type Number struct {
 }
 
 type Composite struct {
-    Components map[string][]Value // por Code del componente, del MISMO elemento
+    Components [][]Value // por componente, en el orden de SearchParameter.component; del MISMO elemento
 }
+
+type Value struct { // exactamente un campo no es nil: el del tipo del SearchParameter del componente
+    Token *Token; String *String; URI *string; Reference *Reference
+    Date *DateRange; Number *Number; Quantity *Quantity
+}
+
+type Coordinates struct{ Latitude, Longitude decimal.Decimal } // near, con la escala del texto
 ```
 
 `Decimal` es `shopspring/decimal` (decisión 3, §9).
+
+**Composite y special (plan 004).**
+- **Composite:** una entrada por elemento de la expresión del composite. Cada componente guarda la lista de sus valores en ese elemento (un CodeableConcept con dos codings da dos tokens), sin producto cartesiano: la búsqueda pide un valor que coincida en cada componente del mismo elemento (R4 §3.1.1.4.17; R5 §3.2.1.5.16). El valor se lee con la regla de ADR-001 del tipo de su `component.definition`; un composite no tiene reglas propias. Un componente vacío deja ese elemento sin entrada, sin advertencia.
+- **Composite que no se puede extraer:** va a `Unsupported` desde `New`, con el motivo y la URL del componente, si un componente no resuelve (en R5, 18 componentes de 10 composites apuntan a SearchParameters que no existen en el package núcleo), no tiene tipo con regla (`special` o `composite`) o el composite no tiene componentes. No se infiere el tipo desde el elemento.
+- **Special:** solo `near` se indexa, como `Coordinates` desde `latitude` y `longitude` de `Location.position` (ADR-001, por la ruta del elemento y no por el código). Sin alguno de los dos, sin entrada y con advertencia. `contains` y `section-text` (R5) van a `Unsupported`, y los special sin expresión (`_filter`, `_text`, `_content`…) siguen en `Unsupported` con «SearchParameter without expression».
 
 **Subpaquetes:**
 
@@ -161,11 +173,17 @@ type Composite struct {
 - El despacho por tipo de parámetro y, por tipo de elemento, las reglas de token (CodeableConcept por coding, Identifier con `type` para `:of-type`, boolean), string (partes de `HumanName` y `Address`), referencia lógica en su propia fila y `near` desde `latitude`/`longitude`.
 - La lectura de los campos de calendario desde el texto y no desde el instante normalizado (DST a medianoche en Chile), y Period como **un solo intervalo** (requisito de Inferno US Core).
 - La caché de expresiones compiladas compartida entre zonas horarias, sin copiar nada cuando la zona no cambia.
+- **Composite y special (plan 004 §1.1 y §1.2).** Revisados `server` y HAPI.
+  - **Se mejoró:** `server` no escribe filas de composite; resuelve el parámetro en la consulta con un JOIN por `expression_root`. Se descarta esa correlación y se toma de HAPI la lista de valores por componente y por elemento, sin producto cartesiano, y el componente vacío que deja sin entrada al elemento.
+  - **Se mejoró:** un componente que no resuelve (HAPI salta el composite entero con un log `info`, `server` lo salta en silencio) va a `Unsupported` con el motivo. Los componentes con `%resource` (HAPI los salta) se evalúan, porque fhirpath conserva la raíz del documento.
+  - **Se mejoró:** `near` por la forma del valor (`server`: todo objeto con `latitude` y `longitude`) o por una ruta escrita a mano (HAPI) pasa a una fila de la ADR-001 con su sección de la especificación, con decimales exactos.
+  - **Se descartó:** `ExpressionRoot` y la cirugía de textos (ya en la lista de abajo); `contains` y `section-text` no los trata nadie, y quedan en `Unsupported`.
 **Qué NO se toma:**
 - Los hashes, los combos y `ExpressionRoot`: son esquema de almacenamiento y se quedan en `server` (§8).
 - `ComboExtractor` y los hashes de combos viejos: código muerto.
 - **El workaround `(X as T)` → `X.ofType(T)`** (revisión del 18-10-2026, `fhirpath` v1.16.3, `models` v2.10.0). Con el modelo de la versión, `as` sobre una colección filtra por tipo en R4 y R4B, y da `SingletonExpectedError` en R5, como exige FHIRPath N1. Las expresiones de R5 ya usan `ofType`. El workaround solo existía porque el `Extractor` evaluaba sin modelo. Un test del repo lo verifica: todas las expresiones `SearchParameter` de R4, R4B y R5 se evalúan sin error sobre los fixtures.
 - **La cirugía de textos de expresiones** (`extractBasePath`, `findArrayPathInExpression`, `buildSubExpression`, `hasTypeFiltering`, la regex de `as`). Para correlacionar composites, la librería evalúa la expresión del composite y luego cada `component.expression` sobre cada elemento resultante, con la API pública de `fhirpath` (`eval.NewContextForRoot` + `Expression.EvaluateWithContext`). El elemento conserva su tipo y su ruta (`Observation.component`), así que el modelo sigue resolviendo `value.ofType(Quantity)`. Verificado en R4 y R5.
+- **`GetCollection` para los elementos `string` de un tipo complejo.** Infiere el tipo por la forma del texto: un string como «3999» se leía como una fecha y se perdía de HumanName o Address. `str()` en `adr001.go` usa `GetCollectionWithType` con el tipo del modelo (plan 004, ronda 7). Ver §7.
 - **La detección del error de singleton por texto** (`strings.Contains(err, "singleton")`): un error de evaluación es una advertencia en `Result.Warnings` (R8).
 - **La lista fija de partes de `HumanName` y `Address`** (`family`, `given`, `text`, `city`, `state`, `postalCode`, `country`, `line`). Spec R4 §3.1.1.4.8: «When a string search parameter refers to the types HumanName and Address, the search covers the elements of type string, and does not cover elements such as use and period». La librería toma del modelo los hijos de tipo `string` de cualquier tipo complejo (regla 5). La lista vieja omitía `HumanName.text`, `prefix`, `suffix` y `Address.district`.
 - **Number y quantity en `float64`** (`extractNumber`, `extractQuantity`): se toma el despacho de `Decimal` e `Integer`, pero el valor queda exacto y con su escala (plan 003 §1.6). Tampoco se toma la canonicalización por `float64` de `UCUMService`: la conversión es exacta (`CanonicalRat`), y `CanonicalKey` se descarta por gofhir/ucum#54.
@@ -183,12 +201,14 @@ type Composite struct {
 
 Comportamientos de hoy que la librería **corrige**. Cada uno se documenta en la prueba diferencial como diferencia intencional, citando la especificación. Como `server` no tiene instalaciones, el cambio solo exige reindexar en desarrollo.
 
-**Qué prueba el diferencial (plan 001f).** Explica cada diferencia con `server`. Cada valor de searchindex tiene que salir de una fuente distinta de la evaluación directa de `server` (`raw`), con todos sus campos iguales a la lectura que dan la especificación y la ADR-002. No es el oráculo de corrección de searchindex: ese papel lo cumple el oráculo de índice esperado sobre los generados, que corre antes como precondición. `raw` llega sin modelo, así que esa prueba reconstruye la estructura y tiene límites conocidos, registrados en el plan 001f §6. Desde el plan 002b compara también los parámetros `date`: cada intervalo de los dos lados se recalcula desde el valor de `raw` con la lectura de cada uno (`compareDates`), y cada diferencia lleva su clase (plan 002 §11.3). La sustitución de formas (`TestDateFormSubstitution`) cambia cada hoja de fecha de los generados por las formas de la tabla y compara con el oráculo. Desde el plan 003 compara también `number` y `quantity` (`compareQuantities`). El tipo de cada valor de `raw` sale de evaluar la misma expresión con el modelo, emparejando por el JSON del elemento, y con él se recalculan los dos lados. La forma canónica se compara con la de `server`, que el volcado calcula con su `UCUMService`.
+**Qué hace el diferencial (plan 001f; reformulado en el plan 004 §8).** Es informativo: `server` no es la referencia de corrección de esta librería. La referencia son los oráculos que salen de la especificación (`TestSourceCompleteness` para token, string, uri y reference; `TestSourceValues` para date, number, quantity y special; los oráculos de composites y de la forma canónica) y los ejemplos oficiales. `make check-server-diff` compara los valores de los dos Extractores por recurso y parámetro, con una clave de los campos que los dos guardan, y cuenta las diferencias por versión, fuente, tipo de parámetro y dirección (solo en `server`, solo en searchindex). `testdata/server-diff.json` guarda esas cuentas con el SHA-256 de las diferencias ordenadas. Una diferencia sin explicar no falla; falla un dorado que cambia (se regenera con `SEARCHINDEX_UPDATE_DIFF_GOLDEN=1` y el diff se revisa) o una entrada inválida (manifiesto, identidad del volcado). El clasificador anterior, que explicaba cada diferencia con una clase y evidencia, se eliminó: no convergía (rondas 3 a 9 del plan 004) y en todo el proyecto encontró un solo bug propio. Lo que sabía de `server` queda aquí como prosa.
 
 | Hoy | Librería | Motivo |
 | --- | --- | --- |
 | `Patient/1/_history/2` → tipo `_history`, id `2` | → (Patient, 1, versión 2) | Bug |
-| Composite con un solo componente: `expression_root` = `component` en una ruta y `component[0]` en otra; probablemente no correlaciona | Correlación por elemento según `SearchParameter.component` | Bug probable (sin test) |
+| Composite con un solo componente: `expression_root` = `component` en una ruta y `component[0]` en otra; el JOIN no encuentra nada (confirmado, plan 004 §1.1) | Una entrada por elemento de la expresión, con los valores de cada componente en ese elemento (plan 004) | Bug. R5 §3.2.1.5.16: la búsqueda es por tuplas de un mismo elemento |
+| Composite: no escribe filas; el JOIN al consultar junta cualquier valor de un componente con cualquiera del otro que comparta raíz, e ignora `component.expression` | Las tuplas por elemento se escriben al indexar | R5 §3.2.1.5.16 (ver las «Otras diferencias») |
+| String de HumanName o Address con forma de fecha («3999»): `GetCollection` lo tipa como fecha y se pierde | Se indexa: se lee con el tipo del modelo (`GetCollectionWithType`) | R4 §3.1.1.4.8: la búsqueda cubre los elementos `string` del tipo. Corregido en `str()` de `adr001.go` (plan 004, ronda 7) |
 | `CodeableConcept` solo con `text`: no produce nada (`:text` lo pierde) | Token sin código con `Text` | Spec: `:text` busca en `CodeableConcept.text` |
 | Cantidad sin `value` → 0; SampledData → fila con 0 | Sin fila para la cantidad, con advertencia; SampledData, los límites de sus datos como un Range (plan 003, D3) | Un 0 inventado coincide con `eq0`; las descripciones de `Observation-value-quantity` piden «the bounds of the values in sampled data» |
 | Comparador de `Quantity`: se descarta | Se indexa tal como viene (plan 003) | datatypes.html, Quantity: «The comparator element can never be ignored» |
@@ -214,6 +234,19 @@ Comportamientos de hoy que la librería **corrige**. Cada uno se documenta en la
 | `string` que se puede leer como fecha (`Immunization.occurrenceString`, R4 y R4B): se indexa | En `Unsupported`, con su `ValueType` (plan 002, ADR-008) | La §3.1.1.4.7 no define `date` sobre `string` («daily» es texto libre) |
 | Period invertido por menos del ancho (`10:30:00.500` a `10:30:00`): no produce nada | El intervalo `[10:30:00.500, 10:30:01)` (plan 002b, clase C5) | Spec R4 §3.1.1.4.7: cada límite vale el intervalo de su precisión; expandidos, el Period no está invertido |
 | Period con un límite sin zona y el otro con offset: el límite sin zona se lee en UTC | En el offset del otro límite (plan 002b, clase C6; ADR-008) | El offset escrito es la mejor evidencia de la zona del dato |
+
+**Otras diferencias conocidas con `server`** (las clases del diferencial anterior que no son una fila de la tabla). Cada una se veía en el diferencial como un grupo de `only-server` o `only-searchindex`.
+
+- **`server` pierde valores que su `fhirpath` devuelve.** Cuando la expresión es una unión (`a | b`), el `Extractor` no escribe filas de algunos resultados (fechas, number, quantity y los elementos string de un HumanName o Address), y escribe otros más veces de las que `fhirpath` los devuelve. Es un defecto del `Extractor`, no de la expresión: searchindex indexa cada resultado una vez (plan 004 §7.12).
+- **`fhirpath` de `server` evalúa sin modelo.** Sin modelo, un valor de fecha llega tipado como `Date` y el `Extractor` lo descarta. Con el modelo de la versión (§5), el tipo es el correcto.
+- **`resolve()`.** `server` toma `_history` como el tipo de `Patient/1/_history/2`, y `where(resolve() is X)` deja fuera la referencia con versión. Es la fila del `_history` de la tabla.
+- **Otra definición del parámetro.** `server` carga también `hl7.fhir.uv.extensions`, que trae otra expresión para algunos parámetros (por ejemplo `patient-extensions-Patient-mothersMaidenName`). La diferencia viene de la definición, no del `Extractor`. En R4, el package núcleo trae para `mothersMaidenName` una URL de extensión equivocada (plan 001).
+- **El id de un parámetro `_in` de R5.** `server` lo indexa como una referencia vacía; searchindex lo reporta en `Unsupported` (plan 001 §2.2).
+- **Range con límites en unidades distintas.** No hay unidad común, así que searchindex no forma una entrada (datatypes.html, Range); `server` indexa un valor 0.
+- **Quantity: la forma canónica.** Se compara aparte de la clave: `server` la calcula por `float64` y searchindex es exacto (plan 003, D1). Una unidad sin conversión racional, como `dB`, no tiene forma canónica en searchindex.
+- **Un token con `Quantity`**, y Count, Distance y Ratio como quantity: están en la tabla.
+- **Composites.** `server` no guarda filas de un composite: resuelve el parámetro en la consulta con un JOIN de las filas de los parámetros de sus componentes, así que el diferencial no los compara. Ese JOIN lee las filas de la definición del componente e ignora `component.expression`; junta valores que ningún elemento tiene a la vez, y a veces no encuentra el grupo de una tupla que sí existe (plan 004 §1.1). Un componente sin resolver lo salta, y uno `special` lo junta contra `sp_token`, donde no hay filas. searchindex forma las tuplas por elemento y reporta en `Unsupported` lo que no resuelve.
+- **ContactPoint, display y type.text.** `server` guardaba en `Text` el `CodeableConcept.text` y el `Coding.display` juntos; searchindex los separa (`Text` y `Display`).
 
 ## 8. Migración en server
 

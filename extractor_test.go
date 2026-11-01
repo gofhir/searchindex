@@ -290,6 +290,27 @@ func TestStringAddress(t *testing.T) {
 	})
 }
 
+// Un elemento de tipo string con forma de fecha o de hora sigue siendo
+// string (§3.1.1.4.8: el tipo es el del modelo, no la forma del texto). El
+// código postal 3999 de los ejemplos oficiales (Patient-example) se perdía
+// (ronda 7 del review del 004).
+func TestStringAddressDateShapedElements(t *testing.T) {
+	forEachVersion(t, func(t *testing.T, _ version, e *searchindex.Extractor) {
+		r := extract(t, e, `{"resourceType":"Patient","address":[{"line":["1999","12:00:00"],"city":"2020-01-01","postalCode":"3999","country":"2024-05"}]}`)
+		want := []string{"1999", "12:00:00", "2020-01-01", "3999", "2024-05"}
+		var got []string
+		for _, s := range r.Index.Strings["address"] {
+			got = append(got, s.Exact)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("address:\n got %q\nwant %q", got, want)
+		}
+		if len(r.Warnings) != 0 {
+			t.Errorf("warnings %+v", r.Warnings)
+		}
+	})
+}
+
 func TestStringPrimitiveAndMarkdown(t *testing.T) {
 	forEachVersion(t, func(t *testing.T, _ version, e *searchindex.Extractor) {
 		r := extract(t, e, `{"resourceType":"Patient","name":[{"family":"GARCÍA"}]}`)
@@ -503,14 +524,15 @@ func TestStringOnWholeExtensionIsReported(t *testing.T) {
 	}
 }
 
-// Los tipos de parámetro de incrementos posteriores se reportan, no se omiten.
-func TestLaterParamTypesAreReported(t *testing.T) {
-	forEachVersion(t, func(t *testing.T, _ version, e *searchindex.Extractor) {
+// Un tipo de parámetro que no está en search-param-type se reporta, no se omite.
+func TestUnknownParamTypesAreReported(t *testing.T) {
+	for _, v := range versions {
+		e := extractorWith(t, v, sp("t-unknown", "geo", "Observation", "Observation.code"))
 		extract(t, e, `{"resourceType":"Observation","code":{"coding":[{"system":"http://loinc.org","code":"1"}]},"valueQuantity":{"value":1,"unit":"mg"}}`)
-		if !hasUnsupported(e, "code-value-quantity", "") {
-			t.Errorf("code-value-quantity (composite, a later increment) should be in Unsupported")
+		if !hasUnsupported(e, "t-unknown", "") {
+			t.Errorf("%s: a parameter of an unknown type should be in Unsupported", v.name)
 		}
-	})
+	}
 }
 
 // Una colección mayor que MaxCollectionSize es una advertencia, no una pérdida

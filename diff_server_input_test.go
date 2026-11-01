@@ -19,6 +19,46 @@ import (
 	"testing"
 )
 
+// Los valores que server escribió para un recurso, como los vuelca
+// tools/serverdump. Solo se leen los campos de las claves de comparación
+// (diff_server_test.go): el volcado trae más, y leerlo todo costaba memoria
+// sin que nada lo usara. De raw, el error de fhirpath y no sus resultados.
+type (
+	oldToken struct{ Param, System, Value string }
+
+	oldString struct{ Param, Original string }
+
+	oldRef struct{ Param, URL string }
+
+	// oldDate: el inicio, en UTC con nanosegundos. El fin de server es
+	// inclusivo y el de searchindex no, así que no se compara.
+	oldDate struct{ Param, Start string }
+
+	oldNumber struct{ Param, Value string }
+
+	oldQuantity struct{ Param, Value, System, Code string }
+
+	// oldCoordinates es un CoordinatesValue de server (near).
+	oldCoordinates struct{ Param, Latitude, Longitude string }
+
+	oldLine struct {
+		Name         string `json:"name"`
+		ResourceType string `json:"resourceType"`
+		Error        string `json:"error"`
+		Tokens       []oldToken
+		Strings      []oldString
+		References   []oldRef
+		URIs         []struct{ Param, Value string }
+		Dates        []oldDate        `json:"dates"`
+		Numbers      []oldNumber      `json:"numbers"`
+		Quantities   []oldQuantity    `json:"quantities"`
+		Coordinates  []oldCoordinates `json:"coordinates"`
+		Raw          map[string]struct {
+			Error string `json:"error"`
+		} `json:"raw"`
+	}
+)
+
 // readDump lee un volcado de serverdump. Un nombre repetido o una línea sin
 // name ni resourceType es un error: antes se colapsaban en silencio
 // (hallazgo 4 de Codex en la ronda adversarial).

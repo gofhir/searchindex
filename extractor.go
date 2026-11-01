@@ -63,6 +63,8 @@ type Extractor struct {
 	resolver *resolver
 	opts     []fhirpath.EvalOption
 	canon    QuantityCanonicalizer
+	// composites son los composites de las definiciones, resueltos en New.
+	composites map[string]compositeDef
 
 	mu          sync.Mutex
 	unsupported map[unsupportedKey]Unsupported
@@ -71,7 +73,8 @@ type Extractor struct {
 type unsupportedKey struct{ url, valueType string }
 
 // New valida la configuración y crea un Extractor. Las expresiones se compilan
-// la primera vez que se usan.
+// la primera vez que se usan. Los composites cuyos componentes no se pueden
+// resolver quedan en Unsupported desde aquí (plan 004).
 func New(cfg Config) (*Extractor, error) {
 	if cfg.Definitions == nil {
 		return nil, errors.New("searchindex: Config.Definitions is required")
@@ -105,6 +108,7 @@ func New(cfg Config) (*Extractor, error) {
 		limit = defaultMaxCollectionSize
 	}
 	x.opts = append(x.opts, fhirpath.WithMaxCollectionSize(limit))
+	x.checkComposites()
 	return x, nil
 }
 
@@ -143,73 +147,109 @@ func (x *Extractor) Extract(resourceType string, resource []byte, loc *time.Loca
 
 func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, loc *time.Location, res *Result) {
 	switch sp.Type {
-	case paramToken, paramString, paramURI, paramReference, paramDate, paramNumber, paramQuantity:
+	case paramToken, paramString, paramURI, paramReference, paramDate, paramNumber, paramQuantity, paramSpecial:
+	case paramComposite:
+		x.composite(doc, sp, loc, res)
+		return
 	default:
 		x.unsupport(sp, "", "parameter type not implemented yet")
 		return
 	}
-	if sp.Expression == "" {
-		x.unsupport(sp, "", "SearchParameter without expression")
+	col, ok := x.evaluate(doc, sp, res)
+	if !ok {
 		return
 	}
-	expr, err := x.cache.Get(sp.Expression)
-	if err != nil {
-		x.unsupport(sp, "", "expression does not compile: "+err.Error())
-		return
+	warn := func(reason, value string) {
+		res.Warnings = append(res.Warnings, Warning{Param: sp.Code, Expression: sp.Expression, Reason: reason, Value: value})
 	}
-	col, err := doc.EvaluateWithOptions(expr, x.opts...)
-	if err != nil {
-		res.warn(sp, "evaluation error: "+err.Error())
-		return
+	sink := valueSink{
+		token:     func(t Token) { res.Index.addToken(sp.Code, t) },
+		str:       func(s String) { res.Index.addString(sp.Code, s) },
+		uri:       func(u string) { res.Index.addURI(sp.Code, u) },
+		reference: func(r Reference) { res.Index.addReference(sp.Code, r) },
+		date:      func(d DateRange) { res.Index.addDate(sp.Code, d) },
+		number:    func(n Number) { res.Index.addNumber(sp.Code, n) },
+		quantity:  func(q Quantity) { res.Index.addQuantity(sp.Code, q) },
+		warn:      warn,
 	}
 	for _, v := range col {
-		var out outcome
-		var reason string
 		if v.Type() == typeUnresolved {
-			res.Warnings = append(res.Warnings, Warning{Param: sp.Code, Expression: sp.Expression,
-				Reason: "the model did not resolve the value type (" + typeUnresolved + ")", Value: rawValue(v)})
+			warn("the model did not resolve the value type ("+typeUnresolved+")", rawValue(v))
 			continue
 		}
-		switch sp.Type {
-		case paramToken:
-			out = x.token(v, func(t Token) { res.Index.addToken(sp.Code, t) })
-		case paramString:
-			out = x.str(v, func(s String) { res.Index.addString(sp.Code, s) })
-		case paramURI:
-			out = x.uri(v, func(u string) { res.Index.addURI(sp.Code, u) })
-		case paramReference:
-			out, reason = x.ref(v, func(r Reference) { res.Index.addReference(sp.Code, r) })
-		case paramDate:
-			value := rawValue(v)
-			out = x.date(v, dateSink{
-				loc: loc,
-				add: func(d DateRange) { res.Index.addDate(sp.Code, d) },
-				warn: func(reason string) {
-					res.Warnings = append(res.Warnings, Warning{Param: sp.Code, Expression: sp.Expression, Reason: reason, Value: value})
-				},
-			})
-		case paramNumber:
-			out = x.number(v, func(n Number) { res.Index.addNumber(sp.Code, n) })
-		case paramQuantity:
-			value := rawValue(v)
-			out = x.quantity(v, quantitySink{
-				add: func(q Quantity) { res.Index.addQuantity(sp.Code, q) },
-				warn: func(reason string) {
-					res.Warnings = append(res.Warnings, Warning{Param: sp.Code, Expression: sp.Expression, Reason: reason, Value: value})
-				},
-			})
+		var out outcome
+		var reason string
+		if sp.Type == paramSpecial {
+			out = coordinates(v, func(c Coordinates) { res.Index.addCoordinates(sp.Code, c) },
+				func(reason string) { warn(reason, rawValue(v)) })
+		} else {
+			out, reason = x.value(sp.Type, v, loc, sink)
 		}
 		switch out {
 		case unsupported:
 			x.unsupport(sp, v.Type(), "value type not supported for "+sp.Type+" (ADR-001)")
 		case empty:
-			res.Warnings = append(res.Warnings, Warning{Param: sp.Code, Expression: sp.Expression,
-				Reason: "a value of type " + v.Type() + " produced no entries", Value: rawValue(v)})
+			warn("a value of type "+v.Type()+" produced no entries", rawValue(v))
 		}
 		if reason != "" {
 			res.warn(sp, reason)
 		}
 	}
+}
+
+// evaluate evalúa la expresión del parámetro. Lo que no se puede evaluar va a
+// Unsupported (de la definición) o a las advertencias (del dato).
+func (x *Extractor) evaluate(doc *fhirpath.Document, sp SearchParameter, res *Result) (types.Collection, bool) {
+	if sp.Expression == "" {
+		x.unsupport(sp, "", "SearchParameter without expression")
+		return nil, false
+	}
+	expr, err := x.cache.Get(sp.Expression)
+	if err != nil {
+		x.unsupport(sp, "", "expression does not compile: "+err.Error())
+		return nil, false
+	}
+	col, err := doc.EvaluateWithOptions(expr, x.opts...)
+	if err != nil {
+		res.warn(sp, "evaluation error: "+err.Error())
+		return nil, false
+	}
+	return col, true
+}
+
+// valueSink recibe lo que produce la regla del tipo de un parámetro: el
+// índice, para un parámetro simple, o la lista de un componente.
+type valueSink struct {
+	token     func(Token)
+	str       func(String)
+	uri       func(string)
+	reference func(Reference)
+	date      func(DateRange)
+	number    func(Number)
+	quantity  func(Quantity)
+	warn      func(reason, value string)
+}
+
+// value aplica a un valor la regla de la ADR-001 del tipo de parámetro. El
+// motivo devuelto es una advertencia sin valor (referencias).
+func (x *Extractor) value(paramType string, v types.Value, loc *time.Location, sink valueSink) (outcome, string) {
+	switch paramType {
+	case paramToken:
+		return x.token(v, sink.token), ""
+	case paramString:
+		return x.str(v, sink.str), ""
+	case paramURI:
+		return x.uri(v, sink.uri), ""
+	case paramReference:
+		return x.ref(v, sink.reference)
+	case paramDate:
+		return x.date(v, dateSink{loc: loc, add: sink.date, warn: func(reason string) { sink.warn(reason, rawValue(v)) }}), ""
+	case paramNumber:
+		return x.number(v, sink.number), ""
+	case paramQuantity:
+		return x.quantity(v, quantitySink{add: sink.quantity, warn: func(reason string) { sink.warn(reason, rawValue(v)) }}), ""
+	}
+	return unsupported, ""
 }
 
 // Unsupported lista los pares SearchParameter–tipo de valor que este Extractor
@@ -295,6 +335,20 @@ func (ix *Index) addQuantity(code string, q Quantity) {
 		ix.Quantities = map[string][]Quantity{}
 	}
 	ix.Quantities[code] = append(ix.Quantities[code], q)
+}
+
+func (ix *Index) addComposite(code string, c Composite) {
+	if ix.Composites == nil {
+		ix.Composites = map[string][]Composite{}
+	}
+	ix.Composites[code] = append(ix.Composites[code], c)
+}
+
+func (ix *Index) addCoordinates(code string, c Coordinates) {
+	if ix.Coordinates == nil {
+		ix.Coordinates = map[string][]Coordinates{}
+	}
+	ix.Coordinates[code] = append(ix.Coordinates[code], c)
 }
 
 func (ix *Index) addReference(code string, r Reference) {

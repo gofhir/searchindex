@@ -10,7 +10,12 @@ type Definitions interface {
 	// SearchParameters del tipo de recurso, incluidos los heredados de
 	// DomainResource y Resource, deduplicados por Code (el del tipo gana).
 	SearchParameters(resourceType string) []SearchParameter
-	// SearchParameterByURL resuelve, entre otros, los componentes de un composite.
+	// AllSearchParameters son todas las definiciones, para revisar los
+	// composites al crear el Extractor (plan 004).
+	AllSearchParameters() []SearchParameter
+	// SearchParameterByURL resuelve un canonical, entre otros los componentes
+	// de un composite (SearchParameter.component.definition). Con |version,
+	// solo si coincide con la versión de la definición.
 	SearchParameterByURL(url string) (SearchParameter, bool)
 	// IsArrayElement informa si la ruta (p. ej. "Observation.component") puede
 	// repetirse según su ElementDefinition (max distinto de 0 y 1). Solo cubre
@@ -27,6 +32,7 @@ type Definitions interface {
 // de los tipos de ningún servidor.
 type SearchParameter struct {
 	URL        string      `json:"url"`
+	Version    string      `json:"version,omitempty"` // SearchParameter.version, para canonicals con |version
 	Code       string      `json:"code"`
 	Type       string      `json:"type"` // string|token|reference|date|number|quantity|uri|special|composite
 	Expression string      `json:"expression,omitempty"`
@@ -37,6 +43,6 @@ type SearchParameter struct {
 
 // Component es un componente de un SearchParameter composite.
 type Component struct {
-	Definition string `json:"definition"` // URL del SearchParameter del componente
+	Definition string `json:"definition"` // canonical del SearchParameter del componente
 	Expression string `json:"expression"` // relativa a la expresión del composite
 }

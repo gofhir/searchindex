@@ -10,14 +10,14 @@
 # MUTATION_FRESH=1 ignora la caché (cierre de un incremento).
 #
 # Uso: python3 -I scripts/mutations.py [prefijo ...]   (p. ej. E1 G4)
-import concurrent.futures, datetime, hashlib, json, os, queue, shutil, subprocess, sys, tempfile
+import concurrent.futures, datetime, glob, hashlib, json, os, queue, re, shutil, subprocess, sys, tempfile
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 muts = {
  "E1-extractor-drops-where": [("extractor.go", '"errors"', '"errors"\n\t"regexp"'),
    ("extractor.go", 'expr, err := x.cache.Get(sp.Expression)', 'expr, err := x.cache.Get(regexp.MustCompile(`\\.where\\(([^()]|\\([^()]*\\))*\\)`).ReplaceAllString(sp.Expression, ""))')],
  "E2-loses-second-coding": [("adr001.go", 'if coding, ok := c.(*types.ObjectValue); ok && addCoding(coding, text, kind, add) == produced {\n\t\t\tresult = produced\n\t\t}', 'if coding, ok := c.(*types.ObjectValue); ok && addCoding(coding, text, kind, add) == produced {\n\t\t\tresult = produced\n\t\t\tbreak\n\t\t}')],
- "E3-tokens-to-another-param": [("extractor.go", 'out = x.token(v, func(t Token) { res.Index.addToken(sp.Code, t) })', 'out = x.token(v, func(t Token) { res.Index.addToken(sp.Code+"-x", t) })')],
+ "E3-tokens-to-another-param": [("extractor.go", '\t\ttoken:     func(t Token) { res.Index.addToken(sp.Code, t) },', '\t\ttoken:     func(t Token) { res.Index.addToken(sp.Code+"-x", t) },')],
  "E4-parse-corrupts-id": [("reference.go", 'r.Kind, r.Type, r.ID, r.Version = KindRelative, t, id, v', 'r.Kind, r.Type, r.ID, r.Version = KindRelative, t, id+"X", v')],
  "E5-code-takes-display": [("adr001.go", 'add(Token{System: system, Code: code, Display: display, Text: text, Kind: kind})', '_ = code\n\tadd(Token{System: system, Code: display, Display: display, Text: text, Kind: kind})')],
  "E6-drops-cc-text": [("adr001.go", 'if coding, ok := c.(*types.ObjectValue); ok && addCoding(coding, text, kind, add) == produced {', 'if coding, ok := c.(*types.ObjectValue); ok && addCoding(coding, "", kind, add) == produced {')],
@@ -69,7 +69,7 @@ muts = {
  "Y2-gen-identifier-edge2-gets-typetext": [("internal/gen/build.go", '		return map[string]any{keySystem: sys, keyValue: val, keyType: map[string]any{keyCoding: []any{map[string]any{keyVersion: version}}}}, true', '		tt := "gen " + pathHash(loc) + " edge2"\n\t\tb.leaf(loc+"."+keyType+"."+keyText, typeString, tt, false)\n\t\treturn map[string]any{keySystem: sys, keyValue: val, keyType: map[string]any{keyText: tt, keyCoding: []any{map[string]any{keyVersion: version}}}}, true')],
  "Y3-gen-urn-edge-without-type": [("internal/gen/build.go", '		r[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, true)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)', '		if b.edge == EdgeReferenceAll {\n\t\t\tr[keyType] = target\n\t\t\tb.leaf(loc+"."+keyType, typeURI, target, true)\n\t\t}\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)')],
  "Y4-no-empty-warning-for-token": [("extractor.go", '		case empty:\n', '		case empty:\n\t\t\tif sp.Type == paramToken {\n\t\t\t\tbreak\n\t\t\t}\n')],
- "Y5-duplicate-empty-warning": [("extractor.go", '				Reason: "a value of type " + v.Type() + " produced no entries", Value: rawValue(v)})\n', '				Reason: "a value of type " + v.Type() + " produced no entries", Value: rawValue(v)})\n\t\t\tres.Warnings = append(res.Warnings, res.Warnings[len(res.Warnings)-1])\n')],
+ "Y5-duplicate-empty-warning": [("extractor.go", '\t\t\twarn("a value of type "+v.Type()+" produced no entries", rawValue(v))\n', '\t\t\twarn("a value of type "+v.Type()+" produced no entries", rawValue(v))\n\t\t\tres.Warnings = append(res.Warnings, res.Warnings[len(res.Warnings)-1])\n')],
  "Y7-urn-gets-id": [("adr001.go", '	r.IdentifierSystem, r.IdentifierValue = system, value\n\tadd(r)', '	if r.Kind == KindURN {\n\t\tr.ID = "x"\n\t}\n\tr.IdentifierSystem, r.IdentifierValue = system, value\n\tadd(r)')],
  "Y10-concept-empty-silenced": [("adr001.go", '\tif result == empty && text != "" {', '\tif result == empty && text == "" && len(cc.GetCollection("coding")) > 0 {\n\t\tresult = produced\n\t}\n\tif result == empty && text != "" {')],
  "Y11-identifier-empty-silenced": [("adr001.go", '			if !hasSystem && !hasValue && tok.Text == "" {\n\t\t\t\treturn empty', '			if !hasSystem && !hasValue && tok.Text == "" {\n\t\t\t\treturn produced')],
@@ -193,63 +193,35 @@ muts = {
  "W2-urn-type-not-resource": [("internal/gen/build.go", '		r[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, true)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)', '		if b.edge == EdgeReferenceURNType {\n\t\t\ttarget = "http://example.org/gen/" + pathHash(loc)\n\t\t}\n\t\tr[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, b.edge != EdgeReferenceURNType)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)')],
  "W3-singleton-path-adds-entry": [("extractor.go", '		res.warn(sp, "evaluation error: "+err.Error())\n\t\treturn', '		res.warn(sp, "evaluation error: "+err.Error())\n\t\tres.Index.addToken(sp.Code, Token{Code: "x"})\n\t\treturn')],
  "W4-edgeat-parent": [("internal/gen/build.go", '		defer func() { b.edge, b.edgeAt = "", "" }()\n\t\tb.edgeAt = loc\n\t\tb.edgeIndex++', '		defer func() { b.edge, b.edgeAt = "", "" }()\n\t\tb.edgeAt = loc[:strings.LastIndex(loc, ".")]\n\t\tb.edgeIndex++')],
- 'F1-class-accepts-anything': [('diff_server_test.go', '\tif provenFromRaw(c, ix.Tokens[code], ix.References[code]) != "" {\n\t\treturn false', '\tif false && provenFromRaw(c, ix.Tokens[code], ix.References[code]) != "" {\n\t\treturn false')],
- 'F2-keyless-paired-by-position': [('diff_server_test.go', '\tcompareKeyless(c, keylessOld, keylessNew)\n\told = filter(old, func(t oldToken) bool { return t.System != "" || t.Value != "" })\n\tgot = filter(got, func(t searchindex.Token) bool { return t.System != "" || t.Code != "" })', '\t_, _ = keylessOld, keylessNew')],
  'F3-inventory-not-checked': [('diff_server_input_test.go', '\treturn dump, append(problems, inventoryProblems(inputs, dump)...)', '\treturn dump, problems')],
  'F4-manifest-ignored': [('diff_server_input_test.go', '\tproblems := manifestProblems(m, inputSHA, len(inputs), dumperSHA)', '\tvar problems []string\n\t_ = m')],
- 'F5-raw-error-accepted': [('diff_server_test.go', '\tif c.raw.Error != "" {\n\t\tc.d.add("", fmt.Sprintf("%s: server fhirpath error: %s"', '\tif false {\n\t\tc.d.add("", fmt.Sprintf("%s: server fhirpath error: %s"')],
- 'F6-class-golden-ignored': [('diff_server_test.go', '\tif string(want) != string(b) {\n\t\treturn fmt.Errorf("%s changed;', '\tif false && string(want) != string(b) {\n\t\treturn fmt.Errorf("%s changed;')],
+ 'F60-diff-golden-ignored': [('diff_server_test.go', '\tif string(raw) == string(b) {\n\t\treturn nil\n\t}\n', '\tif true {\n\t\treturn nil\n\t}\n')],
+ 'F61-diff-own-values-ignored': [('diff_server_test.go', '\tfor _, k := range onlyOwn {\n\t\td.add(sp.Type, dirOnlyOwn,', '\tfor _, k := range onlyOwn[:0] {\n\t\td.add(sp.Type, dirOnlyOwn,')],
+ 'F62-diff-server-error-compared': [('diff_server_test.go', '\tif o.Raw[sp.Code].Error != "" {', '\tif false {')],
+ 'F63-diff-hash-unsorted': [('diff_server_test.go', '\t\tsort.Strings(lines)\n', '')],
+ 'F64-diff-token-key-ignores-system': [('diff_server_test.go', '\t\t\tout = append(out, x.System+"|"+x.Code)', '\t\t\tout = append(out, "|"+x.Code)')],
  'F7-identifier-type-text-reverted': [('adr001.go', 'if !hasSystem && !hasValue && tok.Text == "" {', 'if !hasSystem && !hasValue {')],
- 'F8-unsupported-any-type': [('diff_server_test.go', 'u.ValueType != "" && rawHasChoiceOf(c, u.ValueType)', 'u.ValueType != ""')],
- 'F9-urn-type-not-from-reference-type': [('diff_server_test.go', '\t\tif cand == r {', '\t\tif cand.URL == r.URL && cand.Kind == r.Kind && cand.ID == r.ID && cand.Version == r.Version && cand.IdentifierSystem == r.IdentifierSystem && cand.IdentifierValue == r.IdentifierValue {')],
- 'F11-keyless-coding-with-system': [('diff_server_test.go', ' && str(o.obj, "system") == "" && str(o.obj, "code") == "" {\n\t\t\tn++', ' {\n\t\t\tn++')],
- 'F12-multiplicity-ignored': [('diff_server_test.go', '\t\t\tout = append(out, rawNode{prim: &p, isResource: c.isResource, contactSystem: c.contactSystem, isType: c.isType})', '\t\t\tout = append(out, rawNode{prim: &p, isResource: c.isResource, contactSystem: c.contactSystem, isType: c.isType}, rawNode{prim: &p, isResource: c.isResource, contactSystem: c.contactSystem, isType: c.isType})')],
- 'F14-token-text-not-associated': [('diff_server_test.go', '\tif t.Display != str(o.obj, "display") || t.Text != tokenText(o) {', '\tif t.Display != str(o.obj, "display") {')],
- 'F15-source-not-consumed': [('diff_server_test.go', '\t\t\t\towner[i] = v\n\t\t\t\treturn true', '\t\t\t\treturn true')],
- 'F16-reference-id-not-exact': [('diff_server_test.go', '\t\tif cand == r {', '\t\tif cand.URL == r.URL && cand.Kind == r.Kind && cand.Type == r.Type && strings.HasPrefix(cand.ID, r.ID) && cand.Version == r.Version && cand.IdentifierSystem == r.IdentifierSystem && cand.IdentifierValue == r.IdentifierValue {')],
- 'F17-reference-kind-ignored': [('diff_server_test.go', '\t\tif cand == r {', '\t\tif cand.URL == r.URL && cand.Type == r.Type && cand.ID == r.ID && cand.Version == r.Version && cand.IdentifierSystem == r.IdentifierSystem && cand.IdentifierValue == r.IdentifierValue {')],
- 'F18-keyless-token-any-object': [('diff_server_test.go', '\t\treturn (t.Display != "" || t.Text != "") && !hasIndexableCoding(o.obj)', '\t\treturn true')],
- 'F19-reference-version-ignored': [('diff_server_test.go', '\t\tif cand == r {', '\t\tif cand.URL == r.URL && cand.Kind == r.Kind && cand.Type == r.Type && cand.ID == r.ID && cand.IdentifierSystem == r.IdentifierSystem && cand.IdentifierValue == r.IdentifierValue {')],
- 'F20-logical-type-not-a-resource': [('diff_server_test.go', '\t\tif t := str(o.obj, "type"); isResource(t) {', '\t\tif t := str(o.obj, "type"); true {')],
- 'F21-identifier-types-not-from-raw': [('diff_server_test.go', '\tif !sameTypes(o.obj, t.Types) {', '\tif false {')],
- 'F22-primitive-any-code': [('diff_server_test.go', 'len(t.Types) == 0 && t.Code == *o.prim', 'len(t.Types) == 0')],
- 'F23-text-only-beside-coded': [('diff_server_test.go', '\t\treturn (t.Display != "" || t.Text != "") && !hasIndexableCoding(o.obj)', '\t\treturn (t.Display != "" || t.Text != "")')],
- 'F24-any-object-is-a-coding': [('diff_server_test.go', '(o.key == "" && (version || display || selected))', '(o.key == "" && (version || display || selected || true))')],
- 'F25-references-not-proven': [('diff_server_test.go', '\tif why := provenFromRaw(c, nil, got); why != "" {', '\tif why := provenFromRaw(c, nil, got); false && why != "" {')],
- 'F26-greedy-assignment': [('diff_server_test.go', '\t\t\tif owner[i] < 0 || try(owner[i], seen) {', '\t\t\tif owner[i] < 0 {')],
- 'F27-any-capitalized-type': [('diff_server_test.go', '\tliteral := m != nil && isResource(m[2])', '\tliteral := m != nil')],
- 'F28-identifier-types-subset': [('diff_server_test.go', '\treturn len(codings) == len(types) && consume(codings, types, match)', '\treturn consume(codings, types, match)')],
- 'F29-tokens-not-proven': [('diff_server_test.go', '\tif why := provenFromRaw(c, got, nil); why != "" {', '\tif why := provenFromRaw(c, got, nil); false && why != "" {')],
- 'F30-history-any-reference': [('diff_server_test.go', 'if !strings.Contains(ref, "/_history/") || seen[id] {', 'if !strings.Contains(ref, "") || seen[id] {')],
- 'F31-unknown-takes-reference-type': [('diff_server_test.go', '\tif r.Kind != searchindex.KindUnknown && r.Type == "" && rtype != "" && isResource(rtype) {', '\tif r.Type == "" && rtype != "" && isResource(rtype) {')],
- 'F32-sources-at-any-depth': [('diff_server_test.go', 'func isSource(o rawNode) bool {\n', 'func isSource(o rawNode) bool {\n\tif true {\n\t\treturn true\n\t}\n')],
- 'F33-canonical-version-dropped': [('diff_server_test.go', '{Kind: searchindex.KindCanonical, URL: url, Version: version},', '{Kind: searchindex.KindCanonical, URL: url},\n\t\t\t{Kind: searchindex.KindCanonical, URL: url, Version: version},')],
- 'F34-contactpoint-any-value': [('diff_server_test.go', 't.Code != "" && t.Code == str(o.obj, "value")', 't.Code != ""')],
- 'F35-unsupported-any-server-token': [('diff_server_test.go', '\t\tif !found {\n\t\t\treturn false\n\t\t}\n\t}\n\treturn true\n}', '\t\t_ = found\n\t}\n\treturn true\n}')],
- 'F36-token-kind-not-checked': [('diff_server_test.go', 'func kindFits(o rawNode, kind string) bool {\n', 'func kindFits(o rawNode, kind string) bool {\n\tif true {\n\t\treturn true\n\t}\n')],
- 'F38-resolve-any-path': [('diff_server_test.go', 'for _, obj := range followPath(res, strings.Split(m[2][1:], ".")) {', 'for _, o := range rawObjects(cmpCtx{raw: rawEval{Values: []string{string(c.res)}}}) {\n\t\t\tobj := o.obj')],
- 'F39-resolve-any-type': [('diff_server_test.go', 'len(cs) != 1 || cs[0].Type != m[3] {', 'len(cs) != 1 {')],
- 'F40-resolve-twice': [('diff_server_test.go', 'if key := canonicalJSON(obj); inRaw[key] > 0 {', 'if key := canonicalJSON(obj); inRaw[key] > 0 && false {')],
- 'F41-date-class-unproven': [('diff_server_test.go', 'allDates(ix, c.sp.Code, c.raw.Dates) && allFromRaw(c, ix):', 'allDates(ix, c.sp.Code, c.raw.Dates):')],
- 'F42-any-urn': [('diff_server_test.go', 'case strings.HasPrefix(text, "urn:uuid:"), strings.HasPrefix(text, "urn:oid:"):', 'case strings.HasPrefix(text, "urn:"):')],
- 'F43-contained-any-id': [('diff_server_test.go', 'if id := text[1:]; id == "" || idGrammar.MatchString(id) {', 'if id := text[1:]; true {')],
- 'F44-conditional-is-literal': [('diff_server_test.go', '\tcase strings.ContainsAny(text, "?#"):\n\t\t// ADR-002', '\tcase false:\n\t\t// ADR-002')],
- 'F45-keyless-from-non-source': [('diff_server_test.go', '\t\tif !isSource(o) {\n\t\t\t// Ronda 4', '\t\tif false {\n\t\t\t// Ronda 4')],
- 'F46-string-from-any-field': [('diff_server_test.go', '\t\tif o.key != "" {\n\t\t\tcontinue\n\t\t}\n\t\tfor _, f := range fields {', '\t\tif o.key != "" {\n\t\t\tcontinue\n\t\t}\n\t\tfor f := range o.obj {')],
- 'F47-string-not-normalized': [('diff_server_test.go', 'texts[s.Exact] == 0 || s.Normalized != oracleNormalize(s.Exact)', 'texts[s.Exact] == 0')],
- 'F48-string-source-reused': [('diff_server_test.go', '\t\t\treturn false\n\t\t}\n\t\ttexts[s.Exact]--', '\t\t\treturn false\n\t\t}')],
- 'F49-omitted-string-from-whole-resource': [('diff_server_test.go', '} else if omitted[s.Exact] > 0 && sources[s.Exact] > 0 {', '} else if strings.Contains(string(c.res), s.Exact) {')],
- 'F50-coding-kind-fits-text': [('diff_server_test.go', 'return !has("value") && !has("coding") && !has("text")', 'return !has("value") && !has("coding")')],
- 'F51-date-string-source-reused': [('diff_server_test.go', '\t\t\tif dates[s.Exact] > 0 {\n\t\t\t\tdates[s.Exact]--', '\t\t\tif dates[s.Exact] > 0 {')],
- 'F52-contact-binding-ignored': [('diff_server_test.go', '(!has("system") || o.contactSystem[str(o.obj, "system")])', 'true')],
- 'F53-resolve-branch-unanchored': [('diff_server_test.go', 'is ([A-Za-z]+)\\)$`)', 'is ([A-Za-z]+)\\)`)')],
- 'F54-resolve-occurrence-reused': [('diff_server_test.go', '\t\t\tseen[id] = true\n', '\t\t\tseen[id] = false\n')],
- 'F55-resolve-subtracts-by-url': [('diff_server_test.go', '\t\t\tinRaw[canonicalJSON(o.obj)]++', '\t\t\tinRaw[canonicalJSON(map[string]any{"reference": o.obj["reference"]})]++'), ('diff_server_test.go', 'if key := canonicalJSON(obj); inRaw[key] > 0 {', 'if key := canonicalJSON(map[string]any{"reference": obj["reference"]}); inRaw[key] > 0 {')],
- 'F56-primitive-kind-not-in-model': [('diff_server_test.go', 'unicode.IsLower(rune(kind[0])) && (o.isType == nil || o.isType(kind))', 'unicode.IsLower(rune(kind[0]))')],
- 'F57-text-fallback-beside-display': [('diff_server_test.go', 'str(cm, "code") != "" || str(cm, "display") != "")', 'str(cm, "code") != "")')],
- 'F58-string-union-reuses-matched': [('diff_server_test.go', '\t\t\t\t\tsources[k] -= min(len(ns), len(oldBy[k]))', '\t\t\t\t\t_, _ = k, ns')],
-
- # Plan 002 (fechas, ADR-008): la regla date, datebounds y el oráculo.
+ 'F9-urn-type-not-from-reference-type': [('source_rules_test.go', '\t\tif cand == r {', '\t\tif cand.URL == r.URL && cand.Kind == r.Kind && cand.ID == r.ID && cand.Version == r.Version && cand.IdentifierSystem == r.IdentifierSystem && cand.IdentifierValue == r.IdentifierValue {')],
+ 'F14-token-text-not-associated': [('source_rules_test.go', '\tif t.Display != str(o.obj, "display") || t.Text != tokenText(o) {', '\tif t.Display != str(o.obj, "display") {')],
+ 'F16-reference-id-not-exact': [('source_rules_test.go', '\t\tif cand == r {', '\t\tif cand.URL == r.URL && cand.Kind == r.Kind && cand.Type == r.Type && strings.HasPrefix(cand.ID, r.ID) && cand.Version == r.Version && cand.IdentifierSystem == r.IdentifierSystem && cand.IdentifierValue == r.IdentifierValue {')],
+ 'F17-reference-kind-ignored': [('source_rules_test.go', '\t\tif cand == r {', '\t\tif cand.URL == r.URL && cand.Type == r.Type && cand.ID == r.ID && cand.Version == r.Version && cand.IdentifierSystem == r.IdentifierSystem && cand.IdentifierValue == r.IdentifierValue {')],
+ 'F18-keyless-token-any-object': [('source_rules_test.go', '\t\treturn (t.Display != "" || t.Text != "") && !hasIndexableCoding(o.obj)', '\t\treturn true')],
+ 'F19-reference-version-ignored': [('source_rules_test.go', '\t\tif cand == r {', '\t\tif cand.URL == r.URL && cand.Kind == r.Kind && cand.Type == r.Type && cand.ID == r.ID && cand.IdentifierSystem == r.IdentifierSystem && cand.IdentifierValue == r.IdentifierValue {')],
+ 'F20-logical-type-not-a-resource': [('source_rules_test.go', '\t\tif t := str(o.obj, "type"); isResource(t) {', '\t\tif t := str(o.obj, "type"); true {')],
+ 'F21-identifier-types-not-from-raw': [('source_rules_test.go', '\tif !sameTypes(o.obj, t.Types) {', '\tif false {')],
+ 'F22-primitive-any-code': [('source_rules_test.go', 'len(t.Types) == 0 && t.Code == *o.prim', 'len(t.Types) == 0')],
+ 'F23-text-only-beside-coded': [('source_rules_test.go', '\t\treturn (t.Display != "" || t.Text != "") && !hasIndexableCoding(o.obj)', '\t\treturn (t.Display != "" || t.Text != "")')],
+ 'F27-any-capitalized-type': [('source_rules_test.go', '\tliteral := m != nil && isResource(m[2])', '\tliteral := m != nil')],
+ 'F31-unknown-takes-reference-type': [('source_rules_test.go', '\tif r.Kind != searchindex.KindUnknown && r.Type == "" && rtype != "" && isResource(rtype) {', '\tif r.Type == "" && rtype != "" && isResource(rtype) {')],
+ 'F32-sources-at-any-depth': [('source_rules_test.go', 'func isSource(o rawNode) bool {\n', 'func isSource(o rawNode) bool {\n\tif true {\n\t\treturn true\n\t}\n')],
+ 'F33-canonical-version-dropped': [('source_rules_test.go', '{{Kind: searchindex.KindCanonical, URL: url, Version: version}}', '{{Kind: searchindex.KindCanonical, URL: url, Version: version}, {Kind: searchindex.KindCanonical, URL: url}}')],
+ 'F34-contactpoint-any-value': [('source_rules_test.go', 't.Code != "" && t.Code == str(o.obj, "value")', 't.Code != ""')],
+ 'F36-token-kind-not-checked': [('source_rules_test.go', 'func kindFits(o rawNode, kind string) bool {\n', 'func kindFits(o rawNode, kind string) bool {\n\tif true {\n\t\treturn true\n\t}\n')],
+ 'F42-any-urn': [('source_rules_test.go', 'case strings.HasPrefix(text, "urn:uuid:"), strings.HasPrefix(text, "urn:oid:"):', 'case strings.HasPrefix(text, "urn:"):')],
+ 'F43-contained-any-id': [('source_rules_test.go', 'if id := text[1:]; id == "" || idGrammar.MatchString(id) {', 'if id := text[1:]; true {')],
+ 'F44-conditional-is-literal': [('source_rules_test.go', '\tcase strings.ContainsAny(text, "?#"):\n\t\t// ADR-002', '\tcase false:\n\t\t// ADR-002')],
+ 'F46-string-from-any-field': [('source_rules_test.go', '\t\tfor _, f := range stringFields {\n\t\t\tswitch x := obj[f].(type) {', '\t\tfor f := range obj {\n\t\t\tswitch x := obj[f].(type) {')],
+ 'F57-text-fallback-beside-display': [('source_rules_test.go', 'str(cm, "code") != "" || str(cm, "display") != "")', 'str(cm, "code") != "")')],
  'T1-fraction-width-second': [('date.go', '\treturn time.Millisecond\n}', '\treturn time.Second\n}')],
  'T2-everything-warns': [('adr001.go', '\tm, ok := momentOf(v)\n\tif !ok {', '\tm, ok := momentOf(v)\n\tif !ok || true {')],
  'T3-period-unsupported': [('adr001.go', '\tcase t == typePeriod:', '\tcase t == typePeriod && false:')],
@@ -268,7 +240,7 @@ muts = {
  'T16-missing-time-indexed': [('adr001.go', '\tcase s.noTime:\n\t\twarn(reasonNoLocalTime)\n\t\treturn DateRange{}, false', '\tcase s.noTime:\n\t\twarn(reasonNoLocalTime)')],
  'T17-second-as-millisecond': [('date.go', '\t\tcase types.DTSecondPrecision:\n\t\t\tm.precision = PrecisionSecond', '\t\tcase types.DTSecondPrecision:\n\t\t\tm.precision = PrecisionMillisecond')],
  'T18-month-two-months-long': [('date.go', 'last := time.Date(m.year, time.Month(month)+1, 0, 0, 0, 0, 0, time.UTC).Day()', 'last := time.Date(m.year, time.Month(month)+2, 0, 0, 0, 0, 0, time.UTC).Day()')],
- 'T19-loc-ignored': [('extractor.go', '\t\t\t\tloc: loc,\n', '\t\t\t\tloc: nil,\n')],
+ 'T19-loc-ignored': [('extractor.go', 'return x.date(v, dateSink{loc: loc, add: sink.date,', 'return x.date(v, dateSink{loc: nil, add: sink.date,')],
  'T20-period-silently-dropped': [('adr001.go', '\t\tr, ok := x.periodRange(o, sink.loc, sink.warn)\n\t\tif !ok {\n\t\t\treturn reported\n\t\t}\n\t\tsink.add(r)', '\t\tr, ok := x.periodRange(o, sink.loc, sink.warn)\n\t\tif !ok {\n\t\t\treturn reported\n\t\t}\n\t\t_ = r')],
  'T21-date-with-time-valid': [('adr001.go', '\tcase x.isA(t, typeDate):\n\t\treturn !m.hasTime()', '\tcase x.isA(t, typeDate):\n\t\treturn true')],
  'T22-minute-valid': [('adr001.go', '\treturn !m.hasTime() || m.precision >= PrecisionSecond\n}', '\treturn true\n}')],
@@ -292,42 +264,11 @@ muts = {
  'R12-loss-spreads-to-the-day-before': [('datebounds/datebounds.go', '\tstart, end, ok, err := dayHull(y, m, d, loc)\n', '\tstart, end, ok, err := dayHull(y, m, d, loc)\n\tif ny, nm, nd := NextCalendarDay(y, m, d); err == nil {\n\t\t_, _, _, err = dayHull(ny, nm, nd, loc)\n\t}\n')],
 # Plan 002b: compareDates, su emparejamiento, el oráculo ampliado, la
  # sustitución y los veredictos esperados de HL7 (§11.5).
- 'B1-equal-ignores-end': [('diff_server_dates_test.go', ' || !o.end.Add(time.Nanosecond).Equal(n.End) {', ' {')],
- 'B2-equal-ignores-precision': [('diff_server_dates_test.go', '\t\treturn o.precision == "YMD"', '\t\treturn true')],
- 'B3-period-equal-without-raw': [('diff_server_dates_test.go', '\t\t\treturn x.period && x.svOK && x.nvOK && x.sv.key() == o.key() && rangeKey(x.nv) == rangeKey(n)', '\t\t\treturn true')],
- 'B4-raw-justifies-two': [('diff_server_dates_test.go', '\t\t\tused[i] = true\n', '\t\t\tused[i] = false\n')],
- 'B5-server-leftover-ignored': [('diff_server_dates_test.go', '\tif len(olds) == 0 && len(news) == 0 {\n\t\treturn nil, true', '\tif len(news) == 0 {\n\t\treturn nil, true')],
- 'B6-pairing-ignores-end': [('diff_server_dates_test.go', ' + "|" + b(r.OpenEnd, r.End) + ', ' + ')],
- 'B7-server-point-as-width': [('diff_server_dates_test.go', 'return serverDate{o.Start, o.Start, "YMDT"}', 'return serverDate{o.Start, o.End, "YMDT"}')],
- 'B8-another-sentinel': [('diff_server_dates_test.go', 'lower, upper, precision := serverLower, serverUpper, ""', 'lower, upper, precision := serverLower, serverUpper.Add(time.Nanosecond), ""')],
- 'B9-c3-as-inverted': [('diff_server_dates_test.go', '\tcase !n.svOK && n.nvOK && hasStart != hasEnd:', '\tcase false:')],
- 'B10-timing-proof-ignores-boundsperiod': [('diff_server_dates_test.go', 'if p := periodNode(bp); p.nvOK {', 'if p := periodNode(bp); p.nvOK && false {')],
- 'B11-c5-any-inversion': [('diff_server_dates_test.go', '\t\tif !hasStart || !hasEnd || r.Start.Before(r.End) {', '\t\tif true {')],
- 'B12-proof-without-mixed-zone': [('diff_server_dates_test.go', '\tmixed := okS && okE && (start.zone == nil) != (end.zone == nil)', '\tmixed := okS && okE && false')],
- 'B13-c7-without-trigger': [('diff_server_dates_test.go', 'if len(old) == 0 && perElementTrigger(c.sp.Expression) && ', 'if len(old) == 0 && ')],
- 'B14-union-loss-anywhere': [('diff_server_dates_test.go', 'if n.svOK && n.nvOK && c.raw.Count > len(old) && strings.Contains(c.sp.Expression, " | ") && perElementTrigger(c.sp.Expression) {', 'if n.svOK && n.nvOK {')],
- 'B15-string-without-unsupported': [('diff_server_dates_test.go', 'if !n.period && n.svOK && c.unsupportedType != nil && c.unsupportedType("string") && c.modelStrings != nil {', 'if !n.period && n.svOK && c.modelStrings != nil {')],
- 'B16-definition-always': [('diff_server_dates_test.go', 'if c.raw.Expression != "" && c.raw.Expression != c.sp.Expression {', 'if true {')],
- 'B17-repeat-not-in-raw': [('diff_server_dates_test.go', 'if inRaw[o.key()] > 0 && seen[o.key()] > inRaw[o.key()] {', 'if seen[o.key()] > inRaw[o.key()] {')],
  'B18-oracle-mixed-zone-in-utc': [('generated_test.go', 'if errS == nil && errE == nil && zs != ze {', 'if errS == nil && errE == nil && zs != ze && false {')],
  'B19-oracle-no-zone-not-warned': [('generated_test.go', '\t\tout = append(out, wantNoZone)\n', '')],
  'B20-oracle-bad-event-stops': [('generated_test.go', '\t\t\t\te.reasons = append(e.reasons, wantUnparseable)\n\t\t\t\tcontinue', '\t\t\t\te.reasons = append(e.reasons, wantUnparseable)\n\t\t\t\treturn')],
  'B21-hl7-expected-verdict-flipped': [('hl7_dateforms_test.go', '{"2020", "2020-01"}: {"R4": false,', '{"2020", "2020-01"}: {"R4": true,')],
  # Ronda 1 del review del 002b: cada corrección tiene su mutación.
- 'B22-equal-pair-keeps-raw-free': [('diff_server_dates_test.go', '\t\t\t\tused[k] = true\n\t\t\t\tbreak', '\t\t\t\tbreak')],
- 'B23-raw-reads-any-calendar-day': [('diff_server_dates_test.go', 'if r.mo < 1 || r.mo > 12 || r.d < 1 || r.d > time.Date(r.y, time.Month(r.mo)+1, 0, 0, 0, 0, 0, time.UTC).Day() {', 'if r.mo < 1 || r.mo > 12 || r.d < 1 || r.d > 31 {')],
- 'B24-raw-reads-hour-24': [('diff_server_dates_test.go', 'if r.h > 23 || r.mi > 59 || r.s > 60 {', 'if r.h > 24 || r.mi > 59 || r.s > 60 {')],
- 'B25-server-reads-second-60': [('diff_server_dates_test.go', '\tif r.s == 60 {\n\t\treturn serverDate{}, false\n\t}', '')],
- 'B26-mixed-zone-needs-another-class': [('diff_server_dates_test.go', 'if mixed && (classes != nil || n.svOK && n.nvOK) {', 'if mixed && classes != nil {')],
- 'B27-server-drops-equal-instants': [('diff_server_dates_test.go', 'if precision != "" && !upper.Before(lower) {', 'if precision != "" && upper.After(lower) {')],
- 'B28-ours-keeps-empty-period': [('diff_server_dates_test.go', 'if !hasStart || !hasEnd || r.Start.Before(r.End) {', 'if !hasStart || !hasEnd || !r.End.Before(r.Start) {')],
- 'B29-c7-relabels-timing': [('diff_server_dates_test.go', '\t\t\tif !out[i].svOK {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tout[i].svOK, out[i].class = false, ""', '\t\t\tout[i].svOK, out[i].class = false, ""')],
- # Ronda 2 del review del 002b.
- 'B30-string-class-without-model-proof': [('diff_server_dates_test.go', 'if text := texts[i]; strs[text] > 0 {', 'if text := texts[i]; true {')],
- 'B31-string-proof-not-consumed': [('diff_server_dates_test.go', '\t\t\t\tstrs[text]--\n', '')],
- 'B32-mixed-zone-with-utc-offset': [('diff_server_dates_test.go', '\t\tif _, off := time.Date(2000, 1, 1, 0, 0, 0, 0, zoned).Zone(); off == 0 {\n\t\t\tmixed = false\n\t\t}', '')],
- # Plan 003: number y quantity. Reglas de la ADR-001, el canonicalizador,
- # el diferencial y los oráculos.
  'K1-comparator-lost': [('adr001.go', 'q.Comparator, _ = o.ReadString("comparator")', '_, _ = o.ReadString("comparator")')],
  'K2-scale-lost': [('adr001.go', '\tcase types.Decimal:\n\t\treturn n.Value(), true', '\tcase types.Decimal:\n\t\treturn decimal.RequireFromString(n.Value().String()), true')],
  'K3-zero-for-missing-value': [('adr001.go', '\traw, ok := o.Get("value")\n\tif !ok {\n\t\treturn Quantity{}, reasonQuantityNoValue\n\t}', '\traw, ok := o.Get("value")\n\tif !ok {\n\t\treturn Quantity{Value: decimal.Zero}, ""\n\t}')],
@@ -348,16 +289,6 @@ muts = {
  'K17-open-bound-filled': [('adr001.go', '\tr := Quantity{Range: true, Low: bounds[0], High: bounds[1]}\n', '\tr := Quantity{Range: true, Low: bounds[0], High: bounds[1]}\n\tif r.Low == nil {\n\t\tr.Low = r.High\n\t}\n')],
  'K18-valueless-bound-silenced': [('adr001.go', '\tfor _, reason := range valueless {\n\t\tsink.warn(reason)\n\t}\n', '')],
  'K19-bounds-accept-inverted': [('ucum/ucum.go', 'if plo.Value.Cmp(phi.Value) > 0 {', 'if false {')],
- 'K20-drift-tolerance-wide': [('diff_server_quantity_test.go', 'const driftTolerance = 1e-12', 'const driftTolerance = 1e-1')],
- 'K21-no-rational-without-proof': [('diff_server_quantity_test.go', '\t\tif noRationalProof(o, q) {', '\t\tif true {')],
- 'K22-comparator-class-always': [('diff_server_quantity_test.go', '\t\tif q.Comparator != "" {\n\t\t\tn.classes = append(n.classes, classQtyComparator)', '\t\tif true {\n\t\t\tn.classes = append(n.classes, classQtyComparator)')],
- 'K23-diff-money-without-system': [('diff_server_quantity_test.go', 'q.Code, q.System = cur, oracleCurrencySystem', 'q.Code = cur')],
- 'K24-not-used-claims-quantity': [('diff_server_quantity_test.go', 'case typ == "Count" || typ == "Distance" || typ == "Ratio":', 'case typ == "Count" || typ == "Distance" || typ == "Ratio" || typ == "Quantity":')],
- 'K25-per-element-without-trigger': [('diff_server_quantity_test.go', 'case i < 0 && perElementTrigger(c.sp.Expression):', 'case i < 0:')],
- 'K26-union-repeat-not-in-raw': [('diff_server_quantity_test.go', 'if byKey[olds[i]] > 0 && seen[olds[i]] > byKey[olds[i]] {', 'if seen[olds[i]] > byKey[olds[i]] {')],
- 'K27-pointer-into-deleted-slice': [('diff_server_quantity_test.go', '\t\t\t\tx := oldQ[i]\n\t\t\t\to = &x\n', '\t\t\t\to = &oldQ[i]\n')],
- 'K28-canonical-values-not-compared': [('diff_server_quantity_test.go', '\tif got == want {\n\t\treturn ""\n\t}', '\tif true {\n\t\treturn ""\n\t}')],
- 'K29-another-canonical-code-accepted': [('diff_server_quantity_test.go', 'case o.CodeCanonical == "" || o.CodeCanonical != q.Canonical.Code:', 'case o.CodeCanonical == "":')],
  'K30-oracle-money-without-system': [('generated_quantity_test.go', 'q.Code, q.System = c, oracleCurrencySystem', 'q.Code = c')],
  'K31-oracle-sampled-ignores-factor': [('generated_quantity_test.go', 'values = append(values, d.Mul(factor).Add(origin.Value))', '_ = factor\n\t\t\tvalues = append(values, d.Add(origin.Value))')],
  'K32-oracle-without-unsignedint': [('generated_quantity_test.go', ', "unsignedInt": true', '')],
@@ -377,23 +308,94 @@ muts = {
  'K36-wrapper-refuses-divisions': [('ucum/ucum.go', '"math/big"', '"math/big"\n\t"strings"'), ('ucum/ucum.go', '\tif code == "" {\n\t\treturn ucum.RatPair{}, false', '\tif code == "" || strings.Contains(code, "/") {\n\t\treturn ucum.RatPair{}, false')],
  'K37-force-code-corrupted': [('ucum/ucum.go', '\t\treturn ucum.RatPair{}, false\n\t}\n\treturn p, true\n', '\t\treturn ucum.RatPair{}, false\n\t}\n\tif p.Code == "g.m.s-2" {\n\t\tp.Code = "bogus"\n\t}\n\treturn p, true\n')],
  'K38-sampled-code-aborts': [('adr001.go', '\t\tif err != nil && codes {\n\t\t\tcontinue\n\t\t}\n', '\t\t_ = codes\n')],
- 'K39-server-canonical-not-recomputed': [('diff_server_quantity_test.go', "return err == nil && p.Code == o.CodeCanonical && strconv.FormatFloat(p.Value, 'g', -1, 64) == o.ValueNormalized", 'return err == nil && p.Code != "x"')],
- 'K40-no-rational-trusts-wrapper': [('diff_server_quantity_test.go', '!errors.Is(err, gucum.ErrNotRational) {', '!errors.Is(err, gucum.ErrNotRational) && false {')],
  'K41-exact-keeps-trailing-zeros': [('ucum/ucum.go', '\t\t\tif digit.Sign() != 0 {\n\t\t\t\tbreak', '\t\t\tif digit.Sign() != 0 || true {\n\t\t\t\tbreak')],
  'K42-origin-reason-as-data': [('adr001.go', '\tbase, reason := x.readQuantity(origin)\n\tif reason != "" {\n\t\tsink.warn(reasonSampledNoOrigin)', '\tbase, reason := x.readQuantity(origin)\n\tif reason != "" {\n\t\tsink.warn(reasonSampledNoData)')],
  'K43-oracle-without-sampled-codes': [('generated_test.go', 'lv.sampledCodes = run.v.name == "R5"', 'lv.sampledCodes = false')],
- 'K44-diff-without-sampled-codes': [('diff_server_quantity_test.go', '\t\t\tif err != nil && sampledCodes {\n\t\t\t\tcontinue // un código no es un valor\n\t\t\t}\n', '\t\t\t_ = sampledCodes\n')],
  'K45-force-code-wrong-dimension': [('ucum/ucum.go', '\t\treturn ucum.RatPair{}, false\n\t}\n\treturn p, true\n', '\t\treturn ucum.RatPair{}, false\n\t}\n\tif p.Code == "g.m.s-2" {\n\t\tp.Code = "g.m.s-1"\n\t}\n\treturn p, true\n')],
  'K46-substitute-skips-codes': [('quantity_substitution_test.go', '\t\tif last != "code" && last != "data" {\n\t\t\tcontinue\n\t\t}', '\t\tif last != "data" {\n\t\t\tcontinue\n\t\t}')],
+ # Plan 004 §2.4: composites y near. Producción.
+ 'C1-component-keeps-first-value': [('composite.go', 'add := func(v Value) { components[i] = append(components[i], v) }', 'add := func(v Value) {\n\t\t\t\tif len(components[i]) == 0 {\n\t\t\t\t\tcomponents[i] = append(components[i], v)\n\t\t\t\t}\n\t\t\t}')],
+ 'C2-components-on-first-element': [('composite.go', 'fhirpath.WithVariable(focusVariable, types.Collection{el})', 'fhirpath.WithVariable(focusVariable, types.Collection{col[0]})')],
+ 'C3-empty-component-kept': [('composite.go', 'if !slices.ContainsFunc(components, func(vs []Value) bool { return len(vs) == 0 }) {', 'if true {')],
+ 'C4-components-reversed': [('composite.go', '\t\t\tentries = append(entries, Composite{Components: components})', '\t\t\tslices.Reverse(components)\n\t\t\tentries = append(entries, Composite{Components: components})')],
+ 'C5-unresolved-as-token': [('composite.go', '\t\tcase !ok:\n\t\t\tdef.reason = fmt.Sprintf("composite component %d: definition not found: %s", i+1, c.Definition)', '\t\tcase !ok:\n\t\t\tcsp.Type = paramToken')],
+ 'C6-type-from-value': [('composite.go', '\t\t\t\tout, reason := x.value(ctype, v, loc, sink)', '\t\t\t\tct := ctype\n\t\t\t\tif v.Type() == "Quantity" {\n\t\t\t\t\tct = paramQuantity\n\t\t\t\t}\n\t\t\t\tout, reason := x.value(ct, v, loc, sink)')],
+ 'C7-component-without-model': [('composite.go', 'opts := slices.Clip(x.opts)', 'opts := []fhirpath.EvalOption{}')],
+ 'C8-resource-is-the-element': [('composite.go', '"slices"', '"slices"\n\t"strings"'), ('composite.go', 'x.cache.Get("%" + focusVariable + ".select(" + c.Expression + ")")', 'x.cache.Get("%" + focusVariable + ".select(" + strings.ReplaceAll(c.Expression, "%resource", "$this") + ")")')],
+ 'C9-date-without-call-zone': [('composite.go', '\t\t\t\tout, reason := x.value(ctype, v, loc, sink)', '\t\t\t\tout, reason := x.value(ctype, v, time.UTC, sink)')],
+ 'C10-quantity-without-canonical': [('composite.go', 'quantity:  func(q Quantity) { add(Value{Quantity: &q}) },', 'quantity:  func(q Quantity) { q.Canonical = nil; add(Value{Quantity: &q}) },')],
+ 'C11-root-sees-contained': [('composite.go', '\tcol, ok := x.evaluate(doc, sp, res)\n\tif !ok {\n\t\treturn\n\t}', '\tcol, ok := x.evaluate(doc, sp, res)\n\tif !ok {\n\t\treturn\n\t}\n\tif ce, err := x.cache.Get("%resource.contained"); err == nil {\n\t\tif more, err := doc.EvaluateWithOptions(ce, x.opts...); err == nil {\n\t\t\tcol = append(col, more...)\n\t\t}\n\t}')],
+ 'C12-canonical-version-ignored': [('definitions/definitions.go', 'if !ok || (versioned && version != sp.Version) {', 'if !ok || (versioned && version == "x") {')],
+ 'C13-near-through-float': [('adr001.go', '\treturn decimalOf(raw)\n}', '\td, ok := decimalOf(raw)\n\treturn decimal.NewFromFloat(d.InexactFloat64()), ok\n}')],
+ 'C14-component-error-keeps-entries': [('composite.go', '\t\t\t\t\tReason: fmt.Sprintf("composite component %d: evaluation error: %v", i+1, err)})\n\t\t\t\treturn', '\t\t\t\t\tReason: fmt.Sprintf("composite component %d: evaluation error: %v", i+1, err)})\n\t\t\t\tcontinue')],
+ 'C15-near-by-shape': [('adr001.go', 'if !ok || o.ElementPath() != elementPosition {', 'if !ok {')],
+ 'C16-unresolved-only-at-extract': [('composite.go', '\t\tif def.reason != "" {\n\t\t\tx.unsupport(sp, "", def.reason)\n\t\t}\n\t}\n}', '\t}\n}')],
+ # Plan 004 §2.4: el oráculo de los generados.
+ 'C20-oracle-drops-first-element': [('generated_composite_test.go', '\tfor i := range elements {\n\t\ttuples[i] = make([][]string, len(sp.Components))', '\tfor i := range elements {\n\t\tif i == 0 {\n\t\t\tcontinue\n\t\t}\n\t\ttuples[i] = make([][]string, len(sp.Components))')],
+ 'C21-oracle-fixed-focus': [('generated_composite_test.go', 'eval(fmt.Sprintf("(%s)[%d].select(%s)", sp.Expression, i, c.Expression))', 'eval(fmt.Sprintf("(%s)[%d].select(%s)", sp.Expression, 0*i, c.Expression))')],
+ 'C22-oracle-mixes-siblings': [('generated_composite_test.go', 'eval(fmt.Sprintf("(%s)[%d].select(%s)", sp.Expression, i, c.Expression))', 'eval(fmt.Sprintf("(%s)[%d].select(%s)", sp.Expression, (i+ci)%len(elements), c.Expression))')],
+ 'C23-oracle-first-union-branch': [('generated_composite_test.go', '\telements, err := eval(sp.Expression)', '\telements, err := eval(strings.Split(sp.Expression, " | ")[0])')],
+ # Plan 004 §2.1: cada clase del diferencial sin su prueba.
+ 'C42-one-component-on-next-element': [('composite.go', '\tfor _, el := range col {', '\tfor k, el := range col {'), ('composite.go', '\t\t\tvals, err := doc.EvaluateWithOptions(expr, elOpts...)', '\t\t\tuse := elOpts\n\t\t\tif i == 1 && k+1 < len(col) {\n\t\t\t\tuse = append(slices.Clip(opts), fhirpath.WithVariable(focusVariable, types.Collection{col[k+1]}))\n\t\t\t}\n\t\t\tvals, err := doc.EvaluateWithOptions(expr, use...)')],
+ 'C43-component-error-drops-warnings': [('composite.go', '\t\t\t\tres.Warnings = append(res.Warnings, warnings...)\n\t\t\t\tres.Warnings = append(res.Warnings, Warning{', '\t\t\t\tres.Warnings = append(res.Warnings, Warning{')],
+ 'C48-oracle-leaves-unchecked': [('generated_composite_test.go', '\tif problem := lv.missedLeaves(elementLocs, valueLocs, paths); problem != "" {', '\tif problem := ""; problem != "" {')],
+ 'C49-oracle-no-static-paths': [('generated_composite_test.go', '\t\tpaths[ci] = componentPaths(c.Expression)\n', '\t\tpaths[ci] = componentPaths(c.Expression)[:0]\n')],
+ 'C50-oracle-type-filter-ignored': [('generated_composite_test.go', '\t\treturn strings.EqualFold(last[len(name):], p.typ) && unicode.IsUpper(rune(last[len(name)]))', '\t\treturn unicode.IsUpper(rune(last[len(name)]))')],
+ 'C51-oracle-value-anywhere': [('generated_composite_test.go', '\t\tif under(n.Location, element) {\n\t\t\tout = append(out, n.Location)', '\t\tif true {\n\t\t\tout = append(out, n.Location)')],
+ # Plan 004 §6.4: las correcciones de la ronda 2 del review.
+ 'C54-oracle-missing-elements-unchecked': [('generated_composite_test.go', '\tif problem := lv.missedElements(sp.Expression, elementLocs, paths); problem != "" {', '\tif problem := ""; problem != "" {')],
+ 'C58-oracle-object-anywhere': [('generated_composite_test.go', '\t\tif under(o.Location(), element) && lv.hasUnder(o.Location()) {', '\t\tif lv.hasUnder(o.Location()) {')],
+ # Plan 004 §7: la relación de composición, la unión de FHIRPath y la
+ # evidencia de RootIndex.
+ 'C59-relation-fixed-element': [('composite_relation_test.go', 'Expression: fmt.Sprintf("(%s)[%d].select(%s)", expr, k, sel)', 'Expression: fmt.Sprintf("(%s)[%d].select(%s)", expr, 0*k, sel)')],
+ 'C60-relation-as-set': [('composite_relation_test.go', '\textra, missing := multisetDiff(gotKeys, wantKeys)', '\tslices.Sort(gotKeys)\n\tslices.Sort(wantKeys)\n\textra, missing := multisetDiff(slices.Compact(gotKeys), slices.Compact(wantKeys))'), ('composite_relation_test.go', '"fmt"\n\t"strings"', '"fmt"\n\t"slices"\n\t"strings"')],
+ 'C61-key-without-text': [('generated_composite_test.go', '\t\treturn entryKey(*v.Token)', '\t\tt := *v.Token\n\t\tt.Text = ""\n\t\treturn entryKey(t)')],
+ 'C62-synthetic-type-of-first-component': [('composite_relation_test.go', 'Code: syntheticCode(k, s), Type: types[s],', 'Code: syntheticCode(k, s), Type: types[0],')],
+ 'C63-relation-compile-error-ignored': [('composite_relation_test.go', '\t\tif u.ValueType == "" {', '\t\tif u.ValueType == "" && false {')],
+ 'C64-relation-evaluation-error-ignored': [('composite_relation_test.go', 'if strings.HasPrefix(w.Reason, "evaluation error") {', 'if strings.HasPrefix(w.Reason, "evaluation error") && false {')],
+ 'C65-relation-and-composite-empty': [('extractor.go', '\texpr, err := x.cache.Get(sp.Expression)\n\tif err != nil {\n\t\tx.unsupport(sp, "", "expression does not compile: "+err.Error())\n\t\treturn nil, false\n\t}', '\texpr, err := x.cache.Get(sp.Expression)\n\tif err != nil {\n\t\tx.unsupport(sp, "", "expression does not compile: "+err.Error())\n\t\treturn nil, false\n\t}\n\tif sp.Type == paramComposite || strings.Contains(sp.Expression, "].select(") {\n\t\treturn nil, false\n\t}'), ('extractor.go', '"fmt"\n', '"fmt"\n\t"strings"\n')],
+ 'C66-shape-unchecked': [('composite_relation_test.go', '\tif n != 1 {\n\t\treturn fmt.Sprintf("a value with %d variants", n)\n\t}\n\treturn quantityShapeProblem(v.Quantity)', '\treturn ""')],
+ 'C67-range-with-value-in-composite': [('composite.go', 'quantity:  func(q Quantity) { add(Value{Quantity: &q}) },', 'quantity: func(q Quantity) {\n\t\t\t\t\tif q.Range && q.Low != nil {\n\t\t\t\t\t\tq.Value = q.Low.Value\n\t\t\t\t\t}\n\t\t\t\t\tadd(Value{Quantity: &q})\n\t\t\t\t},')],
+ 'C68-range-with-value-in-simple': [('extractor.go', '\t\tquantity:  func(q Quantity) { res.Index.addQuantity(sp.Code, q) },', '\t\tquantity: func(q Quantity) {\n\t\t\tif q.Range && q.Low != nil {\n\t\t\t\tq.Value = q.Low.Value\n\t\t\t}\n\t\t\tres.Index.addQuantity(sp.Code, q)\n\t\t},')],
+ 'C69-unresolved-element-not-skipped': [('composite.go', '\t\tif el.Type() == typeUnresolved {\n\t\t\twarn(sp.Expression,', '\t\tif el.Type() == typeUnresolved && false {\n\t\t\twarn(sp.Expression,')],
+ 'C89-required-skips-codings': [('source_rules_test.go', '\tif hasIndexableCoding(o.obj) {\n\t\treturn false\n\t}\n\tif typ', '\tif o.key == "coding" || hasIndexableCoding(o.obj) {\n\t\treturn false\n\t}\n\tif typ')],
+ 'E15-string-child-typed-by-shape': [('adr001.go', 'val.GetCollectionWithType(name, typeString)', 'val.GetCollection(name)')],
+ 'C90-identifier-text-not-required': [('source_rules_test.go', '\tif typ, ok := o.obj["type"].(map[string]any); ok && str(typ, "text") != "" {\n\t\treturn true', '\tif typ, ok := o.obj["type"].(map[string]any); ok && str(typ, "text") != "" && false {\n\t\treturn true')],
+ 'C91-resource-not-required': [('source_rules_test.go', 'if rt := str(o.obj, "resourceType"); rt != "" && (o.isResource == nil || o.isResource(rt)) {', 'if false {')],
+ 'C71-union-at-least-one': [('generated_composite_test.go', '\t\t\tif n != 1 {', '\t\t\tif n == 0 {')],
+ 'C72-union-equality-by-text': [('union_equality_test.go', '\t\treturn err1 == nil && err2 == nil && da.Equal(db)', '\t\treturn err1 == nil && err2 == nil && da.Equal(db) && a.value == b.value')],
+ 'C73-union-everything-equal': [('union_equality_test.go', '\tif len(a) != len(b) {\n\t\treturn false\n\t}', '\tif true {\n\t\treturn true\n\t}')],
+ 'C74-union-dates-by-text': [('union_equality_test.go', '\t\treturn dateTimeEqual(a.value, b.value)', '\t\treturn a.value == b.value')],
+ 'C75-selected-outside-expected': [('generated_composite_test.go', '\t\tif el != "" && !slices.Contains(expected, el) {', '\t\tif el != "" && !slices.Contains(expected, el) && false {')],
+ 'C76-coverage-ignores-variables': [('generated_composite_test.go', '\t\t\tskipped = append(skipped, b+": reads a variable")\n', '')],
+ 'S1-unsupported-excuses-admitted-type': [('source_completeness_test.go', '		if r.valueless || !indexableFor(c.model, c.sp.Type, r.typ) {', '		if r.valueless || !indexableFor(c.model, c.sp.Type, r.typ) || (c.reported != nil && c.reported(r.typ)) {')],
+ 'S2-warning-excuses-any-source': [('source_completeness_test.go', '		if required && !(invalidSource(c, n) && warned(n.result)) {', '		if required && !warned(n.result) {')],
+ 'S3-every-source-is-invalid': [('source_completeness_test.go', '	if c.sp.Type != "reference" {\n\t\treturn false\n\t}\n\ttext, rtype := "", ""', '	if false {\n\t\treturn false\n\t}\n\ttext, rtype := "", ""')],
+ 'S4-matching-greedy': [('source_completeness_test.go', '			if owner[i] < 0 || try(owner[i], seen) {', '			if owner[i] < 0 {')],
+ 'S5-normalized-unchecked': [('source_completeness_test.go', ' && s.Normalized == oracleNormalize(s.Exact)', '')],
+ 'S6-values-without-source-accepted': [('source_completeness_test.go', '	for _, r := range unpaired(rows, valid, func(r T, n rawNode) bool { return matches(n, r) }) {', '	for _, r := range unpaired(rows[:0], valid, func(r T, n rawNode) bool { return matches(n, r) }) {')],
+ 'S7-sources-without-value-accepted': [('source_completeness_test.go', '	for _, n := range unpaired(want, rows, matches) {', '	for _, n := range unpaired(want[:0], rows, matches) {')],
+ 'S8-unreported-type-accepted': [('source_completeness_test.go', '		if !indexableFor(c.model, c.sp.Type, r.typ) && !(c.reported != nil && c.reported(r.typ)) && !warned(i) {', '		if false && !indexableFor(c.model, c.sp.Type, r.typ) && !warned(i) {')],
+ 'S9-day-dates-shifted-a-year': [('adr001.go', '	return DateRange{Start: s.start, End: s.end, Precision: m.precision}, true\n}', '	if m.precision == PrecisionDay {\n\t\ts.start, s.end = s.start.AddDate(1, 0, 0), s.end.AddDate(1, 0, 0)\n\t}\n\treturn DateRange{Start: s.start, End: s.end, Precision: m.precision}, true\n}')],
+ 'S10-values-ignore-surplus-entries': [('source_values_test.go', '	for _, x := range extra {\n\t\tproblems = append(problems, "an entry the specification does not give: "+x)\n\t}\n', '	_ = extra\n')],
+ 'S11-values-ignore-missing-entries': [('source_values_test.go', '	for _, x := range missing {\n\t\tproblems = append(problems, "an entry the specification gives and searchindex lacks: "+x)\n\t}\n', '	_ = missing\n')],
+ 'S12-canonical-read-as-literal': [('adr001.go', '\t\t\tadd(Reference{Kind: KindCanonical, URL: url, Version: version})', '\t\t\t_ = url\n\t\t\t_ = version\n\t\t\tadd(x.parse(val.Value()))')],
+ 'S13-oracle-accepts-both-primitive-readings': [('source_rules_test.go', '\t\tif o.canonical {\n\t\t\treturn []searchindex.Reference{{Kind: searchindex.KindCanonical, URL: url, Version: version}}\n\t\t}\n\t\treturn []searchindex.Reference{readReference(text, "", isResource)}', '\t\treturn []searchindex.Reference{{Kind: searchindex.KindCanonical, URL: url, Version: version}, readReference(text, "", isResource)}')],
+ 'S14-oracle-requires-any-identifier-property': [('source_rules_test.go', 'str(o.obj, "reference") != "" || str(id, "system") != "" || str(id, "value") != ""', 'str(o.obj, "reference") != "" || len(id) > 0')],
+ 'S15-oracle-requires-token-from-contactpoint-system': [('source_rules_test.go', 'return str(o.obj, "value") != ""\n\t}\n\tif hasIndexableCoding', 'return str(o.obj, "value") != "" || str(o.obj, "system") != ""\n\t}\n\tif hasIndexableCoding')],
+ 'S16-oracle-coding-without-key-takes-inherited-text': [('source_rules_test.go', '\t\tif o.key == "coding" {\n\t\t\treturn t.Display != ""\n\t\t}\n', '')],
+ 'S17-oracle-requires-token-from-reference-part': [('source_rules_test.go', '\tif o.key == "reference" {\n\t\treturn false // el reference de un CodeableReference no da token\n\t}\n', '')],
+ 'S18-oracle-accepts-token-from-reference-part': [('source_rules_test.go', '\tif o.key == "reference" {\n\t\t// El reference de un CodeableReference no es un token: solo su\n\t\t// concept lo es (§3.1.1.4.10 y §3.1.1.4.12).\n\t\treturn false\n\t}\n', '')],
+ 'S19-oracle-requires-nonempty-base-segments': [('source_rules_test.go', '(?:/[^/?#]*)*/)?([A-Z]', '(?:/[^/?#]+)*/)?([A-Z]')],
 }
 
-ORACLES = "TestDatePrecisionIntervals|TestDateTimeWithTime|TestInstant|TestDateFormsInvalidForTheirType|TestUnparseableDates|TestDatesInTheCallZone|TestPeriod|TestTiming|TestDateOnStringIsUnsupported|TestDateOnAgeIsUnsupported|TestDateMetamorphicEquivalentForms|TestDateMetamorphicZoneShift|TestDateParamTypesCovered|TestNoDateValueDropped|TestDateFormsMatchRegex|TestOracleDate|TestOracleExpectedDate|TestOracleDateReasons|TestDiffDateClasses|TestDiffDateClassesFromTheFirstRun|TestDiffDateUnionRepeat|TestDiffDateRound1|TestDiffDateRound2|TestNumber|TestQuantity|TestCanonical|TestNonAffineSpecialUnitsHaveNoCanonical|TestDiffQuantityClasses|TestDiffNumberClasses|TestBindingSystem|TestBounds|TestCanonicalOfDefinitionsFollowsEssence|TestCanonicalizerIsConcurrent|TestDiffSampledDataCodes|TestDiffNoRationalProof|TestEmbeddedMatchesPackages|TestModelStringsOf|TestDateFormSubstitution|TestHL7DateForms|TestLocalDayBounds|TestLocalDaysCoverTheirDate|TestLocalDayBoundsMatchBruteForce|TestZoneBoundsDefect|TestZoneBoundsDefectEdges|TestLocalDaysBounds|TestNextCalendarDay|TestZoneDataDefectIsReported|TestFhirpathInvalidFormsKnownLoss|TestSilentDateDropsSeesIdenticalValues|TestElementTypes|TestDiffRound5ResolveUnionReusesOccurrence|TestDiffRound5RelativeIdentifierSystemDiscarded|TestDiffRound5InventedPrimitiveKind|TestDiffRound5ReadingsSurviveComparison|TestDiffRound5StringUnionReusesMatchedSource|TestDiffRound5StringDateReusesSource|TestDiffRound5ConceptFallbackReusesText|TestDiffRound5ResolveSubtractsDifferentReferenceObject|TestDiffRound5ResolveIgnoresTrailingFilter|TestDiffContactPointFromItsBinding|TestDiffRound5OmittedStringNeedsRawSource|TestDiffRound5KindFitsOwnFields|TestDiffRound5DateStringSourceNotReused|TestDiffRound4StringSources|TestDiffRound4DateParamBypass|TestDiffRound4ResolveScope|TestDiffRound4ResolveDoubleSource|TestDiffRound4TokenKind|TestDiffRound4ContactPointReading|TestDiffRound4DateClassSkipsRaw|TestDiffRound4ResolveSourcesAnyElement|TestDiffRound4TokenKindUnchecked|TestDiffRound4ReadingFollowsADR|TestDiffRound4EmptyServerTokenFromNonSource|TestDiffRedesignFieldExactness|TestDiffRound3DistinctSourcesSameKey|TestDiffRound3ClassesCannotSkipRaw|TestDiffRound3ReferenceReading|TestDiffRound3LiteralGrammar|TestDiffRound3AugmentingChain|TestDiffAssignmentNeedsAugmenting|TestDiffRound2CodeOnlyCoding|TestDiffRound2Greedy|TestDiffRound2UnknownErasesValidID|TestDiffRound2PrimitiveInventedFields|TestDiffRound2IdentifierMissingType|TestDiffRound2SystemOnlyMultiplicity|TestDiffLiteralNeedsAResourceType|TestDiffClassesNeedTheirRawSource|TestDiffClassesRejectCrossedFields|TestDiffIdentifierTextFromRaw|TestSubtypesAndValuelessRows|TestDiffDumpIdentity|TestDiffManifest|TestDiffKeylessTokenClasses|TestDiffKeylessPairing|TestDiffReferenceClasses|TestDiffClassesRejectCorruption|TestDiffRawErrorIsNotEqual|TestDiffUnsupportedQuantityToken|TestDiffSourceProblems|TestDiffGolden|TestTokenIdentifier|TestProfiledTypesFollowTheirProfile|TestProfileForVersioned|TestDeriveAttachmentWithoutData|TestTypeSDVersionedProfile|TestNoProfileOnSpecialBuilders|TestAttachmentDigest|TestAttachmentSizeAndHashFromData|TestNoProfileOrAttachmentErrors|TestContainedOnlyWhereDefined|TestExcludeOfAPartialValueSet|TestBindingVersionFallbackIsRecorded|TestUnsourcedRecoversEveryCodedChoice|TestExcludeOfAnotherVersionIsNoCycle|TestFallbackOfANonWinningVersionIsRecorded|TestTypeOf|TestTypeOfMatchesGeneratedLeaves|TestCachePathFollowsAMovedCheckout|TestReadVerdictsAcceptsExplainedNoVerdict|TestPolicyHashSeesExceptionFlag|TestRepeatedCodeHasNoDisplay|TestForbiddenRulesJudgeLocations|TestMandatoryChildrenWritten|TestContainedHaveTheirMandatoryElements|TestListsDoNotRepeatCodes|TestNoObjectOnlyWithID|TestNarrativeHasDiv|TestContactPointEdgeUseFromBinding|TestResourceIDHasTheIDGrammar|TestCanonicalsUseThePlaceholderBase|TestCodingVersionOnlyOnFillers|TestUnsourcedOnlyOptionalRequired|TestUnsourcedElementsOnlyInTheirVariant|TestUnsourcedVariantAddsSomething|TestUnresolvedBindingsGolden|TestWholeSystemOfUnloadedCodeSystem|TestLanguageAndMimeTypeFromEnumeratedCodes|TestNotWholeSystem|TestOracleAmbiguousValue|TestDisplayFromConcept|TestDisplayNodesMatchTheirConcept|TestLoadPrecedence|TestTerminologyDefinesNoTypes|TestVersionedIncludeFallsBack|TestExpansionWithinOfficialExpansion|TestExcludeIsApplied|TestIncludeIntersectsItsValueSets|TestIncludeOfValueSetsOnlyIntersects|TestGenPackagesArePinned|TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm|TestJudgeFixture|TestLoadDivergencesRejects|TestForVersion|TestIdentity|TestParseCoreManifest|TestCoreOfOfficialPackages|TestReadIsStrict|TestReadKeepsRawLocation|TestVerdictsRoundTrip|TestReadVerdictsRejects|TestParsePinnedPackages|TestEnvHash|TestBuildHome|TestCheckSummary|TestStale|TestLines|TestParseLog|TestHL7Verdicts|TestPolicyHash|TestCache|TestRunner|TestReview"
+ORACLES = "TestStringAddressDateShapedElements|TestDatePrecisionIntervals|TestDateTimeWithTime|TestInstant|TestDateFormsInvalidForTheirType|TestUnparseableDates|TestDatesInTheCallZone|TestPeriod|TestTiming|TestDateOnStringIsUnsupported|TestDateOnAgeIsUnsupported|TestDateMetamorphicEquivalentForms|TestDateMetamorphicZoneShift|TestDateParamTypesCovered|TestNoDateValueDropped|TestDateFormsMatchRegex|TestOracleDate|TestOracleExpectedDate|TestOracleDateReasons|TestNumber|TestQuantity|TestCanonical|TestNonAffineSpecialUnitsHaveNoCanonical|TestBindingSystem|TestBounds|TestCanonicalOfDefinitionsFollowsEssence|TestCanonicalizerIsConcurrent|TestComposite|TestNear|TestSpecialNotImplemented|TestFilterOnce|TestCompositionRelation|TestUnionEquality|TestCompositeOracleSeesSharedNavigation|TestLocationsUnder|TestSearchParameterByCanonical|TestAllSearchParameters|TestUnknownParamTypesAreReported|TestEmbeddedMatchesPackages|TestDateFormSubstitution|TestHL7DateForms|TestLocalDayBounds|TestLocalDaysCoverTheirDate|TestLocalDayBoundsMatchBruteForce|TestZoneBoundsDefect|TestZoneBoundsDefectEdges|TestLocalDaysBounds|TestNextCalendarDay|TestZoneDataDefectIsReported|TestFhirpathInvalidFormsKnownLoss|TestSilentDateDropsSeesIdenticalValues|TestElementTypes|TestSubtypesAndValuelessRows|TestDiffDumpIdentity|TestDiffManifest|TestDiffSourceProblems|TestDiffGolden|TestTokenIdentifier|TestProfiledTypesFollowTheirProfile|TestProfileForVersioned|TestDeriveAttachmentWithoutData|TestTypeSDVersionedProfile|TestNoProfileOnSpecialBuilders|TestAttachmentDigest|TestAttachmentSizeAndHashFromData|TestNoProfileOrAttachmentErrors|TestContainedOnlyWhereDefined|TestExcludeOfAPartialValueSet|TestBindingVersionFallbackIsRecorded|TestUnsourcedRecoversEveryCodedChoice|TestExcludeOfAnotherVersionIsNoCycle|TestFallbackOfANonWinningVersionIsRecorded|TestTypeOf|TestTypeOfMatchesGeneratedLeaves|TestCachePathFollowsAMovedCheckout|TestReadVerdictsAcceptsExplainedNoVerdict|TestPolicyHashSeesExceptionFlag|TestRepeatedCodeHasNoDisplay|TestForbiddenRulesJudgeLocations|TestMandatoryChildrenWritten|TestContainedHaveTheirMandatoryElements|TestListsDoNotRepeatCodes|TestNoObjectOnlyWithID|TestNarrativeHasDiv|TestContactPointEdgeUseFromBinding|TestResourceIDHasTheIDGrammar|TestCanonicalsUseThePlaceholderBase|TestCodingVersionOnlyOnFillers|TestUnsourcedOnlyOptionalRequired|TestUnsourcedElementsOnlyInTheirVariant|TestUnsourcedVariantAddsSomething|TestUnresolvedBindingsGolden|TestWholeSystemOfUnloadedCodeSystem|TestLanguageAndMimeTypeFromEnumeratedCodes|TestNotWholeSystem|TestOracleAmbiguousValue|TestDisplayFromConcept|TestDisplayNodesMatchTheirConcept|TestLoadPrecedence|TestTerminologyDefinesNoTypes|TestVersionedIncludeFallsBack|TestExpansionWithinOfficialExpansion|TestExcludeIsApplied|TestIncludeIntersectsItsValueSets|TestIncludeOfValueSetsOnlyIntersects|TestGenPackagesArePinned|TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm|TestJudgeFixture|TestLoadDivergencesRejects|TestForVersion|TestIdentity|TestParseCoreManifest|TestCoreOfOfficialPackages|TestReadIsStrict|TestReadKeepsRawLocation|TestVerdictsRoundTrip|TestReadVerdictsRejects|TestParsePinnedPackages|TestEnvHash|TestBuildHome|TestCheckSummary|TestStale|TestLines|TestParseLog|TestHL7Verdicts|TestPolicyHash|TestCache|TestRunner|TestSourceCompleteness|TestSourceValues|TestSpec|TestReview|TestDiffCompareValues|TestDiffTallyHashIsOrdered"
 
 
 MODULE = "github.com/gofhir/searchindex"
 CACHE = os.path.join(R, ".cache", "mutations.json")
 # Cambiar al cambiar cómo se juzga una mutación (run): invalida la caché.
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 
 
 def test_dependents(tags, deps_of=None):
@@ -424,13 +426,14 @@ def sha(*parts):
 
 
 def tree_hash(path):
-    """Hash del contenido de un archivo o de todo un directorio."""
+    """Hash del contenido de un archivo o de todo un directorio, sin los
+    archivos y carpetas ocultos (p. ej. .DS_Store)."""
     if os.path.isfile(path):
         return sha(open(path, "rb").read())
     items = []
     for root, dirs, files in os.walk(path):
-        dirs.sort()
-        for f in sorted(files):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        for f in sorted(f for f in files if not f.startswith(".")):
             full = os.path.join(root, f)
             items.append(os.path.relpath(full, path) + ":" + sha(open(full, "rb").read()))
     return sha(*items)
@@ -438,14 +441,21 @@ def tree_hash(path):
 
 def package_hashes():
     """Por paquete del módulo, el hash de los archivos de su directorio (no
-    los subdirectorios) y de los que embebe: lo que compila su test."""
+    los subdirectorios), de los que embebe y de su testdata: lo que compila o
+    lee su test (R9-3: el testdata de un paquete, p. ej. internal/hl7/testdata,
+    cambiaba el veredicto sin cambiar la clave)."""
     out = {}
     listing = subprocess.run(["go", "list", "-tags", "hl7", "-json", "./..."], cwd=R, capture_output=True, text=True, check=True).stdout
     for pkg in json.loads("[" + listing.replace("}\n{", "},\n{") + "]"):
         d = pkg["Dir"]
-        files = sorted(f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f)))
+        # Sin los ocultos, que Go no compila ni embebe: un .DS_Store que
+        # reescribe Finder invalidaba toda la caché (31-10-2026).
+        files = sorted(f for f in os.listdir(d) if not f.startswith(".") and os.path.isfile(os.path.join(d, f)))
         files += sorted(pkg.get("EmbedFiles", []) + pkg.get("TestEmbedFiles", []))
-        out[pkg["ImportPath"]] = sha(*(f + ":" + tree_hash(os.path.join(d, f)) for f in files))
+        parts = [f + ":" + tree_hash(os.path.join(d, f)) for f in files]
+        if os.path.isdir(os.path.join(d, "testdata")):
+            parts.append("testdata:" + tree_hash(os.path.join(d, "testdata")))
+        out[pkg["ImportPath"]] = sha(*parts)
     return out
 
 
@@ -465,6 +475,16 @@ def load_cache():
     return data.get("entries", {}) if data.get("version") == CACHE_VERSION else {}
 
 
+def save_cache(entries):
+    """Escribe la caché de forma atómica. Se llama después de cada mutación
+    juzgada: una corrida cortada (p. ej. por falta de memoria) retoma desde
+    ahí en vez de repetir todo."""
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    with open(CACHE + ".tmp", "w") as f:
+        json.dump({"version": CACHE_VERSION, "entries": entries}, f, indent=0, sort_keys=True)
+    os.replace(CACHE + ".tmp", CACHE)
+
+
 def packages_for(pairs, dependents, candidates):
     """Los paquetes de candidates que pueden ver la mutación; todos si muta
     un archivo que no es Go."""
@@ -476,6 +496,29 @@ def packages_for(pairs, dependents, candidates):
         pkg = MODULE + ("/" + d if d else "")
         out |= dependents.get(pkg, {pkg})
     return ["./" + p[len(MODULE) + 1:] if p != MODULE else "." for p in candidates if p in out] or ["."]
+
+
+def load_hints():
+    """Por mutación, los oráculos que la detectaron la última vez: de la caché,
+    sea cual sea su versión o su clave, y si no, del reporte más reciente.
+    Solo ordenan la búsqueda; nunca deciden una detección."""
+    hints = {}
+    for path in sorted(glob.glob(os.path.join(R, "docs", "evidence", "*-mutations.md"))):
+        for line in open(path):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) >= 3:
+                hints[cells[0]] = cells[2]
+    try:
+        for name, e in json.load(open(CACHE)).get("entries", {}).items():
+            hints[name] = e.get("oracles", "")
+    except (OSError, ValueError, AttributeError):
+        pass
+    out = {}
+    for name, text in hints.items():
+        tests = [t.strip() for t in text.split(",") if re.fullmatch(r"Test\w+", t.strip())]
+        if tests:
+            out[name] = tests
+    return out
 
 
 def failed(out):
@@ -512,10 +555,20 @@ def main():
     common = sha(str(CACHE_VERSION), goversion, *(tree_hash(os.path.join(R, f)) for f in ["go.mod", "go.sum", "scripts/packages.sha256", "scripts/hl7-packages.sha256", "scripts/validator.sha256", "testdata"]))
     fresh = os.environ.get("MUTATION_FRESH") == "1"
     cache = {} if fresh else load_cache()
+    hints = load_hints()
 
     def key_of(pairs):
         run_pkgs = {MODULE + ("/" + p[2:] if p != "." else "") for p in packages_for(pairs, unit_deps, unit_pkgs) + packages_for(pairs, oracle_deps, oracle_pkgs)}
         return mutation_key(pairs, run_pkgs, deps_of, pkg_hash, common)
+
+    def oracle_run(pattern, pairs, repo):
+        """Corre los oráculos que calzan con pattern; -failfast: basta una falla
+        para la detección. Devuelve los oráculos que fallaron, [] si ninguno
+        corrió (un skip no corre)."""
+        out = subprocess.run(["go", "test", "-tags", "hl7", "-count=1", "-failfast", "-v", "-run", pattern, *packages_for(pairs, oracle_deps, oracle_pkgs)], cwd=repo,
+                             capture_output=True, text=True, env=dict(env, SEARCHINDEX_SKIP_GOLDEN="1")).stdout
+        ran = any(l.startswith(("--- PASS", "--- FAIL")) for l in out.splitlines())
+        return [] if not ran else [l.split()[2] for l in out.splitlines() if l.startswith("--- FAIL") and "/" not in l.split()[2]]
 
     def run(name, pairs, repo):
         """Aplica una mutación en una copia del repo y la juzga: (fila, detectada)."""
@@ -536,12 +589,14 @@ def main():
             return (name, "-", f"**DOES NOT COMPILE** (fix the mutation): {why}", ""), False
         unit_env = {k: v for k, v in env.items() if k != "SEARCHINDEX_PACKAGES"}
         unit = failed(subprocess.run(["go", "test", "-count=1", *packages_for(pairs, unit_deps, unit_pkgs)], cwd=repo, capture_output=True, text=True, env=unit_env).stdout)
-        out = subprocess.run(["go", "test", "-tags", "hl7", "-count=1", "-v", "-run", ORACLES, *packages_for(pairs, oracle_deps, oracle_pkgs)], cwd=repo,
-                             capture_output=True, text=True, env=dict(env, SEARCHINDEX_SKIP_GOLDEN="1")).stdout
         # El repo sin mutar pasa todos los oráculos, así que cualquier --- FAIL
-        # de un oráculo que corrió es una detección; un skip no corre.
-        ran = any(l.startswith(("--- PASS", "--- FAIL")) for l in out.splitlines())
-        oracles = [] if not ran else [l.split()[2] for l in out.splitlines() if l.startswith("--- FAIL") and "/" not in l.split()[2]]
+        # de un oráculo que corrió es una detección. Primero, solo los que la
+        # detectaron la última vez (y siguen en ORACLES); si ninguno falla, todos.
+        # Así «sin detectar» sigue exigiendo que pasen todos los oráculos.
+        first = [t for t in hints.get(name, []) if re.search(ORACLES, t)]
+        oracles = oracle_run("^(" + "|".join(first) + ")$", pairs, repo) if first else []
+        if not oracles:
+            oracles = oracle_run(ORACLES, pairs, repo)
         print(f"{name}: unit tests failing {len(unit)}; oracles failing {oracles}", flush=True)
         return (name, str(len(unit)), ", ".join(oracles) or "**none**", ""), bool(oracles)
 
@@ -582,20 +637,18 @@ def main():
                 reused += 1
             else:
                 entries[row[0]] = {"key": key, "unit": row[1], "oracles": row[2], "stamp": stamp}
+            if not row[3]:
+                save_cache(entries)
     shutil.rmtree(tmp, ignore_errors=True)
-    # Solo las mutaciones que existen; se escribe al final, ya juzgadas.
-    entries = {n: e for n, e in entries.items() if n in muts}
-    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
-    with open(CACHE + ".tmp", "w") as f:
-        json.dump({"version": CACHE_VERSION, "entries": entries}, f, indent=0, sort_keys=True)
-    os.replace(CACHE + ".tmp", CACHE)
+    # Al final, solo las mutaciones que existen.
+    save_cache({n: e for n, e in entries.items() if n in muts})
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=R, capture_output=True, text=True).stdout.strip()
     dirty = subprocess.run(["git", "status", "--porcelain"], cwd=R, capture_output=True, text=True).stdout.strip()
     os.makedirs(os.path.join(R, "docs", "evidence"), exist_ok=True)
     path = os.path.join(R, "docs", "evidence", stamp + "-mutations.md")
     with open(path, "w") as f:
         f.write(f"# Mutations {stamp}\n\nGenerated by `make mutations` at commit `{head}`" + (" (with uncommitted changes)" if dirty else "") + ".\n\n")
-        f.write("Oracles are run without the golden files (SEARCHINDEX_SKIP_GOLDEN=1): the oracles first run without mutations and must pass (the baseline); then a mutation counts as detected only if an oracle ran and failed (not a skip). The unit column runs without packages, so it excludes the tests that need them.\n\n")
+        f.write("Oracles are run without the golden files (SEARCHINDEX_SKIP_GOLDEN=1): the oracles first run without mutations and must pass (the baseline); then a mutation counts as detected only if an oracle ran and failed (not a skip). The unit column runs without packages, so it excludes the tests that need them. Each mutation first runs, with -failfast, the oracles that detected it last time; only if none fails are all oracles run, so the oracles column lists the first failures, not every oracle that detects it.\n\n")
         f.write(f"Run: {len(rows) - reused} judged now, {reused} reused from an earlier run with the same key (the mutation, the oracles, the environment and the module packages its tests compile)" + (" — fresh run, cache ignored" if fresh else "") + ".\n\n")
         f.write("| Mutation | Unit tests failing | Oracles failing (no golden) | Run |\n| --- | --- | --- | --- |\n")
         for name, unit, oracles, how in rows:

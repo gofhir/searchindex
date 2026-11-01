@@ -43,38 +43,46 @@ import (
 	"github.com/gofhir/server/pkg/fhirdefs"
 )
 
+// Root es el ExpressionRoot de server en cada valor: la consulta de un
+// composite une las filas de sus componentes con el mismo expression_root
+// (plan 004 §2.1).
 type token struct {
-	Param, System, Value, Text, TypeSystem, TypeCode string
+	Param, System, Value, Text, TypeSystem, TypeCode, Root string
 }
 
 type str struct {
-	Param, Normalized, Original string
+	Param, Normalized, Original, Root string
 }
 
 type ref struct {
-	Param, TargetType, TargetID, URL, IdentifierSystem, IdentifierValue string
+	Param, TargetType, TargetID, URL, IdentifierSystem, IdentifierValue, Root string
 }
 
 type uri struct {
-	Param, Value string
+	Param, Value, Root string
+}
+
+// coordinates es un CoordinatesValue de server (near, plan 004).
+type coordinates struct {
+	Param, Latitude, Longitude string
 }
 
 // date es un DateValue de server (plan 002 §11.2): Start y End en RFC 3339
 // con nanosegundos, en UTC; End es inclusivo.
 type date struct {
-	Param, Start, End, Precision string
+	Param, Start, End, Precision, Root string
 }
 
 // number es un NumberValue de server (plan 003). Los float64 van como texto
 // (strconv 'g', -1): exactos, y un infinito no rompe el JSON.
 type number struct {
-	Param, Value string
+	Param, Value, Root string
 }
 
 // quantity es un QuantityValue de server, con su forma canónica: server
 // conecta su UCUMService con SetQuantityCanonicalizer (plan 003, C8b).
 type quantity struct {
-	Param, Value, System, Code, Unit, ValueNormalized, CodeCanonical string
+	Param, Value, System, Code, Unit, ValueNormalized, CodeCanonical, Root string
 }
 
 func float(f float64) string { return strconv.FormatFloat(f, 'g', -1, 64) }
@@ -103,6 +111,7 @@ type line struct {
 	Dates        []date             `json:"dates"`
 	Numbers      []number           `json:"numbers"`
 	Quantities   []quantity         `json:"quantities"`
+	Coordinates  []coordinates      `json:"coordinates"`
 	Raw          map[string]rawEval `json:"raw"` // por Code
 }
 
@@ -300,25 +309,28 @@ func dump(ctx *fhircontext.Registry, ex *index.Extractor, enc *json.Encoder, nam
 		l.Error = err.Error()
 	} else {
 		for _, t := range idx.Tokens {
-			l.Tokens = append(l.Tokens, token{t.ParamName, t.System, t.Value, t.Text, t.TypeSystem, t.TypeCode})
+			l.Tokens = append(l.Tokens, token{t.ParamName, t.System, t.Value, t.Text, t.TypeSystem, t.TypeCode, t.ExpressionRoot})
 		}
 		for _, s := range idx.Strings {
-			l.Strings = append(l.Strings, str{s.ParamName, s.ValueNormalized, s.ValueOriginal})
+			l.Strings = append(l.Strings, str{s.ParamName, s.ValueNormalized, s.ValueOriginal, s.ExpressionRoot})
 		}
 		for _, r := range idx.References {
-			l.References = append(l.References, ref{r.ParamName, r.TargetType, r.TargetID, r.ReferenceURL, r.TargetIdentifierSystem, r.TargetIdentifierValue})
+			l.References = append(l.References, ref{r.ParamName, r.TargetType, r.TargetID, r.ReferenceURL, r.TargetIdentifierSystem, r.TargetIdentifierValue, r.ExpressionRoot})
 		}
 		for _, u := range idx.URIs {
-			l.URIs = append(l.URIs, uri{u.ParamName, u.Value})
+			l.URIs = append(l.URIs, uri{u.ParamName, u.Value, u.ExpressionRoot})
 		}
 		for _, d := range idx.Dates {
-			l.Dates = append(l.Dates, date{d.ParamName, d.DateStart.UTC().Format(time.RFC3339Nano), d.DateEnd.UTC().Format(time.RFC3339Nano), string(d.Precision)})
+			l.Dates = append(l.Dates, date{d.ParamName, d.DateStart.UTC().Format(time.RFC3339Nano), d.DateEnd.UTC().Format(time.RFC3339Nano), string(d.Precision), d.ExpressionRoot})
 		}
 		for _, n := range idx.Numbers {
-			l.Numbers = append(l.Numbers, number{n.ParamName, float(n.Value)})
+			l.Numbers = append(l.Numbers, number{n.ParamName, float(n.Value), n.ExpressionRoot})
+		}
+		for _, c := range idx.Coordinates {
+			l.Coordinates = append(l.Coordinates, coordinates{c.ParamName, float(c.Latitude), float(c.Longitude)})
 		}
 		for _, q := range idx.Quantities {
-			l.Quantities = append(l.Quantities, quantity{q.ParamName, float(q.Value), q.System, q.Code, q.Unit, float(q.ValueNormalized), q.CodeCanonical})
+			l.Quantities = append(l.Quantities, quantity{q.ParamName, float(q.Value), q.System, q.Code, q.Unit, float(q.ValueNormalized), q.CodeCanonical, q.ExpressionRoot})
 		}
 	}
 	l.Raw = map[string]rawEval{}

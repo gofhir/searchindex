@@ -160,6 +160,9 @@ type leaves struct {
 	// «decimal values or codes» en la definición de R5; R4 y R4B solo
 	// decimales (plan 003, ronda 1 del review).
 	sampledCodes bool
+	// typeOf: el tipo FHIR de una ubicación, desde las StructureDefinition de
+	// gen (gen.TypeOf), o nil.
+	typeOf func(loc string) string
 }
 
 func newLeaves(nodes []gen.Node) leaves {
@@ -485,6 +488,12 @@ func actualEntries(ix searchindex.Index, code string) []string {
 	for _, q := range ix.Quantities[code] {
 		out = append(out, keyOfQuantity(q))
 	}
+	for _, c := range ix.Composites[code] {
+		out = append(out, keyOfComposite(c))
+	}
+	for _, c := range ix.Coordinates[code] {
+		out = append(out, keyOfCoordinates(c))
+	}
 	return out
 }
 
@@ -593,6 +602,7 @@ func (run oracleRun) check(t *testing.T, gi generatedInstance) {
 	}
 	lv := newLeaves(in.Nodes)
 	lv.sampledCodes = run.v.name == "R5"
+	lv.typeOf = gi.typeOf
 	doc, err := fhirpath.NewDocument(raw)
 	if err != nil {
 		t.Fatal(err)
@@ -601,12 +611,19 @@ func (run oracleRun) check(t *testing.T, gi generatedInstance) {
 	expectReasons := map[string][]string{} // advertencias de fecha esperadas, por motivo
 	evalErr := map[string]bool{}           // R5 «as» sobre listas
 	for _, sp := range defs.SearchParameters(rt) {
-		switch sp.Type {
-		case "token", "string", "uri", "reference", "date", "number", "quantity":
-		default:
+		if sp.Expression == "" {
 			continue
 		}
-		if sp.Expression == "" {
+		switch sp.Type {
+		case "token", "string", "uri", "reference", "date", "number", "quantity":
+		case "composite", "special":
+			// Plan 004: el oráculo propio de composites y near.
+			empties, reasons := run.checkCompositeOrSpecial(in, lv, doc, sp, extracted.Index)
+			expectWarn[sp.Code] += empties
+			expectReasons[sp.Code] = append(expectReasons[sp.Code], reasons...)
+			st.tableWarnings += empties
+			continue
+		default:
 			continue
 		}
 		empties, reasons, asErr := checkExpected(st, fail, e, in, lv, doc, cache, v, res, sp, extracted.Index)

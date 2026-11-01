@@ -1,0 +1,32 @@
+{
+  "R4": {
+    "http://hl7.org/fhir/SearchParameter/MolecularSequence-chromosome-variant-coordinate": [
+      "component 1: %resource.referenceSeq.chromosome: reads a variable"
+    ],
+    "http://hl7.org/fhir/SearchParameter/MolecularSequence-referenceseqid-variant-coordinate": [
+      "component 1: %resource.referenceSeq.referenceSeqId: reads a variable"
+    ],
+    "http://hl7.org/fhir/SearchParameter/Observation-code-value-date": [
+      "component 2: value.as(DateTime): known selection loss"
+    ]
+  },
+  "R4B": {
+    "http://hl7.org/fhir/SearchParameter/MolecularSequence-chromosome-variant-coordinate": [
+      "component 1: %resource.referenceSeq.chromosome: reads a variable"
+    ],
+    "http://hl7.org/fhir/SearchParameter/MolecularSequence-referenceseqid-variant-coordinate": [
+      "component 1: %resource.referenceSeq.referenceSeqId: reads a variable"
+    ],
+    "http://hl7.org/fhir/SearchParameter/Observation-code-value-date": [
+      "component 2: value.as(DateTime): known selection loss"
+    ]
+  },
+  "R5": {
+    "http://hl7.org/fhir/SearchParameter/Ingredient-strength-concentration-ratio": [
+      "elements: Ingredient.substance.strength.concentration filters type Ratio"
+    ],
+    "http://hl7.org/fhir/SearchParameter/Ingredient-strength-presentation-ratio": [
+      "elements: Ingredient.substance.strength.presentation filters type Ratio"
+    ]
+  }
+}

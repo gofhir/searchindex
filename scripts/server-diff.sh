@@ -7,8 +7,9 @@
 # oficiales y sobre los recursos generados por gen (plan 001f), y escribe
 # .cache/server-diff/{r4,r4b,r5}.ndjson y gen-{r4,r4b,r5}.ndjson, cada uno con
 # su manifiesto. Después borra el worktree: server no se modifica. Finalmente
-# corre la comparación, que antes corre el oráculo de índice esperado sobre
-# los mismos generados (TestGeneratedResources).
+# corre la comparación informativa (plan 004 §8.2): cuenta las diferencias
+# por versión, tipo de parámetro y dirección, y falla solo si cambia el
+# dorado (testdata/server-diff.json) o si la entrada es inválida.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 server=${SERVER_REPO:-$here/../go-fhir-server}

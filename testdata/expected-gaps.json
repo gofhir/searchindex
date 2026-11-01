@@ -2,16 +2,21 @@
   "examples": {
     "R4": {
       "http://hl7.org/fhir/SearchParameter/Consent-source-reference": "Consent.source is source[x] (Attachment | Identifier | Reference); the reference parameter also receives Attachment, which is not a reference (ADR-001). Definition defect: it lacks .ofType(Reference). The examples only carry sourceAttachment.",
-      "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "extension(url) without .value: the SearchParameter targets the whole Extension, which is not a token type (ADR-001); reported in Unsupported. Definition defect: it lacks .value."
+      "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "extension(url) without .value: the SearchParameter targets the whole Extension, which is not a token type (ADR-001); reported in Unsupported. Definition defect: it lacks .value.",
+      "http://hl7.org/fhir/SearchParameter/DocumentReference-relationship": "Known loss (plan 004 §1.5.2): the component definitions are swapped, so no tuple forms; each value is warned with its component index. Also in compositeLosses."
     },
     "R4B": {
       "http://hl7.org/fhir/SearchParameter/Consent-source-reference": "Same as R4: source[x] includes Attachment and the expression does not filter .ofType(Reference).",
       "http://hl7.org/fhir/SearchParameter/Ingredient-manufacturer": "Ingredient.manufacturer is a BackboneElement; the reference is Ingredient.manufacturer.manufacturer. R4B definition defect.",
       "http://hl7.org/fhir/SearchParameter/observation-genetic-Observation-gene-identifier": "Same as R4: the whole Extension is not a token type; reported in Unsupported. Definition defect: it lacks .value.",
-      "http://hl7.org/fhir/SearchParameter/patient-extensions-Patient-mothersMaidenName": "extension(url) without .value: the whole Extension has no string child in the model (value[x] is a choice), so each value is a warning without entries (plan 001, adversarial finding 1). Definition defect: it lacks .value."
+      "http://hl7.org/fhir/SearchParameter/patient-extensions-Patient-mothersMaidenName": "extension(url) without .value: the whole Extension has no string child in the model (value[x] is a choice), so each value is a warning without entries (plan 001, adversarial finding 1). Definition defect: it lacks .value.",
+      "http://hl7.org/fhir/SearchParameter/DocumentReference-relationship": "Known loss (plan 004 §1.5.2): the component definitions are swapped, so no tuple forms; each value is warned with its component index. Also in compositeLosses."
     },
     "R5": {
-      "http://hl7.org/fhir/SearchParameter/Resource-in": "_in (reference) has the expression Resource.id, an id: membership in a List, Group or CareTeam is not derived from the resource itself. Reported in Unsupported."
+      "http://hl7.org/fhir/SearchParameter/Composition-section-text": "section-text (special) reads a Narrative: indexing XHTML text is left for its own increment (plan 004, D3). Reported in Unsupported.",
+      "http://hl7.org/fhir/SearchParameter/Location-contains": "contains (special) reads a GeoJSON Attachment: geometry is left for its own increment (plan 004, D3). Reported in Unsupported.",
+      "http://hl7.org/fhir/SearchParameter/Resource-in": "_in (reference) has the expression Resource.id, an id: membership in a List, Group or CareTeam is not derived from the resource itself. Reported in Unsupported.",
+      "http://hl7.org/fhir/SearchParameter/DocumentReference-relationship": "Known loss (plan 004 §1.5.2): the component definitions are swapped, so no tuple forms; each value is warned with its component index. Also in compositeLosses."
     }
   },
   "generated": {

@@ -151,3 +151,64 @@ func TestBindingSystem(t *testing.T) {
 		}
 	}
 }
+
+// SearchParameter.component.definition es un canonical (R4
+// searchparameter-definitions.html#SearchParameter.component.definition), y
+// un canonical puede llevar |version (references.html#canonical): resuelve
+// solo si coincide con SearchParameter.version (plan 004 §3, 2).
+func TestSearchParameterByCanonical(t *testing.T) {
+	const url = "http://hl7.org/fhir/SearchParameter/Observation-value-quantity"
+	for name, version := range map[string]string{"R4": "4.0.1", "R4B": "4.3.0", "R5": "5.0.0"} {
+		s := load(t, name)
+		sp, ok := s.SearchParameterByURL(url)
+		if !ok || sp.Version != version {
+			t.Fatalf("%s: %s = %+v, %v; want version %s", name, url, sp, ok, version)
+		}
+		if got, ok := s.SearchParameterByURL(url + "|" + version); !ok || got.URL != url {
+			t.Errorf("%s: canonical with matching version does not resolve: %+v, %v", name, got, ok)
+		}
+		if _, ok := s.SearchParameterByURL(url + "|3.0.2"); ok {
+			t.Errorf("%s: canonical with another version resolves", name)
+		}
+		if _, ok := s.SearchParameterByURL(url + "|"); ok {
+			t.Errorf("%s: canonical with an empty version resolves", name)
+		}
+	}
+}
+
+// AllSearchParameters son todas las definiciones, una por URL, y cada una
+// resuelve por su URL (plan 004 §3, 12).
+func TestAllSearchParameters(t *testing.T) {
+	for _, name := range []string{"R4", "R4B", "R5"} {
+		s := load(t, name)
+		all := s.AllSearchParameters()
+		seen := map[string]bool{}
+		composites := 0
+		for _, sp := range all {
+			if seen[sp.URL] {
+				t.Errorf("%s: %s twice", name, sp.URL)
+			}
+			seen[sp.URL] = true
+			if got, ok := s.SearchParameterByURL(sp.URL); !ok || got.URL != sp.URL {
+				t.Errorf("%s: %s does not resolve", name, sp.URL)
+			}
+			if sp.Type == "composite" {
+				composites++
+			}
+		}
+		// Contados en los packages núcleo (plan 004 §1.4).
+		want := map[string]int{"R4": 46, "R4B": 46, "R5": 26}[name]
+		if composites != want {
+			t.Errorf("%s: %d composites, want %d", name, composites, want)
+		}
+		for _, code := range []string{"component-code-value-quantity"} {
+			found := false
+			for _, sp := range s.SearchParameters("Observation") {
+				found = found || (sp.Code == code && seen[sp.URL])
+			}
+			if !found {
+				t.Errorf("%s: %s is not among all the definitions", name, code)
+			}
+		}
+	}
+}

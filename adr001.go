@@ -6,8 +6,8 @@ package searchindex
 // definiciones, así que es una excepción a la regla 5 de NUCLEO.md. Los
 // nombres de tipos y elementos FHIR del código de producción están solo en
 // este archivo, y cada regla tiene su test: en extractor_test.go, en
-// date_test.go las de date y en number_quantity_test.go las de number y
-// quantity (plan 003).
+// date_test.go las de date, en number_quantity_test.go las de number y
+// quantity (plan 003) y en composite_special_test.go la de near (plan 004).
 //
 // Los subtipos (url → uri, code → string) se reconocen con el modelo
 // (Model.IsSubtype), no con listas.
@@ -30,6 +30,8 @@ const (
 	paramDate      = "date"
 	paramNumber    = "number"
 	paramQuantity  = "quantity"
+	paramComposite = "composite"
+	paramSpecial   = "special"
 )
 
 // typeUnresolved es el tipo que fhirpath da a un objeto cuyo tipo no resolvió
@@ -240,7 +242,10 @@ func (x *Extractor) str(v types.Value, add func(String)) outcome {
 			if x.model.TypeOf(path+"."+name) != typeString {
 				continue
 			}
-			for _, c := range val.GetCollection(name) {
+			// Con el tipo del modelo: GetCollection infiere el tipo por la
+			// forma del texto y lee «3999» como una fecha (ronda 7 del
+			// review del 004).
+			for _, c := range val.GetCollectionWithType(name, typeString) {
 				if s, ok := c.(types.String); ok {
 					add(String{Exact: s.Value(), Normalized: NormalizeString(s.Value())})
 					result = produced
@@ -821,4 +826,45 @@ func (x *Extractor) sampledData(o *types.ObjectValue, sink quantitySink) outcome
 	}
 	sink.add(Quantity{Range: true, System: base.System, Code: base.Code, Unit: base.Unit, Low: bound(lo), High: bound(hi)})
 	return produced
+}
+
+// --- special near (R4 §3.1.1.4.21, R5 §3.2.1.5.15; plan 004) ---------------
+
+// elementPosition es el único elemento de un special que se indexa: near busca
+// sobre Location.position, «[latitude]|[longitude]|... (using the WGS84
+// datum)», según la descripción de Location-near en las tres versiones. Un
+// special funciona como «described with the parameter», así que la regla
+// tiene que nombrar el elemento. Se reconoce por la ruta del elemento, no por
+// el código del parámetro (plan 004 §3, 13).
+const elementPosition = "Location.position"
+
+// reasonPositionIncomplete: latitude y longitude son 1..1 en las tres
+// versiones; sin alguna, no hay posición que buscar.
+const reasonPositionIncomplete = "position without latitude or longitude"
+
+// coordinates: latitude y longitude exactos, con la escala del texto. altitude
+// no entra: near no la usa. Sin chequeo de rango, que la especificación no
+// pone. contains y section-text (R5) no se indexan todavía (plan 004, D3): sus
+// valores no son Location.position y van a Unsupported.
+func coordinates(v types.Value, add func(Coordinates), warn func(string)) outcome {
+	o, ok := v.(*types.ObjectValue)
+	if !ok || o.ElementPath() != elementPosition {
+		return unsupported
+	}
+	lat, okLat := decimalField(o, "latitude")
+	lon, okLon := decimalField(o, "longitude")
+	if !okLat || !okLon {
+		warn(reasonPositionIncomplete)
+		return reported
+	}
+	add(Coordinates{Latitude: lat, Longitude: lon})
+	return produced
+}
+
+func decimalField(o *types.ObjectValue, field string) (decimal.Decimal, bool) {
+	raw, ok := o.Get(field)
+	if !ok {
+		return decimal.Decimal{}, false
+	}
+	return decimalOf(raw)
 }

@@ -402,6 +402,14 @@
       "values": 805,
       "digest": "a2c8868dabbbc47566baaec3f629105eddf86d161b1bdcb623168c4cd73a59d7"
     },
+    "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity": {
+      "values": 60,
+      "digest": "9892e5a68e2ecf3307aab5420b05f7b5e8a41feb151953f1a62c057154e20c31"
+    },
+    "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value": {
+      "values": 985,
+      "digest": "d1123cf415c20575baea229d0b858e709f9b6367f866afd68ba5452fe77aa3a4"
+    },
     "http://hl7.org/fhir/SearchParameter/CanonicalResource-date": {
       "values": 524,
       "digest": "cae3e22b1a82cb339c431cd1f7121aa82be769482ec8a2f0326c7dc5c2b42b38"
@@ -609,6 +617,10 @@
     "http://hl7.org/fhir/SearchParameter/ChargeItem-subject": {
       "values": 14,
       "digest": "d6b2ac762ee93e18194f06d0658e2f69e03ae650bc3ba8eb6b5a3c18d228147a"
+    },
+    "http://hl7.org/fhir/SearchParameter/Citation-classification": {
+      "values": 29,
+      "digest": "7512593299ef38ebbddfd8e77457172a8024edadf5ec967d91a4685f1667b292"
     },
     "http://hl7.org/fhir/SearchParameter/Citation-classification-type": {
       "values": 49,
@@ -1354,6 +1366,10 @@
       "values": 47,
       "digest": "88caf961ddbc45a073ed61f68e2415175d7731aef13c2b50396bbc9d31c61e4b"
     },
+    "http://hl7.org/fhir/SearchParameter/Device-specification-version": {
+      "values": 30,
+      "digest": "722ffffe400808b7467b6ad83f69caf6442769f041e3c495398a5d9b401147e9"
+    },
     "http://hl7.org/fhir/SearchParameter/Device-status": {
       "values": 14,
       "digest": "f1c25c87e5c9e6351e0d3173d814b3902c6cc4f0f4e0a8eacbfd187761028fb9"
@@ -2046,6 +2062,10 @@
       "values": 1,
       "digest": "8e0386158929f46c5237d0ece92660f4bab2d45d1eb1001aac3bbab7062c4055"
     },
+    "http://hl7.org/fhir/SearchParameter/Group-characteristic-value": {
+      "values": 34,
+      "digest": "6076fbbd064cb55e2eb21776124ee9b58b2d22877860a7860cf40dad2033b54a"
+    },
     "http://hl7.org/fhir/SearchParameter/Group-code": {
       "values": 18,
       "digest": "c9be08c38f45843d447886f338a72b4c8fff9886c6cc57ea446f77e935768334"
@@ -2598,6 +2618,10 @@
       "values": 17,
       "digest": "1d352cb33785b86765c9f0941a1ad3754b1dd6b5372775d063a38091436d3aa4"
     },
+    "http://hl7.org/fhir/SearchParameter/Location-near": {
+      "values": 7,
+      "digest": "4ae79b3fa673be0c4f3330b04f722f93dbd0e9029ba14808bc566946b4746886"
+    },
     "http://hl7.org/fhir/SearchParameter/Location-operational-status": {
       "values": 6,
       "digest": "8690e2981572f7534dfb863de31dbd6943a7fa47383eb464ce66e922c62ffe90"
@@ -3130,9 +3154,29 @@
       "values": 44,
       "digest": "dc5eca288b54522cf4ad9e15ed21f5559c0c97ac2d1aa68222fc72a55ff183f1"
     },
+    "http://hl7.org/fhir/SearchParameter/Observation-code-value-concept": {
+      "values": 1,
+      "digest": "b1bedf6be8c49a3a8fb3f39472dcc3fbbdc1ee5dd9b2367c69bec79e07ba12d1"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-code-value-date": {
+      "values": 2,
+      "digest": "c3bb75461feb3d91e05f9de642e1325bd860d345a97f50a9c19fc16ff7bbeefe"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-code-value-quantity": {
+      "values": 14,
+      "digest": "ae273d24ad0625608edb40b2811ebec5ea9d35c88ed0e5b2d9e48da7e84fec76"
+    },
     "http://hl7.org/fhir/SearchParameter/Observation-combo-code": {
       "values": 92,
       "digest": "21677c1edce5886444ba62d5763eb2cdf43dbaaad5cce0fdf287ddce444a871b"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-combo-code-value-concept": {
+      "values": 2,
+      "digest": "5ef16b86f25af81660c6ae7ecc987c068cc6176dadfc5460b2ee1166752da9fe"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-combo-code-value-quantity": {
+      "values": 47,
+      "digest": "35fdb3d483bdb1545ce528fd222124037163b5dd2c97e9cc61266cc0ac93ba38"
     },
     "http://hl7.org/fhir/SearchParameter/Observation-combo-data-absent-reason": {
       "values": 92,
@@ -3149,6 +3193,14 @@
     "http://hl7.org/fhir/SearchParameter/Observation-component-code": {
       "values": 65,
       "digest": "36ee9a6ee10766edc4fdfadb9d01f2c7e74f0523daba7a247f0e39c10b77b838"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-component-code-value-concept": {
+      "values": 1,
+      "digest": "bbf99ba971c8d2d78891afb1464e18049189df3eb9696e7d2c8a60c644c9d8b4"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-component-code-value-quantity": {
+      "values": 33,
+      "digest": "cb60205b0b393bbc924682d2d66b14adaa8b8f5004b1cf6a528e8ba834a3994d"
     },
     "http://hl7.org/fhir/SearchParameter/Observation-component-data-absent-reason": {
       "values": 65,
@@ -4309,6 +4361,10 @@
     "http://hl7.org/fhir/SearchParameter/StructureDefinition-experimental": {
       "values": 58,
       "digest": "c0db4718031044791c4bc5b654795687cb4bdeb5f96fd2010eae2e72a4bb6ef2"
+    },
+    "http://hl7.org/fhir/SearchParameter/StructureDefinition-ext-context": {
+      "values": 60,
+      "digest": "587cdc89ac16303e0ddb94de72b311a31aae2843ff62ba1c1665e83ee0ac8a42"
     },
     "http://hl7.org/fhir/SearchParameter/StructureDefinition-ext-context-expression": {
       "values": 60,

@@ -560,6 +560,20 @@
       "resources": 40,
       "digest": "8a78eea929d2f7315d95af644d4566b03020d1693efd5d43d77de5025ee88e33"
     },
+    "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity": {
+      "code": "context-type-quantity",
+      "type": "composite",
+      "values": 7,
+      "resources": 7,
+      "digest": "9c04412d2344ea976213d0e5f16390f6d175b044d2402fa012170cd41743a699"
+    },
+    "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value": {
+      "code": "context-type-value",
+      "type": "composite",
+      "values": 88,
+      "resources": 38,
+      "digest": "762ced2fba05eb141778b52fcf81898d029c07ad12a919e2d2db9aedc8869f45"
+    },
     "http://hl7.org/fhir/SearchParameter/CanonicalResource-date": {
       "code": "date",
       "type": "date",
@@ -1424,6 +1438,12 @@
       "resources": 2,
       "digest": "deaa5c9cf1ced108fe965da2d901fd4bda5f5a8c2aaf5c8cf9249dbb676d363d"
     },
+    "http://hl7.org/fhir/SearchParameter/Composition-section-text": {
+      "code": "section-text",
+      "type": "special",
+      "values": 0,
+      "resources": 0
+    },
     "http://hl7.org/fhir/SearchParameter/Composition-status": {
       "code": "status",
       "type": "token",
@@ -2026,6 +2046,13 @@
       "resources": 8,
       "digest": "c2939f211fd86f6c4adae559c256e9d30bd324a423edfe7ddabdde81e5ccacf2"
     },
+    "http://hl7.org/fhir/SearchParameter/Device-specification-version": {
+      "code": "specification-version",
+      "type": "composite",
+      "values": 12,
+      "resources": 8,
+      "digest": "d974fecb5ab1e6c75e1dc29a26c890338ac778f48effe42b387fc5b096eecfc9"
+    },
     "http://hl7.org/fhir/SearchParameter/Device-status": {
       "code": "status",
       "type": "token",
@@ -2483,6 +2510,16 @@
       "values": 3,
       "resources": 3,
       "digest": "f8d184ed652f3879e8d939042b1c2d93fc2b568a87746cc6dd12309b00929077"
+    },
+    "http://hl7.org/fhir/SearchParameter/DocumentReference-relationship": {
+      "code": "relationship",
+      "type": "composite",
+      "values": 0,
+      "resources": 0,
+      "warnings": {
+        "composite component 1": 3,
+        "composite component 2": 3
+      }
     },
     "http://hl7.org/fhir/SearchParameter/DocumentReference-security-label": {
       "code": "security-label",
@@ -3099,6 +3136,13 @@
       "values": 1,
       "resources": 1,
       "digest": "1f65e445f5239f1cd4bf803e3e4ffb37c513b5dccaa605b49b810638418043a6"
+    },
+    "http://hl7.org/fhir/SearchParameter/Group-characteristic-value": {
+      "code": "characteristic-value",
+      "type": "composite",
+      "values": 3,
+      "resources": 2,
+      "digest": "a4471987bf29b4c84106dd7b801542deac560302aec79156e6ff78cc13f113a4"
     },
     "http://hl7.org/fhir/SearchParameter/Group-code": {
       "code": "code",
@@ -3817,6 +3861,12 @@
       "resources": 1,
       "digest": "32ad38068fb01f65e6fe30961f8094da801c448263a669fddec4234ade6c3cec"
     },
+    "http://hl7.org/fhir/SearchParameter/Location-contains": {
+      "code": "contains",
+      "type": "special",
+      "values": 0,
+      "resources": 0
+    },
     "http://hl7.org/fhir/SearchParameter/Location-endpoint": {
       "code": "endpoint",
       "type": "reference",
@@ -3837,6 +3887,13 @@
       "values": 11,
       "resources": 7,
       "digest": "294bb3c041c2858a9dd462f74f5e6c4807b0c2341f8945cf08f0bbb892ad3ec8"
+    },
+    "http://hl7.org/fhir/SearchParameter/Location-near": {
+      "code": "near",
+      "type": "special",
+      "values": 2,
+      "resources": 2,
+      "digest": "89614fd68e1de05220a182c287384ad2091700473187a577d4d1339bfac5b434"
     },
     "http://hl7.org/fhir/SearchParameter/Location-operational-status": {
       "code": "operational-status",
@@ -4598,12 +4655,47 @@
       "resources": 36,
       "digest": "aedadd6ea820852bfba1ab7ba109e05c2b87923242c6f41bbd0ff28fa5e3f7b0"
     },
+    "http://hl7.org/fhir/SearchParameter/Observation-code-value-concept": {
+      "code": "code-value-concept",
+      "type": "composite",
+      "values": 7,
+      "resources": 7,
+      "digest": "ccf1de736b29731b4f29c0b59b794530f4a785e60b74d98380103708bcdb5187"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-code-value-date": {
+      "code": "code-value-date",
+      "type": "composite",
+      "values": 1,
+      "resources": 1,
+      "digest": "885ac7d74ec1b0511589fa46ee2701b43d10fbd61765871694593343ed66ec1e"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-code-value-quantity": {
+      "code": "code-value-quantity",
+      "type": "composite",
+      "values": 32,
+      "resources": 32,
+      "digest": "2c4095e365066271b212924e86cf2636cbf6dda5779733e4a00f3f688d2798c5"
+    },
     "http://hl7.org/fhir/SearchParameter/Observation-combo-code": {
       "code": "combo-code",
       "type": "token",
       "values": 137,
       "resources": 53,
       "digest": "fcde8cdb78de6427c45f084b6655fd995b419817426bce0761f5eeebe68b57cd"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-combo-code-value-concept": {
+      "code": "combo-code-value-concept",
+      "type": "composite",
+      "values": 38,
+      "resources": 14,
+      "digest": "1ba4ccabf4e54608b7ee00ee34a6f41d881d7ef18b5a671cd7a4c370205bd753"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-combo-code-value-quantity": {
+      "code": "combo-code-value-quantity",
+      "type": "composite",
+      "values": 42,
+      "resources": 36,
+      "digest": "8f1416c24487820494221d0d94b94db096b80d78d9aa449de50b158235a67546"
     },
     "http://hl7.org/fhir/SearchParameter/Observation-combo-data-absent-reason": {
       "code": "combo-data-absent-reason",
@@ -4632,6 +4724,20 @@
       "values": 70,
       "resources": 13,
       "digest": "d7becad19e4a2ea376c51fd8e39e044fabc0cc5af784f0cfffe5aec5d2c8842d"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-component-code-value-concept": {
+      "code": "component-code-value-concept",
+      "type": "composite",
+      "values": 31,
+      "resources": 7,
+      "digest": "853fd850319ab5ebf5c0ee29dc07575adaa9da00dbf463c11d91186b78535012"
+    },
+    "http://hl7.org/fhir/SearchParameter/Observation-component-code-value-quantity": {
+      "code": "component-code-value-quantity",
+      "type": "composite",
+      "values": 12,
+      "resources": 4,
+      "digest": "2936e3313e62a84f6e30fb72515555cc744ae1dec74f91c24fcc53104da99b97"
     },
     "http://hl7.org/fhir/SearchParameter/Observation-component-data-absent-reason": {
       "code": "component-data-absent-reason",
@@ -7128,9 +7234,9 @@
     "http://hl7.org/fhir/SearchParameter/individual-address": {
       "code": "address",
       "type": "string",
-      "values": 95,
+      "values": 100,
       "resources": 26,
-      "digest": "de9de40fe4ea637ac5d9c703b5f58cce4053cfe61c984fca5a18244a3c1d3b11"
+      "digest": "f34cfe760c862bc3cf17cdbc0350a7ad9a94c7e4e6cb12bdc278d686537172e5"
     },
     "http://hl7.org/fhir/SearchParameter/individual-address-city": {
       "code": "address-city",
@@ -7269,7 +7375,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "SearchParameter without expression"
     },
     {
       "Param": "_filter",
@@ -7277,7 +7383,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "SearchParameter without expression"
     },
     {
       "Param": "_has",
@@ -7285,7 +7391,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "SearchParameter without expression"
     },
     {
       "Param": "_in",
@@ -7301,7 +7407,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "SearchParameter without expression"
     },
     {
       "Param": "_query",
@@ -7309,7 +7415,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "SearchParameter without expression"
     },
     {
       "Param": "_text",
@@ -7317,7 +7423,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "SearchParameter without expression"
     },
     {
       "Param": "_text",
@@ -7333,55 +7439,7 @@
       "ParamType": "special",
       "ValueType": "",
       "Expression": "",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "characteristic-value",
-      "URL": "http://hl7.org/fhir/SearchParameter/Group-characteristic-value",
-      "ParamType": "composite",
-      "ValueType": "",
-      "Expression": "Group.characteristic",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "classification",
-      "URL": "http://hl7.org/fhir/SearchParameter/Citation-classification",
-      "ParamType": "composite",
-      "ValueType": "",
-      "Expression": "Citation.classification",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "code-value-concept",
-      "URL": "http://hl7.org/fhir/SearchParameter/Device-code-value-concept",
-      "ParamType": "composite",
-      "ValueType": "",
-      "Expression": "Device",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "code-value-concept",
-      "URL": "http://hl7.org/fhir/SearchParameter/Observation-code-value-concept",
-      "ParamType": "composite",
-      "ValueType": "",
-      "Expression": "Observation",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "code-value-date",
-      "URL": "http://hl7.org/fhir/SearchParameter/Observation-code-value-date",
-      "ParamType": "composite",
-      "ValueType": "",
-      "Expression": "Observation",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "code-value-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/Observation-code-value-quantity",
-      "ParamType": "composite",
-      "ValueType": "",
-      "Expression": "Observation",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "SearchParameter without expression"
     },
     {
       "Param": "code-value-string",
@@ -7389,71 +7447,15 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Observation",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "combo-code-value-concept",
-      "URL": "http://hl7.org/fhir/SearchParameter/Observation-combo-code-value-concept",
-      "ParamType": "composite",
-      "ValueType": "",
-      "Expression": "Observation | Observation.component",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "combo-code-value-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/Observation-combo-code-value-quantity",
-      "ParamType": "composite",
-      "ValueType": "",
-      "Expression": "Observation | Observation.component",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "component-code-value-concept",
-      "URL": "http://hl7.org/fhir/SearchParameter/Observation-component-code-value-concept",
-      "ParamType": "composite",
-      "ValueType": "",
-      "Expression": "Observation.component",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "component-code-value-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/Observation-component-code-value-quantity",
-      "ParamType": "composite",
-      "ValueType": "",
-      "Expression": "Observation.component",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "composite component 2: definition not found: http://hl7.org/fhir/SearchParameter/Observation-value-string"
     },
     {
       "Param": "contains",
       "URL": "http://hl7.org/fhir/SearchParameter/Location-contains",
       "ParamType": "special",
-      "ValueType": "",
+      "ValueType": "Attachment",
       "Expression": "Location.extension('http://hl7.org/fhir/StructureDefinition/location-boundary-geojson').value",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-type-quantity",
-      "URL": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity",
-      "ParamType": "composite",
-      "ValueType": "",
-      "Expression": "ActivityDefinition.useContext | ActorDefinition.useContext | CapabilityStatement.useContext | ChargeItemDefinition.useContext | Citation.useContext | CodeSystem.useContext | CompartmentDefinition.useContext | ConceptMap.useContext | ConditionDefinition.useContext | EventDefinition.useContext | Evidence.useContext | EvidenceReport.useContext | EvidenceVariable.useContext | ExampleScenario.useContext | GraphDefinition.useContext | ImplementationGuide.useContext | Library.useContext | Measure.useContext | MessageDefinition.useContext | NamingSystem.useContext | OperationDefinition.useContext | PlanDefinition.useContext | Questionnaire.useContext | Requirements.useContext | SearchParameter.useContext | StructureDefinition.useContext | StructureMap.useContext | TerminologyCapabilities.useContext | TestScript.useContext | ValueSet.useContext",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "context-type-value",
-      "URL": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value",
-      "ParamType": "composite",
-      "ValueType": "",
-      "Expression": "ActivityDefinition.useContext | ActorDefinition.useContext | CapabilityStatement.useContext | ChargeItemDefinition.useContext | Citation.useContext | CodeSystem.useContext | CompartmentDefinition.useContext | ConceptMap.useContext | ConditionDefinition.useContext | EventDefinition.useContext | Evidence.useContext | EvidenceReport.useContext | EvidenceVariable.useContext | ExampleScenario.useContext | GraphDefinition.useContext | ImplementationGuide.useContext | Library.useContext | Measure.useContext | MessageDefinition.useContext | NamingSystem.useContext | OperationDefinition.useContext | PlanDefinition.useContext | Questionnaire.useContext | Requirements.useContext | SearchParameter.useContext | StructureDefinition.useContext | StructureMap.useContext | TerminologyCapabilities.useContext | TestScript.useContext | ValueSet.useContext",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "ext-context",
-      "URL": "http://hl7.org/fhir/SearchParameter/StructureDefinition-ext-context",
-      "ParamType": "composite",
-      "ValueType": "",
-      "Expression": "StructureDefinition.context",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "value type not supported for special (ADR-001)"
     },
     {
       "Param": "form",
@@ -7469,15 +7471,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Encounter.location",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "near",
-      "URL": "http://hl7.org/fhir/SearchParameter/Location-near",
-      "ParamType": "special",
-      "ValueType": "",
-      "Expression": "Location.position",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "composite component 2: definition not found: http://hl7.org/fhir/SearchParameter/Encounter-period"
     },
     {
       "Param": "packaging-cost",
@@ -7501,7 +7495,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "ResearchStudy.progressStatus",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "composite component 1: definition not found: http://hl7.org/fhir/SearchParameter/ResearchStudy-state"
     },
     {
       "Param": "progress-status-state-period",
@@ -7509,7 +7503,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "ResearchStudy.progressStatus",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "composite component 1: definition not found: http://hl7.org/fhir/SearchParameter/ResearchStudy-state"
     },
     {
       "Param": "progress-status-state-period-actual",
@@ -7517,7 +7511,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "ResearchStudy.progressStatus",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "composite component 1: definition not found: http://hl7.org/fhir/SearchParameter/ResearchStudy-state"
     },
     {
       "Param": "reason",
@@ -7528,20 +7522,12 @@
       "Reason": "SearchParameter without expression"
     },
     {
-      "Param": "relationship",
-      "URL": "http://hl7.org/fhir/SearchParameter/DocumentReference-relationship",
-      "ParamType": "composite",
-      "ValueType": "",
-      "Expression": "DocumentReference.relatesTo",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
       "Param": "scope-artifact-conformance",
       "URL": "http://hl7.org/fhir/SearchParameter/TestScript-scope-artifact-conformance",
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "TestScript.scope",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "composite component 1: definition not found: http://hl7.org/fhir/SearchParameter/TestScript-artifact"
     },
     {
       "Param": "scope-artifact-phase",
@@ -7549,7 +7535,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "TestScript.scope",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "composite component 1: definition not found: http://hl7.org/fhir/SearchParameter/TestScript-artifact"
     },
     {
       "Param": "section-code-text",
@@ -7557,23 +7543,15 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Composition.section",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "composite component 2: type special not supported: http://hl7.org/fhir/SearchParameter/Composition-section-text"
     },
     {
       "Param": "section-text",
       "URL": "http://hl7.org/fhir/SearchParameter/Composition-section-text",
       "ParamType": "special",
-      "ValueType": "",
+      "ValueType": "Narrative",
       "Expression": "Composition.section.text | Composition.section.section.text",
-      "Reason": "parameter type not implemented yet"
-    },
-    {
-      "Param": "specification-version",
-      "URL": "http://hl7.org/fhir/SearchParameter/Device-specification-version",
-      "ParamType": "composite",
-      "ValueType": "",
-      "Expression": "Device.conformsTo",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "value type not supported for special (ADR-001)"
     },
     {
       "Param": "specification-version",
@@ -7581,7 +7559,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "DeviceDefinition.conformsTo",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "composite component 2: definition not found: http://hl7.org/fhir/SearchParameter/DeviceDefinition-version"
     },
     {
       "Param": "strength-concentration-ratio",
@@ -7589,7 +7567,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Ingredient.substance.strength.concentration.ofType(Ratio)",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "composite component 1: definition not found: http://hl7.org/fhir/SearchParameter/Ingredient-numerator"
     },
     {
       "Param": "strength-presentation-ratio",
@@ -7597,7 +7575,7 @@
       "ParamType": "composite",
       "ValueType": "",
       "Expression": "Ingredient.substance.strength.presentation.ofType(Ratio)",
-      "Reason": "parameter type not implemented yet"
+      "Reason": "composite component 1: definition not found: http://hl7.org/fhir/SearchParameter/Ingredient-numerator"
     }
   ]
 }

@@ -12,6 +12,7 @@ import (
 	"io"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/gofhir/searchindex"
@@ -24,6 +25,7 @@ var data embed.FS
 type Set struct {
 	version  string
 	packages []string
+	all      []searchindex.SearchParameter
 	byURL    map[string]searchindex.SearchParameter
 	byBase   map[string][]searchindex.SearchParameter
 	arrays   map[string]map[string]bool
@@ -92,6 +94,7 @@ func fromData(d *Data) (*Set, error) {
 		arrays:   make(map[string]map[string]bool, len(d.ArrayPaths)),
 		bases:    d.BaseTypes,
 		bindings: d.BindingSystems,
+		all:      d.SearchParameters,
 	}
 	for _, sp := range d.SearchParameters {
 		s.byURL[sp.URL] = sp
@@ -149,10 +152,20 @@ func (s *Set) baseChain(resourceType string) []string {
 	}
 }
 
-// SearchParameterByURL implementa searchindex.Definitions.
-func (s *Set) SearchParameterByURL(url string) (searchindex.SearchParameter, bool) {
+// AllSearchParameters implementa searchindex.Definitions, en el orden de
+// los packages.
+func (s *Set) AllSearchParameters() []searchindex.SearchParameter { return slices.Clone(s.all) }
+
+// SearchParameterByURL implementa searchindex.Definitions. Un canonical con
+// |version resuelve solo si la versión coincide con SearchParameter.version
+// (references.html#canonical).
+func (s *Set) SearchParameterByURL(canonical string) (searchindex.SearchParameter, bool) {
+	url, version, versioned := strings.Cut(canonical, "|")
 	sp, ok := s.byURL[url]
-	return sp, ok
+	if !ok || (versioned && version != sp.Version) {
+		return searchindex.SearchParameter{}, false
+	}
+	return sp, true
 }
 
 // IsArrayElement implementa searchindex.Definitions.

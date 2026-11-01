@@ -23,16 +23,17 @@ type Warning struct {
 	Value string
 }
 
-// Index son los valores de búsqueda por Code de SearchParameter. Los campos de
-// coordenadas y composites se agregan en sus incrementos (docs/plans).
+// Index son los valores de búsqueda por Code de SearchParameter.
 type Index struct {
-	Tokens     map[string][]Token
-	Strings    map[string][]String
-	URIs       map[string][]string
-	References map[string][]Reference
-	Dates      map[string][]DateRange
-	Numbers    map[string][]Number
-	Quantities map[string][]Quantity
+	Tokens      map[string][]Token
+	Strings     map[string][]String
+	URIs        map[string][]string
+	References  map[string][]Reference
+	Dates       map[string][]DateRange
+	Numbers     map[string][]Number
+	Quantities  map[string][]Quantity
+	Composites  map[string][]Composite
+	Coordinates map[string][]Coordinates
 }
 
 // Token es un valor de un SearchParameter token (R4 search.html §3.1.1.4.10).
@@ -122,6 +123,39 @@ type CanonicalQuantity struct {
 	Value decimal.Decimal
 	Code  string
 	Exact bool // Value es exacto, sin redondeo
+}
+
+// Composite es un valor de un SearchParameter composite (R4 search.html
+// §3.1.1.4.17, R5 §3.2.1.5.16; plan 004): los valores de sus componentes en un
+// mismo elemento de la expresión del composite.
+//
+// Components sigue el orden de SearchParameter.component, que es el de los
+// valores unidos con $ en la búsqueda. Cada componente guarda la lista de sus
+// valores en ese elemento (un CodeableConcept con dos codings da dos), sin
+// producto cartesiano: la búsqueda pide que un valor de cada componente
+// coincida. Ningún componente queda vacío; un elemento sin valor en alguno no
+// tiene entrada.
+type Composite struct {
+	Components [][]Value
+}
+
+// Value es un valor de un componente de un composite: exactamente un campo no
+// es nil, el del tipo del SearchParameter del componente.
+type Value struct {
+	Token     *Token
+	String    *String
+	URI       *string
+	Reference *Reference
+	Date      *DateRange
+	Number    *Number
+	Quantity  *Quantity
+}
+
+// Coordinates es un valor del SearchParameter special near (plan 004, ADR-001):
+// la posición WGS84 de Location.position, con la escala del texto.
+type Coordinates struct {
+	Latitude  decimal.Decimal
+	Longitude decimal.Decimal
 }
 
 // Precision es la precisión con que se escribió una fecha.

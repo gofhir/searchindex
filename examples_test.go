@@ -134,12 +134,18 @@ func digestOf(name string, ix searchindex.Index, code string) []any {
 	for _, q := range ix.Quantities[code] {
 		out = append(out, keyOfQuantity(q))
 	}
+	for _, c := range ix.Composites[code] {
+		out = append(out, keyOfComposite(c))
+	}
+	for _, c := range ix.Coordinates[code] {
+		out = append(out, keyOfCoordinates(c))
+	}
 	return out
 }
 
 func valuesOf(ix searchindex.Index, code string) int {
 	return len(ix.Tokens[code]) + len(ix.Strings[code]) + len(ix.URIs[code]) + len(ix.References[code]) + len(ix.Dates[code]) +
-		len(ix.Numbers[code]) + len(ix.Quantities[code])
+		len(ix.Numbers[code]) + len(ix.Quantities[code]) + len(ix.Composites[code]) + len(ix.Coordinates[code])
 }
 
 // warningKind recorta el detalle variable del motivo (el texto de la
@@ -180,8 +186,10 @@ func TestOfficialExamples(t *testing.T) {
 					}
 				}
 				for _, sp := range defs.SearchParameters(ex.resourceType) {
+					// composite y special también: sus cuentas son el piso de la
+					// relación de composición (plan 004 §7.7, P7-1).
 					switch sp.Type {
-					case "token", "string", "uri", "reference", "date", "number", "quantity":
+					case "token", "string", "uri", "reference", "date", "number", "quantity", "composite", "special":
 					default:
 						continue
 					}
@@ -224,6 +232,20 @@ func TestOfficialExamples(t *testing.T) {
 			checkCoverage(t, v.name, g)
 		})
 	}
+}
+
+// readGolden lee el dorado de los ejemplos de una versión.
+func readGolden(t *testing.T, version string) golden {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", "golden", strings.ToLower(version)+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g golden
+	if err := json.Unmarshal(b, &g); err != nil {
+		t.Fatal(err)
+	}
+	return g
 }
 
 func checkGolden(t *testing.T, version string, g golden) {

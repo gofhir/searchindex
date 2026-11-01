@@ -64,6 +64,10 @@ func quantityKeyOf(q searchindex.Quantity) quantityKey {
 	k := quantityKey{Comparator: q.Comparator, System: q.System, Code: q.Code, Unit: q.Unit, Range: q.Range}
 	if !q.Range {
 		k.Value = exactDecimal(q.Value)
+	} else if p := quantityShapeProblem(&q); p != "" {
+		// Un Range con Value o Comparator viola index.go, y no puede
+		// coincidir con ningún esperado (plan 004 §7.7, P7-6).
+		k.Value = "invalid: " + p
 	}
 	if q.Canonical != nil {
 		k.Canonical = &canonicalKey{Value: q.Canonical.Value.String(), Code: q.Canonical.Code, Exact: q.Canonical.Exact}

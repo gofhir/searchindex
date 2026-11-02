@@ -1,9 +1,9 @@
 package searchindex
 
 // Definitions es lo que la librería necesita saber de la versión FHIR y de
-// las guías de implementación cargadas. server la implementa con un adaptador
-// sobre fhircontext; el subpaquete definitions la implementa desde packages
-// FHIR (R4, R4B, R5).
+// las guías de implementación cargadas. El subpaquete definitions la implementa
+// desde packages FHIR (R4, R4B, R5, embebidos, o LoadPackages en tiempo de
+// ejecución); el núcleo puede aportar otra implementación.
 type Definitions interface {
 	// FHIRVersion es la versión FHIR de las definiciones (p. ej. "4.0.1").
 	FHIRVersion() string

@@ -213,7 +213,7 @@ Revisor Opus, por excepción del usuario: Codex agotó su límite hasta el 04-11
 - **Revisores:** ronda adversarial y ronda 1 con Codex; ronda 2 con un subagente Opus independiente, por excepción del usuario (Codex agotó su límite de uso hasta el 04-11-2026).
 - **Criterio de salida (§5):** cumplido. La fila de `searchindex` en `NUCLEO.md` §7 quedó sin `server`.
 - **Pendientes para el núcleo:**
-  - un `README` con la API, el contrato de `Extract` y un ejemplo;
+  - ~~un `README` con la API, el contrato de `Extract` y un ejemplo~~: hecho el 01-11-2026 (`README.md`, `example_test.go`);
   - publicar el repo para que CI corra `make ci` y los ADR pasen a «Aceptados»;
   - el incremento de reference y token: recurso contenido en otro recurso (R12-2, ADR-002) y el `:text` de R5 sobre `display`;
   - `fhirpkg` reemplaza `LoadPackages` en la tajada 3 (D-1.1b), heredando la cascada y `Overrides()`.

@@ -1,0 +1,132 @@
+# gofhir/searchindex
+
+Librería Go que calcula los valores de búsqueda de cada `SearchParameter` desde un recurso FHIR en JSON. No sabe nada de almacenamiento: devuelve un índice en memoria (tokens, strings, URI, referencias, fechas, números, cantidades, composites y `near`) y quien la use decide cómo guardarlo.
+
+Todo sale de la especificación: los parámetros, la herencia y los tipos se leen de los packages oficiales de FHIR; el código de producción no nombra recursos ni elementos (salvo las excepciones de las ADR).
+
+## Estado
+
+- Tajada 0 de la carta del núcleo cerrada: los nueve tipos de parámetro de búsqueda están implementados. El plan 005 cerró con el benchmark y la revisión de adopción.
+- Versiones FHIR: R4 (4.0.1), R4B (4.3.0) y R5 (5.0.0), con definiciones embebidas. Los tests cubren las tres.
+- Pendientes conocidos (recurso contenido en otro recurso, `:text` de R5 sobre `display`): [`docs/plans/README.md`](docs/plans/README.md).
+- El repo aún no tiene remoto: hasta que CI corra en verde, las ADR siguen «Propuestas».
+
+## Instalación
+
+```sh
+go get github.com/gofhir/searchindex
+```
+
+Necesita Go 1.26 o superior. Dependencias directas: `gofhir/fhirpath`, `gofhir/models`, `gofhir/ucum` y `shopspring/decimal`.
+
+## Uso
+
+Este código es [`example_test.go`](example_test.go); `make check` lo ejecuta y verifica su salida, así que no se desactualiza.
+
+```go
+import (
+	"fmt"
+	"log"
+	"time"
+
+	r4 "github.com/gofhir/models/r4/v2"
+
+	"github.com/gofhir/searchindex"
+	"github.com/gofhir/searchindex/definitions"
+	"github.com/gofhir/searchindex/ucum"
+)
+
+func ExampleExtractor_Extract() {
+	defs, err := definitions.R4()
+	if err != nil {
+		log.Fatal(err)
+	}
+	canon, err := ucum.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	x, err := searchindex.New(searchindex.Config{
+		Definitions: defs,
+		Model:       r4.FHIRPathModel(),
+		Quantities:  canon,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	observation := []byte(`{
+		"resourceType": "Observation",
+		"id": "obs-1",
+		"status": "final",
+		"code": {"coding": [{"system": "http://loinc.org", "code": "2160-0"}]},
+		"subject": {"reference": "Patient/123"},
+		"effectiveDateTime": "2026-03-10",
+		"valueQuantity": {"value": 5, "unit": "mg", "system": "http://unitsofmeasure.org", "code": "mg"}
+	}`)
+
+	// La zona del tenant: las fechas sin zona horaria se leen en ella.
+	loc, err := time.LoadLocation("America/Santiago")
+	if err != nil {
+		log.Fatal(err)
+	}
+	res, err := x.Extract("Observation", observation, loc)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	code := res.Index.Tokens["code"][0]
+	fmt.Println("code:", code.System, code.Code)
+	subject := res.Index.References["subject"][0]
+	fmt.Println("subject:", subject.Kind, subject.Type, subject.ID)
+	date := res.Index.Dates["date"][0]
+	fmt.Println("date:", date.Start.Format(time.RFC3339), date.End.Format(time.RFC3339))
+	q := res.Index.Quantities["value-quantity"][0]
+	fmt.Println("value-quantity:", q.Canonical.Value, q.Canonical.Code)
+	// Una fecha sin hora no lleva zona (datatypes.html#dateTime): su día se lee
+	// en la zona del tenant. Un dato con problemas dejaría aquí su advertencia.
+	for _, w := range res.Warnings {
+		fmt.Println("warning:", w.Param, w.Reason)
+	}
+	// Output:
+	// code: http://loinc.org 2160-0
+	// subject: relative Patient 123
+	// date: 2026-03-10T03:00:00Z 2026-03-11T03:00:00Z
+	// value-quantity: 0.005 g
+}
+```
+
+`Result.Index` agrupa los valores por código del parámetro (`Tokens`, `Strings`, `URIs`, `References`, `Dates`, `Numbers`, `Quantities`, `Composites`, `Coordinates`). Los tipos están en [`index.go`](index.go).
+
+## Contrato de `Extract(resourceType, resource, loc)`
+
+- **Sin I/O.** `resolve()` de FHIRPath no lee el almacenamiento: arma `{"resourceType", "id"}` desde el texto de la referencia, lo justo para que `where(resolve() is Patient)` filtre por tipo. Puede correr dentro de una transacción.
+- **Concurrente.** Un `Extractor` se comparte entre goroutines (`TestExtractIsConcurrent`, con `-race`). Las expresiones compiladas quedan en una caché LRU (`Config.CacheSize`).
+- **Zona del tenant.** `loc` es la zona en que se leen las fechas sin zona horaria. Con `nil` se usa UTC: quien la olvide indexa los días en UTC.
+- **Error, advertencia o `Unsupported`.** `Extract` solo falla si el JSON no es un objeto o si `resourceType` no coincide. Los problemas del dato van a `Result.Warnings`; los de la definición (parámetro o tipo de valor que no se sabe indexar), a `Extractor.Unsupported()`, una vez por par. Nada se descarta en silencio.
+- **`VersionedModel`.** `Config.Model` es obligatorio, tiene que implementar `fhirpath.ElementOrder` y, si implementa `fhirpath.VersionedModel`, ser de la misma versión que las definiciones; `New` lo rechaza si no.
+- **`Quantities` es opcional.** Sin canonicalizador, `Quantity.Canonical` queda en `nil`. El subpaquete [`ucum`](ucum/) da uno exacto sobre `gofhir/ucum`.
+
+## Cargar packages en tiempo de ejecución
+
+Además de `definitions.R4()`, `R4B()` y `R5()`, `definitions.LoadPackages(paths...)` lee packages NPM (`.tgz`): primero el núcleo, que fija la versión, y luego guías de implementación de la misma serie. Si una URL de `SearchParameter` aparece en más de un package, una cascada decide sin depender del orden: los idénticos cuentan como uno; entre los de mayor `status` gana la mayor `version` semver; un empate entre distintos es error. `Set.Overrides()` lista cada definición descartada y qué paso decidió. Los packages oficiales se descargan con `make check-packages`, con su SHA-256 fijado en `scripts/packages.sha256`.
+
+## Qué no hace
+
+- Hashes, combos ni el formato de almacenamiento ([DESIGN](docs/DESIGN.md) §9, decisión 4).
+- Parsear consultas ni comparar valores: eso es del buscador que consuma el índice.
+- Leer recursos referenciados: no hace I/O.
+
+## Referencias de corrección
+
+La referencia es la especificación núcleo: los oráculos de `source_*_test.go` (cada regla cita su sección), los ejemplos oficiales de HL7 en R4, R4B y R5, el dorado por versión y el veredicto del validador oficial de HL7 sobre los recursos generados. No se compara con `server`.
+
+## Comandos
+
+`make check` (el que hay que correr antes de dar algo por terminado), `make check-packages`, `make check-hl7`, `make mutations` y los demás están en la tabla de [`CLAUDE.md`](CLAUDE.md#comandos). El costo de construcción y extracción por versión: [`docs/evidence/2026-11-01-1527-bench.md`](docs/evidence/2026-11-01-1527-bench.md).
+
+## Documentación
+
+- [`docs/DESIGN.md`](docs/DESIGN.md): requisitos, entradas, salida y diferencias deliberadas.
+- [`docs/adr/`](docs/adr/): decisiones (tipos por tipo de parámetro, gramática de referencias, fechas, catálogo del generador, divergencias del validador...).
+- [`docs/plans/`](docs/plans/): un plan por incremento, con su registro; [`README.md`](docs/plans/README.md) es el punto de reanudación.
+- [`docs/revision/2026-11-01-adopcion.md`](docs/revision/2026-11-01-adopcion.md): lo que el núcleo necesita saber para adoptar la librería.

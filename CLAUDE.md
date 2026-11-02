@@ -34,6 +34,7 @@ Este repo se rige por `~/projects/personal/health-platform/workspace/NUCLEO.md`.
 
 | Ruta | Contenido |
 | --- | --- |
+| `README.md` | Uso, contrato de `Extract`, carga de packages y enlaces; su ejemplo es `example_test.go` y lo verifica `make check` |
 | `definitions.go` | Interfaz `Definitions` y tipos `SearchParameter`, `Component` |
 | `definitions/` | `Definitions` desde packages FHIR: embebidas (R4, R4B, R5) y `LoadPackages` en tiempo de ejecución |
 | `cmd/gendefs`, `scripts/` | Generación de los datos embebidos y descarga de packages |

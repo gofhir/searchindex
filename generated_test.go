@@ -1253,3 +1253,14 @@ func oracleZone(zone string) *time.Location {
 	mi, _ := strconv.Atoi(zone[4:6])
 	return time.FixedZone("", sign*(h*3600+mi*60))
 }
+
+// generatedInputs: las instancias de gen como entradas de los oráculos, con
+// su nombre de instancia (único entre tipos).
+func generatedInputs(t testing.TB, dir string, v version) []example {
+	t.Helper()
+	var out []example
+	for _, gi := range generatedInstances(t, dir, v) {
+		out = append(out, example{name: gi.Name, resourceType: gi.resourceType, raw: gi.JSON()})
+	}
+	return out
+}

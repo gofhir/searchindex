@@ -6,6 +6,11 @@ Se actualiza al terminar cada paso (carta `NUCLEO.md` §10). **Leer primero al r
 
 ## Ahora
 
+**Actualizado:** 01-11-2026. **Plan 005 (benchmark y adopción por el núcleo) cerrado, sin commit** ([plan](005-benchmark-adopcion.md) §12). Con él se cierra la tajada 0 de la carta. El diferencial con `server` se retiró: todo se compara con la especificación núcleo. Code review: ronda 1 con Codex (R1-1 a R1-4, corregidos) y ronda 2 con Opus por excepción del usuario (converge; bajos corregidos). Verificación final: `make check`, `make check-packages` y `make check-hl7` en verde; mutaciones, todas detectadas (`docs/evidence/2026-11-01-2130-mutations.md`); evidencia `docs/evidence/2026-11-01-2201.md`; revisión de adopción `docs/revision/2026-11-01-adopcion.md`. **Próximo paso:** el usuario decide el commit del 005 y lo siguiente (pendientes en el plan 005 §12: `README`, publicación y CI, incremento de reference y token; la tajada 1a abre en el repo de `fhirpkg`).
+
+**Actualizado:** 01-11-2026. **Incremento activo: 005, benchmark y adopción por el núcleo** ([plan](005-benchmark-adopcion.md)). El 004 quedó en el commit `22c87e1`, sin push. Pasos 2 y 3 hechos: el plan (sin comparaciones con `server`, decisión del usuario), con cinco piezas (benchmarks, concurrencia de `Extract`, contrato de `LoadPackages`, guardián de la regla 5 y revisión de adopción). La ronda adversarial dejó P-1 a P-6, todos verificados (§8). **Próximo paso:** aprobación del usuario.
+
+
 **Actualizado:** 01-11-2026. **Plan 004 (`composite` y `special`) cerrado, sin commit** (plan 004 §8.14). Tras la ronda 12 el usuario decidió cerrar. R12-1 (el oráculo no admitía segmentos vacíos en la base de una referencia absoluta) se corrigió con la mutación S19; R12-2 (recurso contenido en otro recurso) queda documentado en `TestSpecContainedInAnotherResourceIsUnknown`. Verificación final: `make check` y `make check-packages` en verde (`docs/evidence/2026-11-01-1419.md`); `make mutations` completo, las 356 detectadas (`docs/evidence/2026-11-01-1332-mutations.md`).
 
 - **Siguiente incremento según la carta:** el 005, benchmark y adopción por el núcleo.

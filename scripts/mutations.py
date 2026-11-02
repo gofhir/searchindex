@@ -193,13 +193,6 @@ muts = {
  "W2-urn-type-not-resource": [("internal/gen/build.go", '		r[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, true)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)', '		if b.edge == EdgeReferenceURNType {\n\t\t\ttarget = "http://example.org/gen/" + pathHash(loc)\n\t\t}\n\t\tr[keyType] = target\n\t\tb.leaf(loc+"."+keyType, typeURI, target, b.edge != EdgeReferenceURNType)\n\t\tb.leaf(loc+"."+keyReference, typeString, ref, false)')],
  "W3-singleton-path-adds-entry": [("extractor.go", '		res.warn(sp, "evaluation error: "+err.Error())\n\t\treturn', '		res.warn(sp, "evaluation error: "+err.Error())\n\t\tres.Index.addToken(sp.Code, Token{Code: "x"})\n\t\treturn')],
  "W4-edgeat-parent": [("internal/gen/build.go", '		defer func() { b.edge, b.edgeAt = "", "" }()\n\t\tb.edgeAt = loc\n\t\tb.edgeIndex++', '		defer func() { b.edge, b.edgeAt = "", "" }()\n\t\tb.edgeAt = loc[:strings.LastIndex(loc, ".")]\n\t\tb.edgeIndex++')],
- 'F3-inventory-not-checked': [('diff_server_input_test.go', '\treturn dump, append(problems, inventoryProblems(inputs, dump)...)', '\treturn dump, problems')],
- 'F4-manifest-ignored': [('diff_server_input_test.go', '\tproblems := manifestProblems(m, inputSHA, len(inputs), dumperSHA)', '\tvar problems []string\n\t_ = m')],
- 'F60-diff-golden-ignored': [('diff_server_test.go', '\tif string(raw) == string(b) {\n\t\treturn nil\n\t}\n', '\tif true {\n\t\treturn nil\n\t}\n')],
- 'F61-diff-own-values-ignored': [('diff_server_test.go', '\tfor _, k := range onlyOwn {\n\t\td.add(sp.Type, dirOnlyOwn,', '\tfor _, k := range onlyOwn[:0] {\n\t\td.add(sp.Type, dirOnlyOwn,')],
- 'F62-diff-server-error-compared': [('diff_server_test.go', '\tif o.Raw[sp.Code].Error != "" {', '\tif false {')],
- 'F63-diff-hash-unsorted': [('diff_server_test.go', '\t\tsort.Strings(lines)\n', '')],
- 'F64-diff-token-key-ignores-system': [('diff_server_test.go', '\t\t\tout = append(out, x.System+"|"+x.Code)', '\t\t\tout = append(out, "|"+x.Code)')],
  'F7-identifier-type-text-reverted': [('adr001.go', 'if !hasSystem && !hasValue && tok.Text == "" {', 'if !hasSystem && !hasValue {')],
  'F9-urn-type-not-from-reference-type': [('source_rules_test.go', '\t\tif cand == r {', '\t\tif cand.URL == r.URL && cand.Kind == r.Kind && cand.ID == r.ID && cand.Version == r.Version && cand.IdentifierSystem == r.IdentifierSystem && cand.IdentifierValue == r.IdentifierValue {')],
  'F14-token-text-not-associated': [('source_rules_test.go', '\tif t.Display != str(o.obj, "display") || t.Text != tokenText(o) {', '\tif t.Display != str(o.obj, "display") {')],
@@ -387,10 +380,45 @@ muts = {
  'S17-oracle-requires-token-from-reference-part': [('source_rules_test.go', '\tif o.key == "reference" {\n\t\treturn false // el reference de un CodeableReference no da token\n\t}\n', '')],
  'S18-oracle-accepts-token-from-reference-part': [('source_rules_test.go', '\tif o.key == "reference" {\n\t\t// El reference de un CodeableReference no es un token: solo su\n\t\t// concept lo es (§3.1.1.4.10 y §3.1.1.4.12).\n\t\treturn false\n\t}\n', '')],
  'S19-oracle-requires-nonempty-base-segments': [('source_rules_test.go', '(?:/[^/?#]*)*/)?([A-Z]', '(?:/[^/?#]+)*/)?([A-Z]')],
+ # Plan 005: concurrencia de Extract (se detectan con -race, RACE_ORACLES), contrato de LoadPackages y guardián de la regla 5.
+ 'A1-unsupported-write-without-lock': [('extractor.go', '\tx.mu.Lock()\n\tdefer x.mu.Unlock()\n\tif _, seen := x.unsupported[k]; !seen {', '\tif _, seen := x.unsupported[k]; !seen {')],
+ 'A2-unsupported-read-without-lock': [('extractor.go', '\tx.mu.Lock()\n\tout := make([]Unsupported, 0, len(x.unsupported))\n\tfor _, u := range x.unsupported {\n\t\tout = append(out, u)\n\t}\n\tx.mu.Unlock()', '\tout := make([]Unsupported, 0, len(x.unsupported))\n\tfor _, u := range x.unsupported {\n\t\tout = append(out, u)\n\t}')],
+ 'A3-extract-writes-shared-zone': [('extractor.go', 'type unsupportedKey struct{ url, valueType string }', 'var lastZone *time.Location\n\ntype unsupportedKey struct{ url, valueType string }'),
+   ('extractor.go', '	if !json.Valid(resource) {', '	lastZone = loc\n	if !json.Valid(resource) {')],
+ 'A4-resolver-counts-calls': [('extractor.go', 'type resolver struct{ isResource func(string) bool }', 'type resolver struct {\n\tisResource func(string) bool\n\tcalls      int\n}'),
+   ('extractor.go', '	ref := ParseReference(reference, r.isResource)\n	if ref.Type == "" {', '	r.calls++\n	ref := ParseReference(reference, r.isResource)\n	if ref.Type == "" {')],
+ 'A5-canonicalizer-counts-calls': [('ucum/ucum.go', 'type Canonicalizer struct {\n\tsvc ucum.ExactService\n}', 'type Canonicalizer struct {\n\tsvc   ucum.ExactService\n\tcalls int\n}'),
+   ('ucum/ucum.go', '	if code == "" {\n		return ucum.RatPair{}, false\n	}\n	p, err := c.svc.CanonicalRat', '	c.calls++\n	if code == "" {\n		return ucum.RatPair{}, false\n	}\n	p, err := c.svc.CanonicalRat')],
+ 'L1-packages-version-unchecked': [('definitions/packages.go', '		} else if err := core.accepts(m); err != nil {', '		} else if err := core.accepts(m); err != nil && false {')],
+ 'L2-package-without-fhirversions-accepted': [('definitions/packages.go', '	return fmt.Errorf("%s does not declare fhirVersions and is not of the family of the core %s", o.id(), m.id())', '	return nil')],
+ 'L3-duplicate-keeps-first': [('definitions/packages.go', 'return win.rep, overrides, nil', 'return groups[0].rep, overrides, nil')],
+ 'L4-duplicate-keeps-last': [('definitions/packages.go', 'return win.rep, overrides, nil', 'return groups[len(groups)-1].rep, overrides, nil')],
+ 'L5-status-order-reversed': [('definitions/packages.go', '\t\tif statusRank(g.rep.status) == maxRank {\n\t\t\ttop = append', '\t\tif statusRank(g.rep.status) != maxRank {\n\t\t\ttop = append')],
+ 'L6-release-below-prerelease': [('definitions/packages.go', '	case pa == "":\n		return 1, true', '	case pa == "":\n		return -1, true')],
+ 'L7-tie-picks-silently': [('definitions/packages.go', '\tif same {', '\tif same && false {'), ('definitions/packages.go', '; c == 0 {\n\t\t\t\treturn candidate{}', '; c == 0 && false {\n\t\t\t\treturn candidate{}')],
+ 'L8-identical-ignores-status': [('definitions/packages.go', 'if g.rep.status == c.status && reflect.DeepEqual', 'if reflect.DeepEqual')],
+ 'L9-overrides-not-listed': [('definitions/packages.go', 'd.Overrides = append(d.Overrides, overrides...)', '_ = overrides')],
+ 'L10-core-without-fhirversions-has-no-version': [('definitions/packages.go', '	case m.isCore():\n		return m.version', '	case m.isCore():\n		return ""')],
+ 'L11-series-compares-full-version': [('definitions/packages.go', '	return parts[0] + "." + parts[1]', '	return v')],
+ 'L12-semver-compared-as-text': [('definitions/packages.go', '\tif c := cmp.Compare(len(a), len(b)); c != 0 {\n\t\treturn c\n\t}\n\treturn strings.Compare(a, b)', '\treturn strings.Compare(a, b)')],
+ 'L13-non-semver-versions-compared': [('definitions/packages.go', '	if ma == nil || mb == nil {\n		return 0, false\n	}', '	if ma == nil || mb == nil {\n		return strings.Compare(a, b), true\n	}')],
+ 'L14-tie-checked-pairwise-in-read-order': [('definitions/packages.go', '\tmaxRank := 0\n', '\tif len(groups) > 1 && groups[0].rep.status == groups[1].rep.status && groups[0].rep.sp.Version == groups[1].rep.sp.Version {\n\t\treturn candidate{}, nil, fmt.Errorf("pairwise tie %s", url)\n\t}\n\tmaxRank := 0\n')],
+ 'L15-semver-accepts-leading-zeros': [('definitions/packages.go', 'semverNum = `0|[1-9][0-9]*`', 'semverNum = `[0-9]+`'), ('definitions/packages.go', 'semverPre = `(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)`', 'semverPre = `(?:[0-9A-Za-z-]+)`')],
+ 'L16-semver-compares-truncated-uint64': [('definitions/packages.go', '\tif c := cmp.Compare(len(a), len(b)); c != 0 {\n\t\treturn c\n\t}\n\treturn strings.Compare(a, b)', '\tx, _ := strconv.ParseUint(a, 10, 64)\n\ty, _ := strconv.ParseUint(b, 10, 64)\n\treturn cmp.Compare(x, y)'), ('definitions/packages.go', '\t"sort"\n', '\t"sort"\n\t"strconv"\n')],
+ 'L17-identical-representative-by-lowest-id': [('definitions/packages.go', '\t\tif cands[i].first != cands[j].first {\n\t\t\treturn cands[i].first\n\t\t}\n', '')],
+ 'L18-identical-losers-not-recorded': [('definitions/packages.go', '\t\t\t} else {\n\t\t\t\tdrop(o, step)\n\t\t\t}', '\t\t\t} else {\n\t\t\t\t_ = step\n\t\t\t}')],
+ 'L19-overrides-not-sorted-by-dropped': [('definitions/packages.go', '\t\tif overrides[i].Dropped != overrides[j].Dropped {\n\t\t\treturn overrides[i].Dropped < overrides[j].Dropped\n\t\t}\n', '')],
+ 'J1-fhir-name-outside-adr001-root': [('reference.go', 'import "strings"', 'import "strings"\n\nvar _ = "Patient.birthDate"')],
+ 'J2-fhir-name-outside-adr001-ucum': [('ucum/ucum.go', '// Canonicalizer implementa', 'var _ = "Observation.value"\n\n// Canonicalizer implementa')],
+ 'J3-guard-skips-json-prefixed-literals': [('fhirnames_test.go', '\t\tif !allowed[l.lit] {\n\t\t\tout = append(out, l)', '\t\tif !allowed[l.lit] && !strings.HasPrefix(l.lit, "`json:") {\n\t\t\tout = append(out, l)')],
 }
 
-ORACLES = "TestStringAddressDateShapedElements|TestDatePrecisionIntervals|TestDateTimeWithTime|TestInstant|TestDateFormsInvalidForTheirType|TestUnparseableDates|TestDatesInTheCallZone|TestPeriod|TestTiming|TestDateOnStringIsUnsupported|TestDateOnAgeIsUnsupported|TestDateMetamorphicEquivalentForms|TestDateMetamorphicZoneShift|TestDateParamTypesCovered|TestNoDateValueDropped|TestDateFormsMatchRegex|TestOracleDate|TestOracleExpectedDate|TestOracleDateReasons|TestNumber|TestQuantity|TestCanonical|TestNonAffineSpecialUnitsHaveNoCanonical|TestBindingSystem|TestBounds|TestCanonicalOfDefinitionsFollowsEssence|TestCanonicalizerIsConcurrent|TestComposite|TestNear|TestSpecialNotImplemented|TestFilterOnce|TestCompositionRelation|TestUnionEquality|TestCompositeOracleSeesSharedNavigation|TestLocationsUnder|TestSearchParameterByCanonical|TestAllSearchParameters|TestUnknownParamTypesAreReported|TestEmbeddedMatchesPackages|TestDateFormSubstitution|TestHL7DateForms|TestLocalDayBounds|TestLocalDaysCoverTheirDate|TestLocalDayBoundsMatchBruteForce|TestZoneBoundsDefect|TestZoneBoundsDefectEdges|TestLocalDaysBounds|TestNextCalendarDay|TestZoneDataDefectIsReported|TestFhirpathInvalidFormsKnownLoss|TestSilentDateDropsSeesIdenticalValues|TestElementTypes|TestSubtypesAndValuelessRows|TestDiffDumpIdentity|TestDiffManifest|TestDiffSourceProblems|TestDiffGolden|TestTokenIdentifier|TestProfiledTypesFollowTheirProfile|TestProfileForVersioned|TestDeriveAttachmentWithoutData|TestTypeSDVersionedProfile|TestNoProfileOnSpecialBuilders|TestAttachmentDigest|TestAttachmentSizeAndHashFromData|TestNoProfileOrAttachmentErrors|TestContainedOnlyWhereDefined|TestExcludeOfAPartialValueSet|TestBindingVersionFallbackIsRecorded|TestUnsourcedRecoversEveryCodedChoice|TestExcludeOfAnotherVersionIsNoCycle|TestFallbackOfANonWinningVersionIsRecorded|TestTypeOf|TestTypeOfMatchesGeneratedLeaves|TestCachePathFollowsAMovedCheckout|TestReadVerdictsAcceptsExplainedNoVerdict|TestPolicyHashSeesExceptionFlag|TestRepeatedCodeHasNoDisplay|TestForbiddenRulesJudgeLocations|TestMandatoryChildrenWritten|TestContainedHaveTheirMandatoryElements|TestListsDoNotRepeatCodes|TestNoObjectOnlyWithID|TestNarrativeHasDiv|TestContactPointEdgeUseFromBinding|TestResourceIDHasTheIDGrammar|TestCanonicalsUseThePlaceholderBase|TestCodingVersionOnlyOnFillers|TestUnsourcedOnlyOptionalRequired|TestUnsourcedElementsOnlyInTheirVariant|TestUnsourcedVariantAddsSomething|TestUnresolvedBindingsGolden|TestWholeSystemOfUnloadedCodeSystem|TestLanguageAndMimeTypeFromEnumeratedCodes|TestNotWholeSystem|TestOracleAmbiguousValue|TestDisplayFromConcept|TestDisplayNodesMatchTheirConcept|TestLoadPrecedence|TestTerminologyDefinesNoTypes|TestVersionedIncludeFallsBack|TestExpansionWithinOfficialExpansion|TestExcludeIsApplied|TestIncludeIntersectsItsValueSets|TestIncludeOfValueSetsOnlyIntersects|TestGenPackagesArePinned|TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm|TestJudgeFixture|TestLoadDivergencesRejects|TestForVersion|TestIdentity|TestParseCoreManifest|TestCoreOfOfficialPackages|TestReadIsStrict|TestReadKeepsRawLocation|TestVerdictsRoundTrip|TestReadVerdictsRejects|TestParsePinnedPackages|TestEnvHash|TestBuildHome|TestCheckSummary|TestStale|TestLines|TestParseLog|TestHL7Verdicts|TestPolicyHash|TestCache|TestRunner|TestSourceCompleteness|TestSourceValues|TestSpec|TestReview|TestDiffCompareValues|TestDiffTallyHashIsOrdered"
+ORACLES = "TestStringAddressDateShapedElements|TestDatePrecisionIntervals|TestDateTimeWithTime|TestInstant|TestDateFormsInvalidForTheirType|TestUnparseableDates|TestDatesInTheCallZone|TestPeriod|TestLoadPackagesVersionSynthetic|TestLoadPackagesDuplicateURL|TestLoadPackagesOrderIndependent|TestLoadPackagesIdenticalKeepsCore|TestCompareSemver|TestStringLiteralsGuard|TestLoadPackagesRealSets|TestFHIRNamesOnlyInADR001|TestTiming|TestDateOnStringIsUnsupported|TestDateOnAgeIsUnsupported|TestDateMetamorphicEquivalentForms|TestDateMetamorphicZoneShift|TestDateParamTypesCovered|TestNoDateValueDropped|TestDateFormsMatchRegex|TestOracleDate|TestOracleExpectedDate|TestOracleDateReasons|TestNumber|TestQuantity|TestCanonical|TestNonAffineSpecialUnitsHaveNoCanonical|TestBindingSystem|TestBounds|TestCanonicalOfDefinitionsFollowsEssence|TestCanonicalizerIsConcurrent|TestComposite|TestNear|TestSpecialNotImplemented|TestFilterOnce|TestCompositionRelation|TestUnionEquality|TestCompositeOracleSeesSharedNavigation|TestLocationsUnder|TestSearchParameterByCanonical|TestAllSearchParameters|TestUnknownParamTypesAreReported|TestEmbeddedMatchesPackages|TestDateFormSubstitution|TestHL7DateForms|TestLocalDayBounds|TestLocalDaysCoverTheirDate|TestLocalDayBoundsMatchBruteForce|TestZoneBoundsDefect|TestZoneBoundsDefectEdges|TestLocalDaysBounds|TestNextCalendarDay|TestZoneDataDefectIsReported|TestFhirpathInvalidFormsKnownLoss|TestSilentDateDropsSeesIdenticalValues|TestElementTypes|TestSubtypesAndValuelessRows|TestTokenIdentifier|TestProfiledTypesFollowTheirProfile|TestProfileForVersioned|TestDeriveAttachmentWithoutData|TestTypeSDVersionedProfile|TestNoProfileOnSpecialBuilders|TestAttachmentDigest|TestAttachmentSizeAndHashFromData|TestNoProfileOrAttachmentErrors|TestContainedOnlyWhereDefined|TestExcludeOfAPartialValueSet|TestBindingVersionFallbackIsRecorded|TestUnsourcedRecoversEveryCodedChoice|TestExcludeOfAnotherVersionIsNoCycle|TestFallbackOfANonWinningVersionIsRecorded|TestTypeOf|TestTypeOfMatchesGeneratedLeaves|TestCachePathFollowsAMovedCheckout|TestReadVerdictsAcceptsExplainedNoVerdict|TestPolicyHashSeesExceptionFlag|TestRepeatedCodeHasNoDisplay|TestForbiddenRulesJudgeLocations|TestMandatoryChildrenWritten|TestContainedHaveTheirMandatoryElements|TestListsDoNotRepeatCodes|TestNoObjectOnlyWithID|TestNarrativeHasDiv|TestContactPointEdgeUseFromBinding|TestResourceIDHasTheIDGrammar|TestCanonicalsUseThePlaceholderBase|TestCodingVersionOnlyOnFillers|TestUnsourcedOnlyOptionalRequired|TestUnsourcedElementsOnlyInTheirVariant|TestUnsourcedVariantAddsSomething|TestUnresolvedBindingsGolden|TestWholeSystemOfUnloadedCodeSystem|TestLanguageAndMimeTypeFromEnumeratedCodes|TestNotWholeSystem|TestOracleAmbiguousValue|TestDisplayFromConcept|TestDisplayNodesMatchTheirConcept|TestLoadPrecedence|TestTerminologyDefinesNoTypes|TestVersionedIncludeFallsBack|TestExpansionWithinOfficialExpansion|TestExcludeIsApplied|TestIncludeIntersectsItsValueSets|TestIncludeOfValueSetsOnlyIntersects|TestGenPackagesArePinned|TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm|TestJudgeFixture|TestLoadDivergencesRejects|TestForVersion|TestIdentity|TestParseCoreManifest|TestCoreOfOfficialPackages|TestReadIsStrict|TestReadKeepsRawLocation|TestVerdictsRoundTrip|TestReadVerdictsRejects|TestParsePinnedPackages|TestEnvHash|TestBuildHome|TestCheckSummary|TestStale|TestLines|TestParseLog|TestHL7Verdicts|TestPolicyHash|TestCache|TestRunner|TestSourceCompleteness|TestSourceValues|TestSpec|TestReview"
 
+
+# Los oráculos de concurrencia: solo un detector de carreras (-race) los hace
+# fallar, así que corren aparte, con -race y sin packages (plan 005, §3.3).
+RACE_ORACLES = "TestExtractIsConcurrent"
 
 MODULE = "github.com/gofhir/searchindex"
 CACHE = os.path.join(R, ".cache", "mutations.json")
@@ -464,7 +492,7 @@ def mutation_key(pairs, run_pkgs, deps_of, pkg_hash, common):
     oráculos, el ambiente (common) y los paquetes del módulo que compilan los
     tests que corre."""
     mods = sorted({d for p in run_pkgs for d in deps_of.get(p, {p})})
-    return sha(json.dumps(pairs), ORACLES, common, *(m + ":" + pkg_hash.get(m, "") for m in mods))
+    return sha(json.dumps(pairs), ORACLES, RACE_ORACLES, common, *(m + ":" + pkg_hash.get(m, "") for m in mods))
 
 
 def load_cache():
@@ -537,7 +565,7 @@ def main():
     # compila paquetes nuevos y la caché del usuario crecía unos 17 MB por
     # mutación (medido en el 001d).
     env = dict(os.environ, SEARCHINDEX_PACKAGES=os.path.join(R, ".cache/packages"), GOCACHE=os.path.join(tmp, "gocache"))
-    rows, undetected = [], []
+    rows, undetected, infra_errors = [], [], []
     # Línea base: sin mutar, los oráculos corren y pasan; si no, todo FAIL
     # contaría como detección (ronda 2 del review del 001b-2).
     base = subprocess.run(["go", "test", "-tags", "hl7", "-count=1", "-v", "-run", ORACLES, ".", "./datebounds", "./definitions", "./internal/gen", "./internal/hl7", "./ucum"], cwd=R,
@@ -545,6 +573,10 @@ def main():
     lines = base.stdout.splitlines()
     if base.returncode != 0 or not any(l.startswith("--- PASS") for l in lines) or any(l.startswith("--- SKIP") for l in lines):
         sys.exit("baseline: the oracles do not run and pass without mutations:\n" + base.stdout[-2000:] + base.stderr[-2000:])
+    race = subprocess.run(["go", "test", "-race", "-count=1", "-v", "-run", "^(" + RACE_ORACLES + ")$", "."], cwd=R, capture_output=True, text=True,
+                          env={k: v for k, v in env.items() if k != "SEARCHINDEX_PACKAGES"})
+    if race.returncode != 0 or "--- PASS" not in race.stdout:
+        sys.exit("baseline: the race oracles do not pass without mutations:\n" + race.stdout[-2000:] + race.stderr[-2000:])
     deps_of = {}
     unit_deps, oracle_deps = test_dependents([], deps_of), test_dependents(["-tags", "hl7"], deps_of)
     oracle_pkgs = [MODULE, MODULE + "/datebounds", MODULE + "/definitions", MODULE + "/internal/gen", MODULE + "/internal/hl7", MODULE + "/ucum"]
@@ -570,6 +602,27 @@ def main():
         ran = any(l.startswith(("--- PASS", "--- FAIL")) for l in out.splitlines())
         return [] if not ran else [l.split()[2] for l in out.splitlines() if l.startswith("--- FAIL") and "/" not in l.split()[2]]
 
+    def race_run(repo):
+        """Corre los oráculos de concurrencia con -race, sin packages (como
+        make check). Devuelve (los que fallaron, error de infraestructura)."""
+        unit_env = {k: v for k, v in env.items() if k != "SEARCHINDEX_PACKAGES"}
+        proc = subprocess.run(["go", "test", "-race", "-count=1", "-failfast", "-v", "-run", "^(" + RACE_ORACLES + ")$", "."], cwd=repo,
+                              capture_output=True, text=True, env=unit_env)
+        lines = proc.stdout.splitlines()
+        failed_tests = [l.split()[2] for l in lines if l.startswith("--- FAIL") and "/" not in l.split()[2]]
+        if proc.returncode == 0 or failed_tests:
+            return failed_tests, ""
+        # Una salida distinta de cero sin --- FAIL solo es una detección con
+        # evidencia de concurrencia: el detector de carreras o un fatal del
+        # runtime sobre un map (lecturas y escrituras). Cualquier otra cosa
+        # (un hilo que no se crea, un timeout, un pánico ajeno) es un fallo de
+        # infraestructura, no una detección (ronda 1 del review del 005, R1-4).
+        out = proc.stdout + proc.stderr
+        if "WARNING: DATA RACE" in out or "fatal error: concurrent map" in out:
+            return [RACE_ORACLES], ""
+        why = " ".join(out.strip().splitlines()[-2:])[:200].replace("|", "/")
+        return [], f"exit {proc.returncode}: {why}"
+
     def run(name, pairs, repo):
         """Aplica una mutación en una copia del repo y la juzga: (fila, detectada)."""
         shutil.rmtree(repo, ignore_errors=True)
@@ -594,9 +647,19 @@ def main():
         # detectaron la última vez (y siguen en ORACLES); si ninguno falla, todos.
         # Así «sin detectar» sigue exigiendo que pasen todos los oráculos.
         first = [t for t in hints.get(name, []) if re.search(ORACLES, t)]
-        oracles = oracle_run("^(" + "|".join(first) + ")$", pairs, repo) if first else []
+        oracles = []
+        infra = ""
+        if re.search(RACE_ORACLES, " ".join(hints.get(name, []))):
+            oracles, infra = race_run(repo)
+        if not oracles and first:
+            oracles = oracle_run("^(" + "|".join(first) + ")$", pairs, repo)
         if not oracles:
             oracles = oracle_run(ORACLES, pairs, repo)
+        if not oracles and not infra:
+            oracles, infra = race_run(repo)
+        if infra and not oracles:
+            print(f"{name}: infrastructure error: {infra}", flush=True)
+            return (name, str(len(unit)), f"**INFRASTRUCTURE ERROR** (not a detection; rerun): {infra}", ""), False
         print(f"{name}: unit tests failing {len(unit)}; oracles failing {oracles}", flush=True)
         return (name, str(len(unit)), ", ".join(oracles) or "**none**", ""), bool(oracles)
 
@@ -631,7 +694,7 @@ def main():
         for row, detected, key in pool.map(job, todo):
             rows.append(row)
             if not detected:
-                undetected.append(row[0])
+                (infra_errors if "INFRASTRUCTURE ERROR" in row[2] else undetected).append(row[0])
                 entries.pop(row[0], None)
             elif row[3]:
                 reused += 1
@@ -653,9 +716,15 @@ def main():
         f.write("| Mutation | Unit tests failing | Oracles failing (no golden) | Run |\n| --- | --- | --- | --- |\n")
         for name, unit, oracles, how in rows:
             f.write(f"| {name} | {unit} | {oracles} | {how or 'now'} |\n")
-        f.write("\n" + (f"**Undetected:** {', '.join(undetected)}\n" if undetected else "All mutations detected by an oracle.\n"))
+        f.write("\n")
+        if infra_errors:
+            f.write(f"**Infrastructure errors** (not a detection; rerun): {', '.join(infra_errors)}\n\n")
+        if undetected:
+            f.write(f"**Undetected:** {', '.join(undetected)}\n")
+        elif not infra_errors:
+            f.write("All mutations detected by an oracle.\n")
     print(path)
-    sys.exit(1 if undetected else 0)
+    sys.exit(1 if undetected or infra_errors else 0)
 
 
 if __name__ == "__main__":

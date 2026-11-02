@@ -27,4 +27,4 @@ Los subtipos (`url` → `uri`, `code` → `string`) se reconocen con el modelo (
 - `composite_special_test.go` (`near`) y `composite_*_test.go` (composites), con `TestSourceValues` para las coordenadas.
 - `normalize_test.go` y `FuzzNormalizeString`.
 - `make check-packages` (`TestOfficialExamples*`): dorado, cobertura y metamórficos sobre los ejemplos oficiales.
-- `source_completeness_test.go` (`TestSourceCompleteness`): cada fuente que la especificación indexa tiene su valor, y cada valor sale de una fuente válida (plan 004 §8). `make check-server-diff` cuenta las diferencias con `server`, solo como información.
+- `source_completeness_test.go` (`TestSourceCompleteness`): cada fuente que la especificación indexa tiene su valor, y cada valor sale de una fuente válida (plan 004 §8). 

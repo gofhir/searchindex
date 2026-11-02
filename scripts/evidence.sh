@@ -2,9 +2,7 @@
 # Genera docs/evidence/<fecha>-<hora>.md con el commit, el estado del árbol,
 # cada comando de validación con su código de salida y las líneas de resumen de
 # su salida (las que los tests registran con t.Logf). Si algún comando falla,
-# el reporte lo dice y el script termina con error. La diferencial contra
-# server se incluye si existe la copia local de go-fhir-server (SERVER_REPO);
-# si no, el reporte dice que se omitió.
+# el reporte lo dice y el script termina con error.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"
@@ -13,7 +11,6 @@ stamp=$(date +%Y-%m-%d-%H%M)
 out=docs/evidence/$stamp.md
 mkdir -p docs/evidence
 pk=$here/.cache/packages
-server=${SERVER_REPO:-$here/../go-fhir-server}
 failed=0
 dirty=$(git status --porcelain)
 
@@ -72,12 +69,6 @@ run "official examples, generated resources and dates (make check-packages)" "SE
 run "generator" "SEARCHINDEX_PACKAGES=$pk go test -count=1 -v ./internal/gen/"
 run "HL7 verdicts (make check-hl7)" "SEARCHINDEX_PACKAGES=$pk go test -count=1 -v ./internal/hl7/ ./internal/verdict/ && SEARCHINDEX_PACKAGES=$pk go test -tags hl7 -count=1 -run 'TestHL7Verdicts|TestHL7DateForms' -v ."
 run "HL7 causes (make hl7-causes)" "SEARCHINDEX_PACKAGES=$pk go test -tags hl7 -count=1 -run 'TestHL7Causes|TestForbiddenRulesJudgeLocations|TestNoProfileOrAttachmentErrors' -v ."
-if [[ -d $server ]]; then
-  run "make check-server-diff" "SERVER_REPO=$server scripts/server-diff.sh"
-else
-  printf '## make check-server-diff\n\nSkipped: no go-fhir-server copy at %s.\n\n' "$server" >>"$out"
-fi
-
 if [[ $failed -ne 0 ]]; then
   echo "**At least one command failed.**" >>"$out"
   echo "$out: at least one command failed" >&2

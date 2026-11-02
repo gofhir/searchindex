@@ -76,6 +76,8 @@ func (e *Extractor) Extract(resourceType string, resource []byte, loc *time.Loca
 - El modelo es obligatorio (R3). También activa las reglas de R5 en `fhirpath`: `as` sobre colecciones da error de singleton.
 - El `resolve()` de las expresiones (`where(resolve() is Patient)`) usa un resolvedor sintético que arma `{"resourceType", "id"}` desde la referencia, con JSON bien escapado (hoy se concatena sin escapar).
 
+**Contrato de `definitions.LoadPackages` (plan 005, pieza D).** El primer package es el núcleo y fija la versión FHIR; cada uno de los demás es de la misma serie (mayor.menor) o es error, y uno sin `fhirVersions` solo se acepta si es de la familia del núcleo. Una URL de SearchParameter repetida entre packages se decide con una cascada, nunca en silencio: contenido idéntico, se conserva uno; si no, gana el mayor `status` (`active`, `draft`, el resto); si empata, la mayor `version`, si las dos son semver; si empata también, o las versiones difieren sin ser semver, es error. `Set.Overrides()` lista cada decisión (URL, package que queda, descartado y paso). Es la cascada de `LINEAMIENTOS.md` §4.2 sin el publicador ni `lastUpdated`; la regla «un IG no pisa un parámetro del núcleo» y el guardado de todas las versiones quedan para `fhirpkg` (D-1.1b). Diferencia deliberada: `internal/gen` (solo tests, terminología) conserva «gana el último» para ValueSet y CodeSystem (plan 001d §2.1), con sus reemplazos visibles en `Overrides`.
+
 ## 4. Salida
 
 **La API vigente es la del código** (`index.go`, `extractor.go`). Este bloque es el boceto del diseño; el incremento 001 lo ajustó así:
@@ -199,9 +201,9 @@ type Coordinates struct{ Latitude, Longitude decimal.Decimal } // near, con la e
 
 ## 7. Diferencias deliberadas con el Extractor actual
 
-Comportamientos de hoy que la librería **corrige**. Cada uno se documenta en la prueba diferencial como diferencia intencional, citando la especificación. Como `server` no tiene instalaciones, el cambio solo exige reindexar en desarrollo.
+Comportamientos de hoy que la librería **corrige**. Cada uno se documenta aquí como diferencia deliberada, citando la especificación y con un test propio. Como `server` no tiene instalaciones, el cambio solo exige reindexar en desarrollo.
 
-**Qué hace el diferencial (plan 001f; reformulado en el plan 004 §8).** Es informativo: `server` no es la referencia de corrección de esta librería. La referencia son los oráculos que salen de la especificación (`TestSourceCompleteness` para token, string, uri y reference; `TestSourceValues` para date, number, quantity y special; los oráculos de composites y de la forma canónica) y los ejemplos oficiales. `make check-server-diff` compara los valores de los dos Extractores por recurso y parámetro, con una clave de los campos que los dos guardan, y cuenta las diferencias por versión, fuente, tipo de parámetro y dirección (solo en `server`, solo en searchindex). `testdata/server-diff.json` guarda esas cuentas con el SHA-256 de las diferencias ordenadas. Una diferencia sin explicar no falla; falla un dorado que cambia (se regenera con `SEARCHINDEX_UPDATE_DIFF_GOLDEN=1` y el diff se revisa) o una entrada inválida (manifiesto, identidad del volcado). El clasificador anterior, que explicaba cada diferencia con una clase y evidencia, se eliminó: no convergía (rondas 3 a 9 del plan 004) y en todo el proyecto encontró un solo bug propio. Lo que sabía de `server` queda aquí como prosa.
+**Estado de la comparación con `server` (plan 005, pieza G).** Ya no hay prueba diferencial: `server` está congelado y el destino de la librería es el núcleo, así que todo se compara con la especificación. La referencia de corrección son los oráculos del repo (`TestSourceCompleteness` para token, string, uri y reference; `TestSourceValues` para date, number, quantity y special; los de composites y de la forma canónica) y los ejemplos oficiales. La lectura de `server` (§5) queda como revisión previa: tomar, mejorar o descartar. El diferencial (plan 001f, reformulado en el plan 004 §8, retirado en el 005) llegó a contar las diferencias por versión, fuente y tipo; su clasificador no convergió (rondas 3 a 9 del plan 004) y en todo el proyecto encontró un solo bug propio. Lo que sabía de `server` queda en esta sección como prosa y en el historial de `docs/plans` y `docs/evidence`.
 
 | Hoy | Librería | Motivo |
 | --- | --- | --- |
@@ -235,7 +237,7 @@ Comportamientos de hoy que la librería **corrige**. Cada uno se documenta en la
 | Period invertido por menos del ancho (`10:30:00.500` a `10:30:00`): no produce nada | El intervalo `[10:30:00.500, 10:30:01)` (plan 002b, clase C5) | Spec R4 §3.1.1.4.7: cada límite vale el intervalo de su precisión; expandidos, el Period no está invertido |
 | Period con un límite sin zona y el otro con offset: el límite sin zona se lee en UTC | En el offset del otro límite (plan 002b, clase C6; ADR-008) | El offset escrito es la mejor evidencia de la zona del dato |
 
-**Otras diferencias conocidas con `server`** (las clases del diferencial anterior que no son una fila de la tabla). Cada una se veía en el diferencial como un grupo de `only-server` o `only-searchindex`.
+**Otras diferencias conocidas con `server`** (las clases del diferencial retirado que no son una fila de la tabla).
 
 - **`server` pierde valores que su `fhirpath` devuelve.** Cuando la expresión es una unión (`a | b`), el `Extractor` no escribe filas de algunos resultados (fechas, number, quantity y los elementos string de un HumanName o Address), y escribe otros más veces de las que `fhirpath` los devuelve. Es un defecto del `Extractor`, no de la expresión: searchindex indexa cada resultado una vez (plan 004 §7.12).
 - **`fhirpath` de `server` evalúa sin modelo.** Sin modelo, un valor de fecha llega tipado como `Date` y el `Extractor` lo descarta. Con el modelo de la versión (§5), el tipo es el correcto.
@@ -245,7 +247,7 @@ Comportamientos de hoy que la librería **corrige**. Cada uno se documenta en la
 - **Range con límites en unidades distintas.** No hay unidad común, así que searchindex no forma una entrada (datatypes.html, Range); `server` indexa un valor 0.
 - **Quantity: la forma canónica.** Se compara aparte de la clave: `server` la calcula por `float64` y searchindex es exacto (plan 003, D1). Una unidad sin conversión racional, como `dB`, no tiene forma canónica en searchindex.
 - **Un token con `Quantity`**, y Count, Distance y Ratio como quantity: están en la tabla.
-- **Composites.** `server` no guarda filas de un composite: resuelve el parámetro en la consulta con un JOIN de las filas de los parámetros de sus componentes, así que el diferencial no los compara. Ese JOIN lee las filas de la definición del componente e ignora `component.expression`; junta valores que ningún elemento tiene a la vez, y a veces no encuentra el grupo de una tupla que sí existe (plan 004 §1.1). Un componente sin resolver lo salta, y uno `special` lo junta contra `sp_token`, donde no hay filas. searchindex forma las tuplas por elemento y reporta en `Unsupported` lo que no resuelve.
+- **Composites.** `server` no guarda filas de un composite: resuelve el parámetro en la consulta con un JOIN de las filas de los parámetros de sus componentes, así que el diferencial retirado no los comparaba. Ese JOIN lee las filas de la definición del componente e ignora `component.expression`; junta valores que ningún elemento tiene a la vez, y a veces no encuentra el grupo de una tupla que sí existe (plan 004 §1.1). Un componente sin resolver lo salta, y uno `special` lo junta contra `sp_token`, donde no hay filas. searchindex forma las tuplas por elemento y reporta en `Unsupported` lo que no resuelve.
 - **ContactPoint, display y type.text.** `server` guardaba en `Text` el `CodeableConcept.text` y el `Coding.display` juntos; searchindex los separa (`Text` y `Display`).
 
 ## 8. Migración en server
@@ -254,7 +256,7 @@ Comportamientos de hoy que la librería **corrige**. Cada uno se documenta en la
 2. Hashes en un paquete compartido de `server` (`internal/storage/indexhash`), usado por los escritores y los lectores de SQL, SQLite y MongoDB. **Escritura y lectura tienen que calcular los hashes igual**: si no, las búsquedas devuelven vacío sin error.
 3. Combos en `internal/storage/combo`, calculados desde el `Index`.
 4. Cada adaptador traduce el `Index` a su formato: filas `sp_*` (SQL, SQLite), `_idx` embebido (MongoDB) y columnas tipadas (adaptador PostgreSQL nativo).
-5. **Prueba diferencial** en una rama: el `Extractor` viejo y la librería sobre Synthea más casos borde, en R4, R4B y R5. Cada diferencia o está en §7 o es un bug a corregir.
+5. **Verificación** en una rama: la librería sobre Synthea más casos borde, en R4, R4B y R5, con los oráculos del repo. Todo cambio de comportamiento respecto del `Extractor` viejo debe estar en §7.
 6. Eliminar `internal/storage/index/extractor.go` cuando la suite e2e (`E2E_BACKEND`) esté verde en los 5 motores y los tests de acuerdo de combos (`sql/combo_hash_agreement_test.go`, `mongodb/combo_agreement_test.go`) pasen.
 
 **Asimetrías actuales que no hay que «arreglar» por accidente:** MongoDB no canonicaliza UCUM, no guarda `Precision` ni `Unit` y usa solo la primera coordenada. Si se igualan, que sea una decisión explícita.
@@ -275,11 +277,11 @@ Comportamientos de hoy que la librería **corrige**. Cada uno se documenta en la
 | 1 | Este diseño | Aprobado |
 | 2 | Librería: `Definitions`, extracción por tipo, subpaquetes; tests portados del `Extractor` (los 67 se clasificaron como portables, portables con definiciones o propios de `server`) más tests nuevos en R4, R4B y R5 | `go test` verde en las tres versiones; cobertura por tipo de parámetro y de elemento |
 | 3 | `paitodb`: esquema PostgreSQL nativo sobre la librería; competencia con workload independiente (searchConfig del benchmark más un generador aleatorio) contra B, Aidbox y Medplum, por HTTP de punta a punta | Resultados con oráculo genérico |
-| 4 | `server`: migración del §8 en una rama | e2e verde en los 5 motores; prueba diferencial explicada |
+| 4 | `server`: migración del §8 en una rama | e2e verde en los 5 motores; cambios de comportamiento en §7 |
 
 ## 11. Riesgos
 
-- **Perder comportamientos sutiles** del `Extractor` (DST, Period, referencia lógica, `:of-type`). Se mitiga portando sus tests y con la prueba diferencial.
+- **Perder comportamientos sutiles** del `Extractor` (DST, Period, referencia lógica, `:of-type`). Se mitiga portando sus tests y con los oráculos de la especificación.
 - **Cambios de semántica que rompen la búsqueda en silencio** si escritura y lectura no cambian juntas (normalización de strings, hashes, fechas). Se mitiga cambiando escritor y *query builder* en el mismo paso, con la suite e2e como red.
 - **Dependencia del modelo:** `gofhir/models` aporta tipos pero no cardinalidad ni `SearchParameter`; ambos vienen de `Definitions`. Una definición sin cardinalidad correcta rompe la correlación de composites.
 - **Rendimiento:** extraer todos los parámetros de todos los tipos con el modelo puede ser más lento que la heurística actual. Hay que medirlo con benchmarks desde la fase 2.

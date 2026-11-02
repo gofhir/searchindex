@@ -13,18 +13,18 @@ Este repo se rige por `~/projects/personal/health-platform/workspace/NUCLEO.md`.
 - **Versión FHIR como dato:** nada específico de R4, R4B o R5 en el código; los tests cubren las tres.
 - **Revisar `gofhir/server` antes de implementar** (`internal/storage/index/`): tomar, mejorar o descartar, y registrarlo en `docs/DESIGN.md` §5 y §7.
 - **Cada incremento sigue el proceso de la carta §10** (skill `fhir-incremento`): plan con ronda adversarial, tests desde la especificación con cientos de ejemplos variados (ejemplos oficiales de HL7, Synthea, generados, metamórficos, fuzzing), code review hasta converger.
-- **Las comparaciones son código del repo** (contra el `Extractor` de `server` y otras implementaciones), reproducibles con un comando.
+- **Las comparaciones son código del repo** (contra la especificación núcleo y, cuando exista, HAPI), reproducibles con un comando.
 
 ## Comandos
 
 | Comando | Qué hace |
 | --- | --- |
-| `make check` | `gofmt`, `go vet`, tests unitarios, y `TestCanonicalizerIsConcurrent` con `-race` (plan 003). Correr antes de dar algo por terminado |
+| `make check` | `gofmt`, `go vet`, tests unitarios, `TestCanonicalizerIsConcurrent` y `TestExtractIsConcurrent` con `-race` (planes 003 y 005), y los guardianes de `LoadPackages` y de la regla 5. Correr antes de dar algo por terminado |
 | `make check-packages` | Descarga los packages oficiales, núcleo y ejemplos, con los checksums verificados. Comprueba que las definiciones embebidas son idénticas a cargarlas en tiempo de ejecución, y corre todos los tests de la raíz con los packages: el dorado, la cobertura, los metamórficos y los oráculos de fechas. Necesita red |
 | `make gendefs` | Regenera `definitions/data/` desde los packages oficiales |
 | `make golden` | Regenera `testdata/golden/`: el dorado de los ejemplos oficiales y de los generados, y los bindings que `gen` no puede resolver (`gen-unresolved-*.json`). Revisar siempre el diff |
 | `make evidence` | Escribe `docs/evidence/<fecha>.md`, con el commit, los comandos y su resumen. Los registros de incremento enlazan este reporte, no copian cifras |
-| `make check-server-diff` | Comparación **informativa** con el `Extractor` de `gofhir/server`, sobre los ejemplos oficiales y los generados (plan 001f; plan 004 §8). `server` no es la referencia de corrección: lo son los oráculos de la especificación (`TestSourceCompleteness`, `TestSourceValues` y los de cada tipo). Usa la copia local de `go-fhir-server` en un worktree temporal y sin rama; no la modifica. Cada volcado lleva un manifiesto. Compara los valores de los dos lados y cuenta las diferencias por versión, tipo de parámetro y dirección (solo en `server`, solo en searchindex), con el SHA-256 de las diferencias ordenadas, en el dorado `testdata/server-diff.json`. Una diferencia sin explicar no falla; falla un dorado que cambia (`SEARCHINDEX_UPDATE_DIFF_GOLDEN=1` lo regenera; revisar el diff) o una entrada inválida. La comparación toma unos 10 s y 0,5 GB |
+| `make bench` | Benchmarks (plan 005): extracción por versión, por tamaño de recurso y en paralelo, y construcción en frío, cada medición en un proceso nuevo, con la mediana y el rango de varias rondas (`BENCH_ROUNDS`, `BENCH_TIME`). Escribe `docs/evidence/<fecha>-bench.md`. Informativo, sin umbrales; unos 7 minutos con 5 rondas |
 | `make check-hl7` | Sin Java: verifica que cada recurso generado tenga su veredicto de HL7 en `testdata/hl7/`, juzgado en el ambiente fijado: el jar de `scripts/validator.sha256`, los packages de `scripts/hl7-packages.sha256` y las divergencias de `testdata/hl7/divergences.json` (ADR-004). También corre el criterio de salida del 001d-2 (`TestNoProfileOrAttachmentErrors`) y la muestra de formas de fecha y pares de Period (`TestHL7DateForms`, `testdata/hl7/date-forms-*.jsonl`). Lo corre CI |
 | `make hl7` | Con Java: actualiza esos veredictos con `validator_cli` (`-no-http-access`), poda lo que ya no se genera y revalida los repro de las divergencias. Desde cero, cerca de 5 horas con 2 JVM (`HL7_TIMEOUT`, por defecto 8h; `HL7_WORKERS`, de 1 a 2). Con la caché de `.cache/hl7/`, solo se juzga lo que cambió |
 | `make hl7-causes` | Sin Java: clasifica los errores de HL7 por causa y compara con la corrida base (`00e798e`). Corre el criterio §3.3 del plan 001d sobre las reglas escritas a mano (`TestForbiddenRulesJudgeLocations`). Entra en `make evidence` |
@@ -46,6 +46,5 @@ Este repo se rige por `~/projects/personal/health-platform/workspace/NUCLEO.md`.
 | `internal/hl7`, `hl7_*_test.go` | Veredictos de `validator_cli` por recurso generado, divergencias del validador (ADR-004) y el criterio de causas del 001d (`hl7_causes_test.go`) |
 | `source_*_test.go` | Oráculos de la especificación (plan 004 §8): `source_completeness_test.go` (`TestSourceCompleteness`: ida y vuelta de tokens, strings, uri y reference), `source_values_test.go` (`TestSourceValues`: date, number, quantity y special), `source_rules_test.go` (las reglas por tipo, compartidas) y `source_rules_unit_test.go` (`TestSpec*`: la tabla de auditoría a mano) |
 | `composite_*_test.go` | Oráculos de composites: la relación de composición, el alcance en los ejemplos oficiales, los generados y `near` |
-| `testdata/` | Dorado por versión, `expected-gaps.json` (motivos escritos a mano), `server-diff.json` (cuentas del diferencial informativo con `server`) y corpus de fuzzing |
-| `tools/serverdump`, `scripts/server-diff.sh` | El lado `server` de la prueba diferencial informativa (no compila dentro de este módulo). Vuelca los valores de cada parámetro, con el `ExpressionRoot` de `server` y la evaluación directa (`raw`); la comparación solo lee los campos de la clave |
-| `docs/DESIGN.md`, `docs/plans/` | Diseño, decisiones y diferencias deliberadas con el `Extractor` de `server`; un plan por incremento, con su registro |
+| `testdata/` | Dorado por versión, `expected-gaps.json` (motivos escritos a mano) y corpus de fuzzing |
+| `docs/DESIGN.md`, `docs/plans/` | Diseño, decisiones y diferencias deliberadas con el `Extractor` de `server` (congelado: solo revisión previa); un plan por incremento, con su registro |

@@ -3,8 +3,7 @@
 check: fmt vet test
 
 # Lo que corre CI (.github/workflows/ci.yml): check más las validaciones sobre
-# los packages oficiales y los veredictos de HL7 versionados. La diferencial contra server (check-server-diff)
-# necesita la copia local de go-fhir-server y no corre en CI.
+# los packages oficiales y los veredictos de HL7 versionados.
 ci: check check-packages check-hl7
 
 fmt:
@@ -18,6 +17,8 @@ test:
 	go test ./...
 	# El canonicalizador se comparte entre Extract concurrentes (plan 003).
 	go test -race -run TestCanonicalizerIsConcurrent ./ucum
+	# Un Extractor compartido entre goroutines, sin packages (plan 005).
+	go test -race -run TestExtractIsConcurrent .
 
 # Descarga los packages oficiales (checksums fijados) y verifica que los datos
 # embebidos son idénticos a cargarlos en tiempo de ejecución. Corre todos los
@@ -70,11 +71,12 @@ golden:
 gendefs:
 	scripts/gendefs.sh
 
-# Prueba diferencial contra el Extractor de gofhir/server (necesita la copia
-# local de go-fhir-server; no la modifica).
-.PHONY: check-server-diff
-check-server-diff:
-	scripts/server-diff.sh
+# Benchmarks (plan 005, §3.2): extracción por versión, por tamaño y en
+# paralelo, y construcción en frío, en procesos nuevos. Escribe
+# docs/evidence/<fecha>-bench.md. Informativo. BENCH_ROUNDS y BENCH_TIME.
+.PHONY: bench
+bench:
+	scripts/bench.sh
 
 # Reporte de evidencia fechado (carta §3, «Estado generado»): commit, comandos y
 # su salida resumida, en docs/evidence/. El registro de cada incremento enlaza

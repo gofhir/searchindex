@@ -23,14 +23,15 @@ var data embed.FS
 
 // Set es un conjunto de definiciones de una versión FHIR.
 type Set struct {
-	version  string
-	packages []string
-	all      []searchindex.SearchParameter
-	byURL    map[string]searchindex.SearchParameter
-	byBase   map[string][]searchindex.SearchParameter
-	arrays   map[string]map[string]bool
-	bases    map[string]string // tipo → tipo base (StructureDefinition.baseDefinition)
-	bindings map[string]string // ruta → sistema del binding required
+	version   string
+	packages  []string
+	all       []searchindex.SearchParameter
+	byURL     map[string]searchindex.SearchParameter
+	byBase    map[string][]searchindex.SearchParameter
+	arrays    map[string]map[string]bool
+	bases     map[string]string // tipo → tipo base (StructureDefinition.baseDefinition)
+	bindings  map[string]string // ruta → sistema del binding required
+	overrides []Override
 }
 
 var _ searchindex.Definitions = (*Set)(nil)
@@ -87,14 +88,15 @@ func fromData(d *Data) (*Set, error) {
 		return nil, fmt.Errorf("definitions: no base types (StructureDefinition.baseDefinition)")
 	}
 	s := &Set{
-		version:  d.FHIRVersion,
-		packages: d.Packages,
-		byURL:    make(map[string]searchindex.SearchParameter, len(d.SearchParameters)),
-		byBase:   map[string][]searchindex.SearchParameter{},
-		arrays:   make(map[string]map[string]bool, len(d.ArrayPaths)),
-		bases:    d.BaseTypes,
-		bindings: d.BindingSystems,
-		all:      d.SearchParameters,
+		version:   d.FHIRVersion,
+		packages:  d.Packages,
+		byURL:     make(map[string]searchindex.SearchParameter, len(d.SearchParameters)),
+		byBase:    map[string][]searchindex.SearchParameter{},
+		arrays:    make(map[string]map[string]bool, len(d.ArrayPaths)),
+		bases:     d.BaseTypes,
+		bindings:  d.BindingSystems,
+		overrides: d.Overrides,
+		all:       d.SearchParameters,
 	}
 	for _, sp := range d.SearchParameters {
 		s.byURL[sp.URL] = sp
@@ -111,6 +113,11 @@ func fromData(d *Data) (*Set, error) {
 	}
 	return s, nil
 }
+
+// Overrides lista cada URL de SearchParameter repetida entre los packages y
+// qué definición quedó, con el paso de la cascada que decidió (plan 005, §3.4).
+// Vacía para los datos embebidos.
+func (s *Set) Overrides() []Override { return slices.Clone(s.overrides) }
 
 // FHIRVersion implementa searchindex.Definitions.
 func (s *Set) FHIRVersion() string { return s.version }

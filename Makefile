@@ -27,6 +27,7 @@ test:
 .PHONY: check-packages gendefs
 check-packages:
 	scripts/fetch-packages.sh
+	scripts/fetch-packages.sh $(CURDIR)/scripts/hl7-packages.sha256 >/dev/null
 	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -run TestEmbeddedMatchesPackages -v ./definitions/
 	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -v .
 	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -v ./internal/gen/

@@ -16,6 +16,6 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache/packages
-          key: fhir-packages-${{ hashFiles('scripts/packages.sha256') }}
+          key: fhir-packages-${{ hashFiles('scripts/packages.sha256', 'scripts/hl7-packages.sha256') }}
       - name: make ci
         run: make ci

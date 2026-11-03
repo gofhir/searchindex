@@ -20,7 +20,7 @@ Este repo se rige por `~/projects/personal/health-platform/workspace/NUCLEO.md`.
 | Comando | Qué hace |
 | --- | --- |
 | `make check` | `gofmt`, `go vet`, tests unitarios, `TestCanonicalizerIsConcurrent` y `TestExtractIsConcurrent` con `-race` (planes 003 y 005), y los guardianes de `LoadPackages` y de la regla 5. Correr antes de dar algo por terminado |
-| `make check-packages` | Descarga los packages oficiales, núcleo y ejemplos, con los checksums verificados. Comprueba que las definiciones embebidas son idénticas a cargarlas en tiempo de ejecución, y corre todos los tests de la raíz con los packages: el dorado, la cobertura, los metamórficos y los oráculos de fechas. Necesita red |
+| `make check-packages` | Descarga los packages oficiales, núcleo y ejemplos, y los de `scripts/hl7-packages.sha256`, que el generador usa desde el 001d, con los checksums verificados. Comprueba que las definiciones embebidas son idénticas a cargarlas en tiempo de ejecución, y corre todos los tests de la raíz con los packages: el dorado, la cobertura, los metamórficos y los oráculos de fechas. Necesita red |
 | `make gendefs` | Regenera `definitions/data/` desde los packages oficiales |
 | `make golden` | Regenera `testdata/golden/`: el dorado de los ejemplos oficiales y de los generados, y los bindings que `gen` no puede resolver (`gen-unresolved-*.json`). Revisar siempre el diff |
 | `make evidence` | Escribe `docs/evidence/<fecha>.md`, con el commit, los comandos y su resumen. Los registros de incremento enlazan este reporte, no copian cifras |

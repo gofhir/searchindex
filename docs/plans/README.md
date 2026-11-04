@@ -2,9 +2,11 @@
 
 Se actualiza al terminar cada paso (carta `NUCLEO.md` §10). **Leer primero al reanudar.**
 
-**Actualizado:** 01-11-2026
+**Actualizado:** 03-11-2026
 
 ## Ahora
+
+**Actualizado:** 04-11-2026. **Incremento 006 convergido en code review (ronda 2, Codex), sin commit** ([plan](006-colisiones-de-codigo.md) §8, [ADR-009](../adr/009-colisiones-de-codigo.md)). Ronda 1: tres medios corregidos (`Set.Equal` incompleto, `Unsupported()` compartía slices, `check-packages` no corría los tests con guías); 411 mutaciones detectadas (`docs/evidence/2026-11-04-0807-mutations.md` y `-0826`). `make check`, `check-packages` y `check-hl7` en verde. Desviación del plan: `Data.Abstract` (necesario para «tipos no abstractos» del plan; Codex lo dio por correcto), pendiente de confirmación del usuario. **Próximo paso:** commit cuando el usuario lo pida (cierra el issue #1) y comentario en el issue #1 con el SHA-256 oficial de US Core 6.1.0 (`ec096f29bc4ce8f04117dfc4ef82e7289c67a7e2188892e86288c45389d158d9`). Después se retoma el plan del perfil de índices en health-platform (`nucleo/modelo/plan-perfil-indices.md`, v2).
 
 **Actualizado:** 01-11-2026. **Plan 005 (benchmark y adopción por el núcleo) cerrado, sin commit** ([plan](005-benchmark-adopcion.md) §12). Con él se cierra la tajada 0 de la carta. El diferencial con `server` se retiró: todo se compara con la especificación núcleo. Code review: ronda 1 con Codex (R1-1 a R1-4, corregidos) y ronda 2 con Opus por excepción del usuario (converge; bajos corregidos). Verificación final: `make check`, `make check-packages` y `make check-hl7` en verde; mutaciones, todas detectadas (`docs/evidence/2026-11-01-2130-mutations.md`); evidencia `docs/evidence/2026-11-01-2201.md`; revisión de adopción `docs/revision/2026-11-01-adopcion.md`. El 005 quedó en el commit `5d10864`. Después: `README.md` con `ExampleExtractor_Extract` (`example_test.go`, verificado por `make check`), sin commit. **Próximo paso:** el usuario elige entre publicar el repo (CI y ADR aceptados), la tajada 1a (`gofhir/fhirpkg`, repo nuevo) o el incremento de reference y token.
 

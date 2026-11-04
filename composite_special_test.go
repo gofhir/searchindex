@@ -230,9 +230,11 @@ func TestCompositeVersionSpecific(t *testing.T) {
 			// R4B y R5 filtran por tipo: la Quantity no llega al componente.
 			{name: "Group R4B/R5 with a Quantity", versions: "R4B,R5", param: "characteristic-value",
 				res: group(`"valueQuantity":{"value":3}`)},
-			// Plan 004 §1.5.9: as(DateTime) no da nada sobre un dateTime en
-			// fhirpath v1.16.6 (gofhir/fhirpath#241); R5 usa ofType(dateTime).
-			// Pérdida conocida.
+			// Plan 004 §1.5.9: as(DateTime) no da nada sobre un dateTime; R5
+			// usa ofType(dateTime). Pérdida conocida por decisión de fhirpath,
+			// que sigue a fhirpath.js y al validador de HL7: as() de un primitivo
+			// FHIR por un tipo System responde como is() en todas las versiones
+			// (gofhir/fhirpath#241, cerrado sin cambio, y #259).
 			{name: "known loss: code-value-date R4/R4B", versions: "R4,R4B", param: "code-value-date",
 				res: obsWith(`,"valueDateTime":"2020-01-01"`)},
 			{name: "code-value-date R5", versions: "R5", param: "code-value-date",
@@ -471,9 +473,12 @@ func TestSpecialNotImplemented(t *testing.T) {
 	}
 }
 
-// R4B y R5 traen _filter dos veces (Resource-filter y filter): la
-// deduplicación por Code deja uno (plan 004 §3, 14).
-func TestFilterOnce(t *testing.T) {
+// R4 trae un solo _filter (filter); R4B y R5 traen dos (Resource-filter y
+// filter), sin expresión y del mismo nivel: ninguna regla de la ADR-009 las
+// decide y el código queda sin resolver, no se elige una por orden de URL
+// (plan 006; el conflicto está en definitions/conflicts_core_test.go y en
+// conflicts_test.go).
+func TestFilterOnlyWhenNotInConflict(t *testing.T) {
 	for _, v := range versions {
 		defs, err := v.defs()
 		if err != nil {
@@ -485,8 +490,8 @@ func TestFilterOnce(t *testing.T) {
 				n++
 			}
 		}
-		if n != 1 {
-			t.Errorf("%s: Patient has %d _filter parameters, want 1", v.name, n)
+		if want := map[string]int{"R4": 1, "R4B": 0, "R5": 0}[v.name]; n != want {
+			t.Errorf("%s: Patient has %d _filter parameters, want %d", v.name, n, want)
 		}
 	}
 }

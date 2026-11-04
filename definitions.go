@@ -8,8 +8,16 @@ type Definitions interface {
 	// FHIRVersion es la versión FHIR de las definiciones (p. ej. "4.0.1").
 	FHIRVersion() string
 	// SearchParameters del tipo de recurso, incluidos los heredados de
-	// DomainResource y Resource, deduplicados por Code (el del tipo gana).
+	// DomainResource y Resource, con un solo SearchParameter por Code. Si hay
+	// varios para el mismo código, elige con Conflicts; el código sin
+	// resolver no está en la lista.
 	SearchParameters(resourceType string) []SearchParameter
+	// Conflicts lista cada (tipo, código) con más de una definición
+	// candidata, ordenado por tipo y código, con su resolución (plan 006,
+	// ADR-009). New agrega los no resueltos a Extractor.Unsupported. Está en
+	// la interfaz y no es opcional: una implementación que no la tenga
+	// perdería en silencio los códigos sin resolver.
+	Conflicts() []Conflict
 	// AllSearchParameters son todas las definiciones, para revisar los
 	// composites al crear el Extractor (plan 004).
 	AllSearchParameters() []SearchParameter
@@ -26,6 +34,26 @@ type Definitions interface {
 	// elemento (p. ej. "Money.currency"), cuando su ValueSet incluye un solo
 	// sistema completo (plan 003, D2).
 	BindingSystem(path string) (system string, ok bool)
+}
+
+// Reglas con las que se resuelve un Conflict (ADR-009), en su orden de
+// precedencia: la selección del llamador, R1 (experimental) y R0 (el más
+// cercano en la cadena baseDefinition). ConflictUnresolved: ninguna decide.
+const (
+	ConflictSelection    = "selected"
+	ConflictExperimental = "not-experimental"
+	ConflictClosestBase  = "closest-base"
+	ConflictUnresolved   = "unresolved"
+)
+
+// Conflict es un (tipo de recurso, código) con más de un SearchParameter
+// candidato, por su base o por la cadena baseDefinition.
+type Conflict struct {
+	ResourceType string
+	Code         string
+	URLs         []string // todas las candidatas, ordenadas
+	Winner       string   // URL elegida; vacía si Rule es ConflictUnresolved
+	Rule         string   // ConflictSelection, ConflictExperimental, ConflictClosestBase o ConflictUnresolved
 }
 
 // SearchParameter es la definición de un parámetro de búsqueda, sin depender

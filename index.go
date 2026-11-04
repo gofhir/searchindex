@@ -222,4 +222,9 @@ type Unsupported struct {
 	ValueType  string // tipo FHIR del valor; vacío si el problema no es de un valor
 	Expression string
 	Reason     string
+	// ResourceTypes y URLs solo los llevan los códigos con definiciones en
+	// conflicto sin resolver (plan 006): los tipos afectados y todas las
+	// candidatas, ordenados. En esas entradas URL queda vacío.
+	ResourceTypes []string `json:"ResourceTypes,omitempty"`
+	URLs          []string `json:"URLs,omitempty"`
 }

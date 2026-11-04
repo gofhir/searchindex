@@ -175,8 +175,17 @@ func formatLiterals() map[string]bool {
 		`"searchindex: resource is not an object with resourceType"`:       true,
 		`"searchindexFocus"`:                                               true,
 		`"SearchParameter without expression"`:                             true,
-		`"second"`:                                                         true,
-		`"the model did not resolve the value type ("`:                     true,
+		// Conflictos de SearchParameter (plan 006, ADR-009): los nombres de las
+		// reglas son etiquetas de la librería y el motivo, su mensaje; la clave de
+		// una entrada de Unsupported formatea sus URL.
+		`"selected"`:         true,
+		`"not-experimental"`: true,
+		`"closest-base"`:     true,
+		`"unresolved"`:       true,
+		`"conflicting SearchParameter definitions"`: true,
+		`"%q"`:     true,
+		`"second"`: true,
+		`"the model did not resolve the value type ("`: true,
 		`"unknown"`:                       true,
 		`"urn"`:                           true,
 		`"value type not supported for "`: true,

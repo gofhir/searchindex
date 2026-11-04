@@ -40,8 +40,11 @@ package searchindex
 // librería trae además un cargador desde packages FHIR (subpaquete definitions).
 type Definitions interface {
     // SearchParameters del tipo, incluidos los heredados de Resource y
-    // DomainResource, deduplicados por Code.
+    // DomainResource, con un solo SearchParameter por Code (ADR-009).
     SearchParameters(resourceType string) []SearchParameter
+    // Conflicts: cada (tipo, código) con varias definiciones, su ganador y la
+    // regla que lo decidió. New manda los no resueltos a Unsupported (plan 006).
+    Conflicts() []Conflict
     // SearchParameterByURL resuelve los componentes de un composite.
     SearchParameterByURL(url string) (SearchParameter, bool)
     // IsArrayElement: ElementDefinition.max > 1 para el path.
@@ -76,7 +79,7 @@ func (e *Extractor) Extract(resourceType string, resource []byte, loc *time.Loca
 - El modelo es obligatorio (R3). También activa las reglas de R5 en `fhirpath`: `as` sobre colecciones da error de singleton.
 - El `resolve()` de las expresiones (`where(resolve() is Patient)`) usa un resolvedor sintético que arma `{"resourceType", "id"}` desde la referencia, con JSON bien escapado (hoy se concatena sin escapar).
 
-**Contrato de `definitions.LoadPackages` (plan 005, pieza D).** El primer package es el núcleo y fija la versión FHIR; cada uno de los demás es de la misma serie (mayor.menor) o es error, y uno sin `fhirVersions` solo se acepta si es de la familia del núcleo. Una URL de SearchParameter repetida entre packages se decide con una cascada, nunca en silencio: contenido idéntico, se conserva uno; si no, gana el mayor `status` (`active`, `draft`, el resto); si empata, la mayor `version`, si las dos son semver; si empata también, o las versiones difieren sin ser semver, es error. `Set.Overrides()` lista cada decisión (URL, package que queda, descartado y paso). Es la cascada de `LINEAMIENTOS.md` §4.2 sin el publicador ni `lastUpdated`; la regla «un IG no pisa un parámetro del núcleo» y el guardado de todas las versiones quedan para `fhirpkg` (D-1.1b). Diferencia deliberada: `internal/gen` (solo tests, terminología) conserva «gana el último» para ValueSet y CodeSystem (plan 001d §2.1), con sus reemplazos visibles en `Overrides`.
+**Contrato de `definitions.LoadPackages` (plan 005, pieza D).** El primer package es el núcleo y fija la versión FHIR; cada uno de los demás es de la misma serie (mayor.menor) o es error, y uno sin `fhirVersions` solo se acepta si es de la familia del núcleo. Una URL de SearchParameter repetida entre packages se decide con una cascada, nunca en silencio: contenido idéntico, se conserva uno; si no, gana el mayor `status` (`active`, `draft`, el resto); si empata, la mayor `version`, si las dos son semver; si empata también, o las versiones difieren sin ser semver, es error. `Set.Overrides()` lista cada decisión (URL, package que queda, descartado y paso). Es la cascada de `LINEAMIENTOS.md` §4.2 sin el publicador ni `lastUpdated`; la regla «un IG no pisa un parámetro del núcleo» y el guardado de todas las versiones quedan para `fhirpkg` (D-1.1b). **Varios SearchParameter para el mismo `(tipo, code)` (plan 006, ADR-009).** Ya no gana «el primero por orden de URL». Para cada tipo concreto, la precedencia es la selección del llamador (`definitions.LoadPackagesWith(Options{Select: []Selection{{Type, URL}}}, …)`, con los pares de `CapabilityStatement.rest.resource.searchParam.definition`), luego R1 (los `experimental: true` pierden contra los que no lo son; ausente cuenta como no experimental), luego R0 (el más cercano en la cadena `baseDefinition`) y, si ninguna decide, el código queda sin resolver: sale de `SearchParameters(tipo)`, va a `Unsupported` («conflicting SearchParameter definitions», con `ResourceTypes` y `URLs`) y la carga no falla. `Set.Conflicts()` registra cada caso con su regla y `Set.Selections()` el diagnóstico de cada selección (una inválida no hace fallar la carga). Los perdedores solo salen de `SearchParameters(tipo)`: siguen en `AllSearchParameters` y `SearchParameterByURL`, porque los composites resuelven sus componentes por URL. `Data` suma `Experimental` y `Abstract`. Diferencia deliberada: `internal/gen` (solo tests, terminología) conserva «gana el último» para ValueSet y CodeSystem (plan 001d §2.1), con sus reemplazos visibles en `Overrides`.
 
 ## 4. Salida
 
@@ -85,7 +88,7 @@ func (e *Extractor) Extract(resourceType string, resource []byte, loc *time.Loca
 - `Token.Types []TokenType` reemplaza a `TypeSystem`/`TypeCode`.
 - `Reference.Kind` es un `ReferenceKind` con la clase `resource` y la clase `unknown`.
 - `Warning.Value` lleva el JSON del valor.
-- `Extractor.Unsupported()` reporta los problemas de definición una vez por extractor.
+- `Extractor.Unsupported()` reporta los problemas de definición una vez por extractor. Las entradas de un conflicto sin resolver (plan 006) llevan `ResourceTypes` y `URLs` (omitidos en el JSON si están vacíos) y `URL` vacío, una por código y conjunto de URL.
 - `NormalizeString` está exportada, para el query builder.
 
 ```go
@@ -160,7 +163,7 @@ type Coordinates struct{ Latitude, Longitude decimal.Decimal } // near, con la e
 **Composite y special (plan 004).**
 - **Composite:** una entrada por elemento de la expresión del composite. Cada componente guarda la lista de sus valores en ese elemento (un CodeableConcept con dos codings da dos tokens), sin producto cartesiano: la búsqueda pide un valor que coincida en cada componente del mismo elemento (R4 §3.1.1.4.17; R5 §3.2.1.5.16). El valor se lee con la regla de ADR-001 del tipo de su `component.definition`; un composite no tiene reglas propias. Un componente vacío deja ese elemento sin entrada, sin advertencia.
 - **Composite que no se puede extraer:** va a `Unsupported` desde `New`, con el motivo y la URL del componente, si un componente no resuelve (en R5, 18 componentes de 10 composites apuntan a SearchParameters que no existen en el package núcleo), no tiene tipo con regla (`special` o `composite`) o el composite no tiene componentes. No se infiere el tipo desde el elemento.
-- **Special:** solo `near` se indexa, como `Coordinates` desde `latitude` y `longitude` de `Location.position` (ADR-001, por la ruta del elemento y no por el código). Sin alguno de los dos, sin entrada y con advertencia. `contains` y `section-text` (R5) van a `Unsupported`, y los special sin expresión (`_filter`, `_text`, `_content`…) siguen en `Unsupported` con «SearchParameter without expression».
+- **Special:** solo `near` se indexa, como `Coordinates` desde `latitude` y `longitude` de `Location.position` (ADR-001, por la ruta del elemento y no por el código). Sin alguno de los dos, sin entrada y con advertencia. `contains` y `section-text` (R5) van a `Unsupported`, y los special sin expresión (`_text`, `_content`…) siguen en `Unsupported` con «SearchParameter without expression». `_filter` en R4B y R5 trae dos definiciones sin expresión en el mismo nivel: queda en `Unsupported` como conflicto sin resolver (ADR-009), una entrada con sus dos URL y todos los tipos.
 
 **Subpaquetes:**
 

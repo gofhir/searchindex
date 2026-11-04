@@ -7,3 +7,9 @@ a64db561a943eab454d85349cfb5a088cbfc57c3d90706db36ae3df64269afa5  hl7.fhir.r4b.e
 39a0cadc4e7fb8c156e3cde308cb241b93d274a85136c06599e36dcb13fef2f1  hl7.fhir.r4.expansions-4.0.1.tgz
 7ff3621ce45ffd6c4c7db9aaa85ff40bf82955d06061dfccded64308c1c227b7  hl7.fhir.r4b.expansions-4.3.0.tgz
 f2fe00691fd8dfbe39193b46fb3988d8e128b6a37e1d654454de065ef675c32b  hl7.fhir.r5.expansions-5.0.0.tgz
+ec096f29bc4ce8f04117dfc4ef82e7289c67a7e2188892e86288c45389d158d9  hl7.fhir.us.core-6.1.0.tgz
+3a2d672a807eb53c27fca1a9ad30c8374bbd43b895009b15ced5e69ab015effa  hl7.fhir.us.carin-bb-2.0.0.tgz
+e603283bafa508a3705ad022bce95bba1fbd0b8b3b87b978e7412813b7bc1778  hl7.fhir.us.mcode-4.0.0.tgz
+e02fc6eff0f37c1611a35aa93ef9aaa3b55ab7371a5c96f4d2a5834106a13170  hl7.fhir.uv.extensions.r5-5.2.0.tgz
+e4dab53dc44950cd22a4b7df69cc6a67ad69b178963c6294aa08f1e70cc1a885  hl7.fhir.cl.clcore-1.9.4.tgz
+e202166028f370013a494b64edda891cedc021b6b85fae0fd2782812f5fb64cf  hl7.fhir.au.core-2.0.0.tgz

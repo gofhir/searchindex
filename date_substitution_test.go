@@ -56,6 +56,10 @@ var periodPairs = [][2]string{
 // lo que la sustitución compara (§11.4, costo).
 type dateOnly struct{ searchindex.Definitions }
 
+// Conflicts: estas definiciones filtran los parámetros y no tienen conflictos propios
+// (plan 006).
+func (dateOnly) Conflicts() []searchindex.Conflict { return nil }
+
 func (d dateOnly) SearchParameters(resourceType string) []searchindex.SearchParameter {
 	return slices.DeleteFunc(d.Definitions.SearchParameters(resourceType), func(sp searchindex.SearchParameter) bool { return sp.Type != "date" })
 }

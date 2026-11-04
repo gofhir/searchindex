@@ -12,6 +12,7 @@ import (
 	"io"
 	"reflect"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 
@@ -32,6 +33,14 @@ type Set struct {
 	bases     map[string]string // tipo → tipo base (StructureDefinition.baseDefinition)
 	bindings  map[string]string // ruta → sistema del binding required
 	overrides []Override
+	// Plan 006: experimental son las URL con experimental true (R1);
+	// concrete, los tipos de recurso no abstractos; params y conflicts, el
+	// resultado de la ADR-009 por tipo concreto; selections, el de Options.Select.
+	experimental map[string]bool
+	concrete     []string
+	params       map[string][]searchindex.SearchParameter
+	conflicts    []searchindex.Conflict
+	selections   []SelectionResult
 }
 
 var _ searchindex.Definitions = (*Set)(nil)
@@ -80,10 +89,12 @@ func Load(r io.Reader) (*Set, error) {
 	if err := json.NewDecoder(gz).Decode(&d); err != nil {
 		return nil, fmt.Errorf("definitions: %w", err)
 	}
-	return fromData(&d)
+	return fromData(&d, nil)
 }
 
-func fromData(d *Data) (*Set, error) {
+// fromData construye el Set y resuelve los conflictos de código (ADR-009) con
+// la selección del llamador, si la hay.
+func fromData(d *Data, sel []Selection) (*Set, error) {
 	if len(d.BaseTypes) == 0 {
 		return nil, fmt.Errorf("definitions: no base types (StructureDefinition.baseDefinition)")
 	}
@@ -97,6 +108,12 @@ func fromData(d *Data) (*Set, error) {
 		bindings:  d.BindingSystems,
 		overrides: d.Overrides,
 		all:       d.SearchParameters,
+
+		experimental: make(map[string]bool, len(d.Experimental)),
+		params:       map[string][]searchindex.SearchParameter{},
+	}
+	for _, u := range d.Experimental {
+		s.experimental[u] = true
 	}
 	for _, sp := range d.SearchParameters {
 		s.byURL[sp.URL] = sp
@@ -111,6 +128,21 @@ func fromData(d *Data) (*Set, error) {
 		}
 		s.arrays[t] = m
 	}
+	s.concrete = concreteTypes(s.bases, d.Abstract)
+	var chosen map[string]map[string]*selectionFor
+	s.selections, chosen = s.resolveSelections(sel)
+	for _, t := range s.concrete {
+		params, conflicts := s.resolveType(t, chosen[t])
+		s.params[t] = params
+		s.conflicts = append(s.conflicts, conflicts...)
+	}
+	sort.SliceStable(s.conflicts, func(i, j int) bool {
+		a, b := s.conflicts[i], s.conflicts[j]
+		if a.ResourceType != b.ResourceType {
+			return a.ResourceType < b.ResourceType
+		}
+		return a.Code < b.Code
+	})
 	return s, nil
 }
 
@@ -127,21 +159,18 @@ func (s *Set) Packages() []string { return slices.Clone(s.packages) }
 
 // SearchParameters implementa searchindex.Definitions: los del tipo primero y
 // luego los de cada tipo base, siguiendo StructureDefinition.baseDefinition
-// (p. ej. Observation → DomainResource → Resource); el primero con un Code gana.
+// (p. ej. Observation → DomainResource → Resource), con un solo SearchParameter
+// por Code. Si hay varios para el mismo código elige con las reglas de la
+// ADR-009 (ver Conflicts); el código sin resolver no está en la lista. Los
+// perdedores siguen en AllSearchParameters y en SearchParameterByURL.
 func (s *Set) SearchParameters(resourceType string) []searchindex.SearchParameter {
-	chain := s.baseChain(resourceType)
-	seen := map[string]bool{}
-	var out []searchindex.SearchParameter
-	for _, base := range chain {
-		for _, sp := range s.byBase[base] {
-			if seen[sp.Code] {
-				continue
-			}
-			seen[sp.Code] = true
-			out = append(out, sp)
-		}
+	if params, ok := s.params[resourceType]; ok {
+		return slices.Clone(params)
 	}
-	return out
+	// Un tipo que no es concreto (Resource, DomainResource) o que no está en
+	// las definiciones: sin selección y sin registrar conflictos.
+	params, _ := s.resolveType(resourceType, nil)
+	return params
 }
 
 // baseChain devuelve el tipo y sus bases según baseDefinition, en orden.
@@ -160,7 +189,9 @@ func (s *Set) baseChain(resourceType string) []string {
 }
 
 // AllSearchParameters implementa searchindex.Definitions, en el orden de
-// los packages.
+// los packages. Incluye a los perdedores de un conflicto: los composites
+// resuelven sus componentes por URL (p. ej. Observation-code-value-quantity usa
+// clinical-code), aunque ese SearchParameter no esté en SearchParameters(tipo).
 func (s *Set) AllSearchParameters() []searchindex.SearchParameter { return slices.Clone(s.all) }
 
 // SearchParameterByURL implementa searchindex.Definitions. Un canonical con
@@ -186,12 +217,21 @@ func (s *Set) BindingSystem(path string) (string, bool) {
 	return system, ok
 }
 
-// Equal informa si dos conjuntos tienen las mismas definiciones: los mismos
-// SearchParameter, rutas repetibles, tipos base y sistemas de bindings.
+// Equal informa si dos conjuntos tienen las mismas definiciones y se comportan
+// igual: los mismos SearchParameter, rutas repetibles, tipos base, sistemas de
+// bindings y experimental, y además lo que decide el comportamiento: los tipos
+// concretos (es decir, los abstractos) y el resultado efectivo de la ADR-009
+// (parámetros por tipo, conflictos y selecciones). Dos conjuntos que solo
+// difieren en un tipo abstracto o en una selección no son iguales.
 func (s *Set) Equal(o *Set) bool {
 	return s.version == o.version &&
 		reflect.DeepEqual(s.byURL, o.byURL) &&
 		reflect.DeepEqual(s.arrays, o.arrays) &&
 		reflect.DeepEqual(s.bases, o.bases) &&
-		reflect.DeepEqual(s.bindings, o.bindings)
+		reflect.DeepEqual(s.bindings, o.bindings) &&
+		reflect.DeepEqual(s.experimental, o.experimental) &&
+		slices.Equal(s.concrete, o.concrete) &&
+		reflect.DeepEqual(s.params, o.params) &&
+		reflect.DeepEqual(s.conflicts, o.conflicts) &&
+		reflect.DeepEqual(s.selections, o.selections)
 }

@@ -36,7 +36,7 @@ Este repo se rige por `~/projects/personal/health-platform/workspace/NUCLEO.md`.
 | --- | --- |
 | `README.md` | Uso, contrato de `Extract`, carga de packages y enlaces; su ejemplo es `example_test.go` y lo verifica `make check` |
 | `definitions.go` | Interfaz `Definitions` y tipos `SearchParameter`, `Component` |
-| `definitions/` | `Definitions` desde packages FHIR: embebidas (R4, R4B, R5) y `LoadPackages` en tiempo de ejecución |
+| `definitions/` | `Definitions` desde packages FHIR: embebidas (R4, R4B, R5), `LoadPackages` y `LoadPackagesWith(Options{Select})` en tiempo de ejecución. `conflicts.go` es la ADR-009: varias definiciones para el mismo tipo y código |
 | `cmd/gendefs`, `scripts/` | Generación de los datos embebidos y descarga de packages |
 | `extractor.go`, `index.go` | `New`, `Extract`, `Unsupported` y los tipos del índice |
 | `composite.go` | Composites (plan 004): una entrada por elemento de la expresión, con los valores de cada componente leídos con la regla de su tipo. `near` (special) está en `adr001.go` |

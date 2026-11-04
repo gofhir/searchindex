@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -70,7 +71,9 @@ type Extractor struct {
 	unsupported map[unsupportedKey]Unsupported
 }
 
-type unsupportedKey struct{ url, valueType string }
+// unsupportedKey identifica una entrada de Unsupported: un par SearchParameter–tipo
+// de valor, o un conflicto sin resolver (el código y el conjunto de URL, plan 006).
+type unsupportedKey struct{ param, urls, url, valueType string }
 
 // New valida la configuración y crea un Extractor. Las expresiones se compilan
 // la primera vez que se usan. Los composites cuyos componentes no se pueden
@@ -109,6 +112,7 @@ func New(cfg Config) (*Extractor, error) {
 	}
 	x.opts = append(x.opts, fhirpath.WithMaxCollectionSize(limit))
 	x.checkComposites()
+	x.checkConflicts()
 	return x, nil
 }
 
@@ -253,12 +257,16 @@ func (x *Extractor) value(paramType string, v types.Value, loc *time.Location, s
 }
 
 // Unsupported lista los pares SearchParameter–tipo de valor que este Extractor
-// encontró y no sabe indexar, ordenados por Code. Crece a medida que llegan
+// encontró y no sabe indexar, y los códigos con definiciones en conflicto sin
+// resolver (una entrada por código y conjunto de URL, con ResourceTypes y URLs),
+// ordenados por Code, URL, tipo de valor y URLs. Crece a medida que llegan
 // recursos con tipos nuevos; cada par aparece una vez.
 func (x *Extractor) Unsupported() []Unsupported {
 	x.mu.Lock()
 	out := make([]Unsupported, 0, len(x.unsupported))
 	for _, u := range x.unsupported {
+		u.URLs = slices.Clone(u.URLs)
+		u.ResourceTypes = slices.Clone(u.ResourceTypes)
 		out = append(out, u)
 	}
 	x.mu.Unlock()
@@ -269,18 +277,58 @@ func (x *Extractor) Unsupported() []Unsupported {
 		if out[i].URL != out[j].URL {
 			return out[i].URL < out[j].URL
 		}
-		return out[i].ValueType < out[j].ValueType
+		if out[i].ValueType != out[j].ValueType {
+			return out[i].ValueType < out[j].ValueType
+		}
+		return slices.Compare(out[i].URLs, out[j].URLs) < 0
 	})
 	return out
 }
 
 func (x *Extractor) unsupport(sp SearchParameter, valueType, reason string) {
-	k := unsupportedKey{sp.URL, valueType}
+	k := unsupportedKey{param: sp.Code, url: sp.URL, valueType: valueType}
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	if _, seen := x.unsupported[k]; !seen {
 		x.unsupported[k] = Unsupported{Param: sp.Code, URL: sp.URL, ParamType: sp.Type, ValueType: valueType, Expression: sp.Expression, Reason: reason}
 	}
+}
+
+// checkConflicts agrega a Unsupported los (tipo, código) sin resolver de las
+// definiciones (plan 006, ADR-009): ninguno de los candidatos se indexa. Hay una
+// entrada por código y conjunto de URL, con todos los tipos afectados, no una por
+// tipo. URL queda vacío: la entrada no es de una definición.
+func (x *Extractor) checkConflicts() {
+	const reason = "conflicting SearchParameter definitions"
+	for _, c := range x.defs.Conflicts() {
+		if c.Rule != ConflictUnresolved {
+			continue
+		}
+		urls := slices.Clone(c.URLs)
+		sort.Strings(urls)
+		k := unsupportedKey{param: c.Code, urls: fmt.Sprintf("%q", urls)}
+		u, seen := x.unsupported[k]
+		if !seen {
+			u = Unsupported{Param: c.Code, Reason: reason, URLs: urls, ParamType: x.commonType(urls)}
+		}
+		u.ResourceTypes = append(u.ResourceTypes, c.ResourceType)
+		sort.Strings(u.ResourceTypes)
+		x.unsupported[k] = u
+	}
+}
+
+// commonType es el tipo de parámetro que comparten todas las candidatas, o
+// vacío si difieren o alguna no se resuelve.
+func (x *Extractor) commonType(urls []string) string {
+	typ := ""
+	for i, u := range urls {
+		sp, ok := x.defs.SearchParameterByURL(u)
+		if !ok || (i > 0 && sp.Type != typ) {
+			return ""
+		}
+		typ = sp.Type
+	}
+	return typ
 }
 
 // rawValue es el JSON de un valor, para las advertencias.

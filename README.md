@@ -108,7 +108,17 @@ func ExampleExtractor_Extract() {
 
 ## Cargar packages en tiempo de ejecución
 
-Además de `definitions.R4()`, `R4B()` y `R5()`, `definitions.LoadPackages(paths...)` lee packages NPM (`.tgz`): primero el núcleo, que fija la versión, y luego guías de implementación de la misma serie. Si una URL de `SearchParameter` aparece en más de un package, una cascada decide sin depender del orden: los idénticos cuentan como uno; entre los de mayor `status` gana la mayor `version` semver; un empate entre distintos es error. `Set.Overrides()` lista cada definición descartada y qué paso decidió. Los packages oficiales se descargan con `make check-packages`, con su SHA-256 fijado en `scripts/packages.sha256`.
+Además de `definitions.R4()`, `R4B()` y `R5()`, `definitions.LoadPackages(paths...)` lee packages NPM (`.tgz`): primero el núcleo, que fija la versión, y luego guías de implementación de la misma serie. Si una URL de `SearchParameter` aparece en más de un package, una cascada decide sin depender del orden: los idénticos cuentan como uno; entre los de mayor `status` gana la mayor `version` semver; un empate entre distintos es error. `Set.Overrides()` lista cada definición descartada y qué paso decidió.
+
+Una guía puede traer un `SearchParameter` con otra URL pero el mismo `code` que uno del núcleo para el mismo tipo (US Core 6.1.0 sobre R4: 93 casos). `Set.Conflicts()` los lista, con su ganador y la regla (ADR-009): primero la selección del llamador, luego los `experimental: true` pierden contra los que no lo son (ausente cuenta como no experimental), luego gana el tipo más cercano en la cadena `baseDefinition`. Si ninguna decide, el código no se indexa: sale de `SearchParameters(tipo)` y va a `Extractor.Unsupported()` con el motivo «conflicting SearchParameter definitions», sin hacer fallar la carga. Para elegir, pase los pares `(tipo, url)` del `CapabilityStatement` de su servidor:
+
+```go
+set, err := definitions.LoadPackagesWith(definitions.Options{
+	Select: []definitions.Selection{{Type: "Observation", URL: "http://hl7.org/fhir/us/core/SearchParameter/us-core-observation-patient"}},
+}, corePackage, usCorePackage)
+```
+
+Una selección inválida (URL inexistente, tipo al que no aplica, dos URL para el mismo código) no hace fallar la carga: queda en `Set.Selections()` con su diagnóstico, y quien carga decide qué hacer con él. Los perdedores siguen en `AllSearchParameters` y `SearchParameterByURL`. Los packages oficiales se descargan con `make check-packages`, con su SHA-256 fijado en `scripts/packages.sha256`.
 
 ## Qué no hace
 

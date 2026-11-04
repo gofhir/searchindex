@@ -12,6 +12,7 @@ import (
 	"path"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -32,6 +33,14 @@ type Data struct {
 	// único sistema de códigos del ValueSet de su binding required (plan 003,
 	// D2). Solo las rutas cuyo ValueSet incluye un solo sistema completo.
 	BindingSystems map[string]string `json:"bindingSystems"`
+	// Experimental: las URL de los SearchParameter con experimental true
+	// (plan 006, R1). Ausente cuenta como no experimental.
+	Experimental []string `json:"experimental,omitempty"`
+	// Abstract: los tipos de recurso con StructureDefinition.abstract true
+	// (Resource no figura en BaseTypes; DomainResource y, en R5, CanonicalResource
+	// y MetadataResource). Un tipo concreto es uno de BaseTypes que no está aquí
+	// (plan 006: la unidad de un conflicto es el tipo concreto).
+	Abstract []string `json:"abstract,omitempty"`
 	// Overrides: las URL de SearchParameter repetidas entre packages y la
 	// decisión de cada una (plan 005, §3.4). No se embebe: los datos embebidos
 	// salen del núcleo, que no repite URL.
@@ -58,7 +67,7 @@ func LoadPackages(paths ...string) (*Set, error) {
 	if err != nil {
 		return nil, err
 	}
-	return fromData(d)
+	return fromData(d, nil)
 }
 
 // ReadPackages extrae las definiciones de los packages sin construir el Set
@@ -123,7 +132,11 @@ func ReadPackages(paths ...string) (*Data, error) {
 	}
 	for _, c := range chosen {
 		d.SearchParameters = append(d.SearchParameters, c.sp)
+		if c.experimental {
+			d.Experimental = append(d.Experimental, c.sp.URL)
+		}
 	}
+	sort.Strings(d.Experimental)
 	for elementPath, vs := range b.required {
 		if system, ok := b.systems[vs]; ok && system != "" {
 			d.BindingSystems[elementPath] = system
@@ -133,6 +146,8 @@ func ReadPackages(paths ...string) (*Data, error) {
 	for t := range d.ArrayPaths {
 		sort.Strings(d.ArrayPaths[t])
 	}
+	sort.Strings(d.Abstract)
+	d.Abstract = slices.Compact(d.Abstract)
 	return d, nil
 }
 
@@ -151,6 +166,7 @@ func (d *Data) Encode(w io.Writer) error {
 type structureDefinition struct {
 	Kind           string `json:"kind"`
 	Derivation     string `json:"derivation"`
+	Abstract       bool   `json:"abstract"`
 	Type           string `json:"type"`
 	BaseDefinition string `json:"baseDefinition"`
 	Snapshot       struct {
@@ -203,6 +219,9 @@ type candidate struct {
 	status string
 	pkg    string
 	first  bool // viene del primer package de la lista (el núcleo)
+	// experimental: SearchParameter.experimental; ausente es falso (R5
+	// meaningWhenMissing). Es la entrada de R1, ADR-009.
+	experimental bool
 }
 
 // readPackage agrega al Data las rutas repetibles y los tipos base del
@@ -254,7 +273,8 @@ func readPackage(file string, d *Data, b *bindings) (*manifestInfo, []candidate,
 		case "SearchParameter":
 			var sp struct {
 				searchindex.SearchParameter
-				Status string `json:"status"`
+				Status       string `json:"status"`
+				Experimental bool   `json:"experimental"`
 			}
 			if err := json.Unmarshal(raw, &sp); err != nil {
 				return nil, nil, fmt.Errorf("%s: %w", h.Name, err)
@@ -262,7 +282,7 @@ func readPackage(file string, d *Data, b *bindings) (*manifestInfo, []candidate,
 			if sp.Code == "" {
 				continue
 			}
-			cands = append(cands, candidate{sp: sp.SearchParameter, status: sp.Status})
+			cands = append(cands, candidate{sp: sp.SearchParameter, status: sp.Status, experimental: sp.Experimental})
 		case "ValueSet":
 			var vs valueSet
 			if err := json.Unmarshal(raw, &vs); err != nil {
@@ -290,6 +310,9 @@ func readPackage(file string, d *Data, b *bindings) (*manifestInfo, []candidate,
 			}
 			if sd.BaseDefinition != "" {
 				d.BaseTypes[sd.Type] = path.Base(sd.BaseDefinition)
+			}
+			if sd.Abstract {
+				d.Abstract = append(d.Abstract, sd.Type)
 			}
 			for _, el := range sd.Snapshot.Element {
 				if el.Max != "" && el.Max != "0" && el.Max != "1" {
@@ -412,7 +435,7 @@ func resolveURL(url string, cands []candidate) (candidate, []Override, error) {
 next:
 	for _, c := range cands {
 		for _, g := range groups {
-			if g.rep.status == c.status && reflect.DeepEqual(g.rep.sp, c.sp) {
+			if g.rep.status == c.status && g.rep.experimental == c.experimental && reflect.DeepEqual(g.rep.sp, c.sp) {
 				g.others = append(g.others, c.pkg)
 				continue next
 			}

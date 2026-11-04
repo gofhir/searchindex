@@ -240,11 +240,13 @@ type componentPath struct {
 
 var typeFilter = regexp.MustCompile(`^(.*)\.(?:as|ofType)\((\w+)\)$`)
 
-// selectionLosses: ramas de componente que fhirpath no selecciona aunque la
-// especificación diga que leen, por un defecto conocido de la librería. No se
-// controlan por las hojas de gen, y el diferencial y el alcance las muestran
-// (plan 004 §1.5.9: value.as(DateTime) da vacío sobre un dateTime en
-// fhirpath v1.16.6; anexo A del plan 004, gofhir/fhirpath#241).
+// selectionLosses: ramas de componente que fhirpath no selecciona aunque una
+// lectura de la especificación diga que leen. No se controlan por las hojas de
+// gen, y el diferencial y el alcance las muestran (plan 004 §1.5.9:
+// value.as(DateTime) da vacío sobre un dateTime). Es una decisión de fhirpath,
+// no un defecto: as() de un primitivo FHIR por un tipo System responde como
+// is() en todas las versiones, igual que fhirpath.js y el validador de HL7
+// (gofhir/fhirpath#241, cerrado sin cambio, y #259; anexo A del plan 004).
 var selectionLosses = map[string]bool{"value.as(DateTime)": true}
 
 // componentPaths lee las ramas de la expresión de un componente. Una rama

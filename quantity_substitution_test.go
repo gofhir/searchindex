@@ -168,6 +168,10 @@ const ucumSystemURL = "http://unitsofmeasure.org"
 // para extraer solo lo que la sustitución cambia.
 type numericOnly struct{ searchindex.Definitions }
 
+// Conflicts: estas definiciones filtran los parámetros y no tienen conflictos propios
+// (plan 006).
+func (numericOnly) Conflicts() []searchindex.Conflict { return nil }
+
 func (d numericOnly) SearchParameters(resourceType string) []searchindex.SearchParameter {
 	var out []searchindex.SearchParameter
 	for _, sp := range d.Definitions.SearchParameters(resourceType) {

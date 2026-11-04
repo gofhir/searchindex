@@ -260,6 +260,8 @@ En la primera corrida (`docs/evidence/2026-10-26-1140-mutations.md`), C9 y C10 n
 
 Publicados el 28-10-2026, con la aprobación del usuario, como tres issues porque son tres defectos independientes: #241 es el punto 1 (`as`/`is` frente a `ofType`), #242 el punto 2 (`WithMaxCollectionSize`) y #243 el punto 3 (unión cuadrática, que enlaza #240). Antes se buscaron duplicados y no había. Los tres se reprodujeron el mismo día en v1.16.6 y en `main` (2e1f2b1). Los tiempos de #243 se volvieron a medir, con carga promedio de 12. Lo que sigue es el borrador original.
 
+**Actualización 03-11-2026:** #241 se cerró sin cambio de código. fhirpath sigue a fhirpath.js 5.2.0 y al validador de HL7 6.10.2, que dan vacío en `value.as(DateTime)` sobre un dateTime en R4 y R5; lo registra en [#259](https://github.com/gofhir/fhirpath/issues/259) y en su `CONFORMANCE.md`. La pérdida conocida de `Observation-code-value-date` en R4 y R4B queda como decisión de fhirpath, no como defecto por corregir. `ofType()` sí conserva el valor (fhirpath#258), pero la expresión de la especificación usa `as()`.
+
 **Título:** `ofType()` and `as`/`is` disagree on a FHIR type name; `MaxCollectionSize` is not enforced on navigation
 
 **Cuerpo:**

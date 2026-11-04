@@ -34,7 +34,7 @@ var compositeLosses = func() map[string]map[string]string {
 		sp + "Observation-combo-code-value-quantity":     narrower("Observation-combo-value-quantity", "value.as(Quantity)", "SampledData (Observation-ekg)"),
 	}
 	r4 := map[string]string{
-		sp + "Observation-code-value-date":   "known loss (plan 004 §1.5.9): value.as(DateTime) gives nothing on a dateTime with fhirpath v1.16.6 (gofhir/fhirpath#241)",
+		sp + "Observation-code-value-date":   "known loss (plan 004 §1.5.9): value.as(DateTime) gives nothing on a dateTime: fhirpath answers as() of a FHIR primitive by a System type like is(), by design (gofhir/fhirpath#241, closed without change; #259)",
 		sp + "Observation-code-value-string": narrower("Observation-value-string", "value.as(string)", "CodeableConcept.text"),
 	}
 	out := map[string]map[string]string{"R4": {}, "R4B": {}, "R5": {

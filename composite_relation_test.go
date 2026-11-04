@@ -27,6 +27,10 @@ type syntheticDefs struct {
 	params []searchindex.SearchParameter
 }
 
+// Conflicts: los parámetros sintéticos no tienen conflictos (plan 006); los de la
+// versión real no deben llegar a Unsupported de este Extractor.
+func (d syntheticDefs) Conflicts() []searchindex.Conflict { return nil }
+
 func (d syntheticDefs) SearchParameters(string) []searchindex.SearchParameter { return d.params }
 func (d syntheticDefs) AllSearchParameters() []searchindex.SearchParameter    { return nil }
 func (d syntheticDefs) SearchParameterByURL(string) (searchindex.SearchParameter, bool) {

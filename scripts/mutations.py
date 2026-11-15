@@ -468,10 +468,88 @@ muts = {
  'M33-equal-ignores-effective-resolution': [('definitions/definitions.go', '		reflect.DeepEqual(s.experimental, o.experimental) &&\n		slices.Equal(s.concrete, o.concrete) &&\n		reflect.DeepEqual(s.params, o.params) &&\n		reflect.DeepEqual(s.conflicts, o.conflicts) &&\n		reflect.DeepEqual(s.selections, o.selections)', '		reflect.DeepEqual(s.experimental, o.experimental)')],
  'M34-unsupported-shares-urls': [('extractor.go', '		u.URLs = slices.Clone(u.URLs)\n', '')],
  'M35-unsupported-shares-resource-types': [('extractor.go', '		u.ResourceTypes = slices.Clone(u.ResourceTypes)\n', '')],
+ # Plan 007: la comprobación de los ADR (adr_check_test.go): sección, citas, inventario de tests y targets.
+ 'V1-section-runs-to-the-end': [('adr_check_test.go', 'lines[i].level >= 1 && lines[i].level <= 2', 'false')],
+ 'V2-level-one-does-not-end-the-section': [('adr_check_test.go', 'lines[i].level >= 1 && lines[i].level <= 2', 'lines[i].level == 2')],
+ 'V3-level-three-ends-the-section': [('adr_check_test.go', 'lines[i].level >= 1 && lines[i].level <= 2', 'lines[i].level >= 1 && lines[i].level <= 3')],
+ 'V4-backtick-fence-never-closes': [('adr_check_test.go', 'if indent <= 3 && closesFence(rest, openCh, openN) {', "if indent <= 3 && openCh != '`' && closesFence(rest, openCh, openN) {")],
+ 'V5-tilde-fence-never-closes': [('adr_check_test.go', 'if indent <= 3 && closesFence(rest, openCh, openN) {', "if indent <= 3 && openCh != '~' && closesFence(rest, openCh, openN) {")],
+ 'V6-shorter-line-closes-the-fence': [('adr_check_test.go', 'return k >= n && strings.TrimSpace(s[k:]) == ""', 'return k >= 3 && strings.TrimSpace(s[k:]) == ""')],
+ 'V7-longer-line-does-not-close-the-fence': [('adr_check_test.go', 'return k >= n && strings.TrimSpace(s[k:]) == ""', 'return k == n && strings.TrimSpace(s[k:]) == ""')],
+ 'V8-closing-char-ignored': [('adr_check_test.go', 'return k >= n && strings.TrimSpace(s[k:]) == ""', 'return k >= n && strings.TrimSpace(s[k:]) == "" || strings.Trim(s, "`~") == "" && len(s) >= n')],
+ 'V9-tilde-fence-not-opened': [('adr_check_test.go', 'if s == "" || (s[0] != \'`\' && s[0] != \'~\') {', 'if s == "" || s[0] != \'`\' {')],
+ 'V10-backtick-fence-not-opened': [('adr_check_test.go', 'if s == "" || (s[0] != \'`\' && s[0] != \'~\') {', 'if s == "" || s[0] != \'~\' {')],
+ 'V11-four-spaces-still-open-fences': [('adr_check_test.go', 'case indent >= 4:', 'case indent >= 5:')],
+ 'V12-setext-accepted': [('adr_check_test.go', '} else if prevText && isSetextUnderline(rest) {', '} else if false && prevText && isSetextUnderline(rest) {')],
+ 'V13-thematic-break-is-setext': [('adr_check_test.go', '} else if prevText && isSetextUnderline(rest) {', '} else if (prevText || true) && isSetextUnderline(rest) {')],
+ 'V14-setext-equals-accepted': [('adr_check_test.go', "(s[0] != '=' && s[0] != '-')", "s[0] != '-'")],
+ 'V15-crlf-not-normalized-in-adr': [('adr_check_test.go', 'text := strings.ReplaceAll(string(b), "\\r\\n", "\\n")', 'text := string(b)')],
+ 'V16-heading-prefix-matches': [('adr_check_test.go', 'l.title != adrSectionName', '!strings.HasPrefix(l.title, adrSectionName)')],
+ 'V17-level-three-is-the-section': [('adr_check_test.go', 'l.level != 2 ||', 'l.level < 2 ||')],
+ 'V18-repeated-section-accepted': [('adr_check_test.go', 'if start >= 0 {\n\t\t\treturn nil, fmt.Errorf("repeated', 'if false {\n\t\t\treturn nil, fmt.Errorf("repeated')],
+ 'V19-closing-hashes-kept': [('adr_check_test.go', 'title = strings.TrimSpace(trimmed)', '_ = trimmed')],
+ 'V20-heading-needs-no-space': [('adr_check_test.go', "(level < len(s) && s[level] != ' ' && s[level] != '\\t')", 'false')],
+ 'V21-fenced-lines-are-read': [('adr_check_test.go', 'if l.fence {\n\t\t\t\tcontinue\n\t\t\t}', '')],
+ 'V22-missing-status-accepted': [('adr_check_test.go', 'if adrStatus.FindStringSubmatch(text) == nil {', 'if false {')],
+ 'V23-empty-section-accepted': [('adr_check_test.go', 'if len(cites) == 0 {', 'if false {')],
+ 'V24-names-read-from-prose': [('adr_check_test.go', 'for _, span := range codeSpans(l.text) {', 'for _, span := range append(codeSpans(l.text), strings.Fields(l.text)...) {')],
+ 'V25-subtest-path-accepted': [('adr_check_test.go', '`^(Test|Fuzz)[A-Za-z0-9_]*\\*?$`', '`^(Test|Fuzz)[A-Za-z0-9_/]*\\*?$`')],
+ 'V26-benchmark-and-example-accepted': [('adr_check_test.go', '`^(Test|Fuzz)[A-Za-z0-9_]*\\*?$`', '`^(Test|Fuzz|Benchmark|Example)[A-Za-z0-9_]*\\*?$`'), ('adr_check_test.go', 'if (p == "Test" || p == "Fuzz") && adrTestCite.MatchString(span) {', 'if adrTestCite.MatchString(span) {')],
+ 'V27-benchmark-ignored': [('adr_check_test.go', '[]string{"Test", "Fuzz", "Benchmark", "Example"}', '[]string{"Test", "Fuzz", "Example"}')],
+ 'V28-example-ignored': [('adr_check_test.go', '[]string{"Test", "Fuzz", "Benchmark", "Example"}', '[]string{"Test", "Fuzz", "Benchmark"}')],
+ 'V29-malformed-span-ignored': [('adr_check_test.go', 'return "", fmt.Sprintf("`%s` is not a citation: use `TestX`, `FuzzX` or `TestX*`", span)', 'return "", ""')],
+ 'V30-prefix-without-star-suffices': [('adr_check_test.go', '\tif !set[cite] {', '\tif !set[cite] && !prefixExists(set, cite) {'), ('adr_check_test.go', '// isTestName sigue', 'func prefixExists(set map[string]bool, prefix string) bool {\n\tfor name := range set {\n\t\tif strings.HasPrefix(name, prefix) {\n\t\t\treturn true\n\t\t}\n\t}\n\treturn false\n}\n\n// isTestName sigue')],
+ 'V31-family-without-star-needs-no-match': [('adr_check_test.go', '\t\treturn fmt.Sprintf("`%s` matches no function that go test runs", cite)', '\t\treturn ""')],
+ 'V33-span-spaces-kept': [('adr_check_test.go', 'content = content[1 : len(content)-1]', '_ = content')],
+ 'V34-testdata-walked': [('adr_check_test.go', 'n == "testdata" || ', '')],
+ 'V35-vendor-walked': [('adr_check_test.go', 'n == "vendor" || ', '')],
+ 'V36-dot-dirs-walked': [('adr_check_test.go', 'strings.HasPrefix(n, ".") || ', '')],
+ 'V37-underscore-dirs-walked': [('adr_check_test.go', ' || strings.HasPrefix(n, "_")', '')],
+ 'V38-root-skipped-by-its-name': [('adr_check_test.go', 'p != root && (n ==', '(n ==')],
+ 'V39-unrun-tags-included': [('adr_check_test.go', 'build.Default.ImportDir(p, 0)', 'func() (*build.Package, error) { c := build.Default; c.BuildTags = []string{"integration"}; return c.ImportDir(p, 0) }()')],
+ 'V40-hl7-tag-read-again': [('adr_check_test.go', 'build.Default.ImportDir(p, 0)', 'func() (*build.Package, error) { c := build.Default; c.BuildTags = []string{"hl7"}; return c.ImportDir(p, 0) }()')],
+ 'V41-all-files-selected': [('adr_check_test.go', 'build.Default.ImportDir(p, 0)', 'func() (*build.Package, error) { c := build.Default; c.UseAllFiles = true; return c.ImportDir(p, 0) }()')],
+ 'V42-non-test-files-read': [('adr_check_test.go', 'append(append([]string{}, pkg.TestGoFiles...), pkg.XTestGoFiles...)', 'append(append(append([]string{}, pkg.GoFiles...), pkg.TestGoFiles...), pkg.XTestGoFiles...)')],
+ 'V43-receiver-not-checked': [('adr_check_test.go', 'fn.Recv != nil ||', '')],
+ 'V44-type-parameters-not-checked': [('adr_check_test.go', ' || (fn.Type.TypeParams != nil && len(fn.Type.TypeParams.List) > 0)', '')],
+ 'V45-parameter-count-not-checked': [('adr_check_test.go', 'len(params.List) != 1 ||', '')],
+ 'V46-names-per-parameter-not-checked': [('adr_check_test.go', ' || len(params.List[0].Names) > 1', '')],
+ 'V47-parameter-type-not-checked': [('adr_check_test.go', 'ok && local != "" && pkg.Name == local && sel.Sel.Name == typ', 'ok && local != "" && pkg.Name == local')],
+ 'V48-lowercase-after-prefix-runs': [('adr_check_test.go', 'return rest == "" || !unicode.IsLower(r)', 'return rest == "" || !unicode.IsLower(r) || true')],
+ 'V49-target-pattern-letters-only': [('adr_check_test.go', '`^make ([A-Za-z0-9_.-]+)$`', '`^make ([a-z-]+)$`')],
+ 'V50-phony-counts': [('adr_check_test.go', 'if t != ".PHONY" {', 'if true {')],
+ 'V51-prerequisites-count': [('adr_check_test.go', 'for _, t := range strings.Fields(m[1]) {', 'for _, t := range strings.Fields(m[1] + " " + m[3]) {')],
+ 'V52-recipes-count': [('adr_check_test.go', 'if wasContinued || strings.HasPrefix(line, "\\t") {', 'if wasContinued {')],
+ 'V53-define-counts': [('adr_check_test.go', '\t\tcase makeDefine.MatchString(trimmed):\n\t\t\tdefine++\n', '')],
+ 'V54-ifeq-counts': [('adr_check_test.go', '(ifeq|ifneq|ifdef|ifndef)', '(ifneq|ifdef|ifndef)')],
+ 'V55-ifneq-counts': [('adr_check_test.go', '(ifeq|ifneq|ifdef|ifndef)', '(ifeq|ifdef|ifndef)')],
+ 'V56-ifdef-counts': [('adr_check_test.go', '(ifeq|ifneq|ifdef|ifndef)', '(ifeq|ifneq|ifndef)')],
+ 'V57-ifndef-counts': [('adr_check_test.go', '(ifeq|ifneq|ifdef|ifndef)', '(ifeq|ifneq|ifdef)')],
+ 'V58-nested-conditionals-flat': [('adr_check_test.go', 'cond = max(cond-1, 0)', 'cond = 0')],
+ 'V59-assignment-is-a-rule': [('adr_check_test.go', 'strings.Contains(prereqs, "=")', 'strings.HasPrefix(prereqs, "=") || strings.HasPrefix(prereqs, ":=")')],
+ 'V60-colon-equals-is-a-rule': [('adr_check_test.go', 'strings.Contains(prereqs, "=")', 'strings.HasPrefix(prereqs, "=")')],
+ 'V61-continuation-lines-read': [('adr_check_test.go', 'if wasContinued || strings.HasPrefix', 'if wasContinued && false || strings.HasPrefix')],
+ 'V62-double-colon-is-no-rule': [('adr_check_test.go', '(::?)(.*)$`', '(:)([^:].*|)$`')],
+ 'V63-crlf-not-normalized-in-makefile': [('adr_check_test.go', 'strings.Split(strings.ReplaceAll(string(b), "\\r\\n", "\\n"), "\\n") {\n\t\twasContinued', 'strings.Split(string(b), "\\n") {\n\t\twasContinued')],
+    'V64-target-variable-is-a-rule': [('adr_check_test.go', 'strings.Contains(prereqs, "=")', 'strings.Contains(prereqs, "=") && false')],
+    'V65-target-variable-needs-spaces': [('adr_check_test.go', 'strings.Contains(prereqs, "=")', 'strings.Contains(prereqs, " = ")')],
+    'V66-recipe-after-semicolon-read': [('adr_check_test.go', 'strings.Cut(m[3], ";")', 'strings.Cut(m[3], "\\x00")')],
+    'V67-nested-modules-walked': [('adr_check_test.go', 'p != root && err == nil', 'err == nil && false')],
+    'V68-root-go-mod-skips-the-root': [('adr_check_test.go', 'p != root && err == nil', 'err == nil')],
+    'V77-import-alias-not-resolved': [('adr_check_test.go', 'return im.Name.Name, true', 'return "testing", true')],
+    'V78-dot-import-accepted': [('adr_check_test.go', 'if im.Name.Name == "." || im.Name.Name == "_" {', 'if false {')],
+    'V79-results-not-checked': [('adr_check_test.go', 'if fn.Type.Results != nil && len(fn.Type.Results.List) > 0 {', 'if false {')],
+    'V89-make-comment-not-stripped': [('adr_check_test.go', 'strings.TrimSpace(stripMakeComment(line))', 'strings.TrimSpace(line)')],
+    'V90-make-escaped-hash-is-a-rule': [('adr_check_test.go', 'escapedHash := strings.Contains(line, `\\#`)', 'escapedHash := false')],
+    'V92-dash-target-is-a-make-target': [('adr_check_test.go', 'if strings.HasPrefix(t, "-") {', 'if false {')],
+    'V91-import-path-not-unquoted': [('adr_check_test.go', 'err != nil || path != "testing" {', 'err != nil || path != "testing" || im.Path.Value != "\\"testing\\"" {')],
 }
 
-ORACLES = "TestStringAddressDateShapedElements|TestDatePrecisionIntervals|TestDateTimeWithTime|TestInstant|TestDateFormsInvalidForTheirType|TestUnparseableDates|TestDatesInTheCallZone|TestPeriod|TestLoadPackagesVersionSynthetic|TestLoadPackagesDuplicateURL|TestLoadPackagesOrderIndependent|TestLoadPackagesIdenticalKeepsCore|TestCompareSemver|TestStringLiteralsGuard|TestLoadPackagesRealSets|TestFHIRNamesOnlyInADR001|TestTiming|TestDateOnStringIsUnsupported|TestDateOnAgeIsUnsupported|TestDateMetamorphicEquivalentForms|TestDateMetamorphicZoneShift|TestDateParamTypesCovered|TestNoDateValueDropped|TestDateFormsMatchRegex|TestOracleDate|TestOracleExpectedDate|TestOracleDateReasons|TestNumber|TestQuantity|TestCanonical|TestNonAffineSpecialUnitsHaveNoCanonical|TestBindingSystem|TestBounds|TestCanonicalOfDefinitionsFollowsEssence|TestCanonicalizerIsConcurrent|TestComposite|TestNear|TestSpecialNotImplemented|TestFilterOnce|TestCompositionRelation|TestUnionEquality|TestCompositeOracleSeesSharedNavigation|TestLocationsUnder|TestSearchParameterByCanonical|TestAllSearchParameters|TestUnknownParamTypesAreReported|TestEmbeddedMatchesPackages|TestDateFormSubstitution|TestHL7DateForms|TestLocalDayBounds|TestLocalDaysCoverTheirDate|TestLocalDayBoundsMatchBruteForce|TestZoneBoundsDefect|TestZoneBoundsDefectEdges|TestLocalDaysBounds|TestNextCalendarDay|TestZoneDataDefectIsReported|TestFhirpathInvalidFormsKnownLoss|TestSilentDateDropsSeesIdenticalValues|TestElementTypes|TestSubtypesAndValuelessRows|TestTokenIdentifier|TestProfiledTypesFollowTheirProfile|TestProfileForVersioned|TestDeriveAttachmentWithoutData|TestTypeSDVersionedProfile|TestNoProfileOnSpecialBuilders|TestAttachmentDigest|TestAttachmentSizeAndHashFromData|TestNoProfileOrAttachmentErrors|TestContainedOnlyWhereDefined|TestExcludeOfAPartialValueSet|TestBindingVersionFallbackIsRecorded|TestUnsourcedRecoversEveryCodedChoice|TestExcludeOfAnotherVersionIsNoCycle|TestFallbackOfANonWinningVersionIsRecorded|TestTypeOf|TestTypeOfMatchesGeneratedLeaves|TestCachePathFollowsAMovedCheckout|TestReadVerdictsAcceptsExplainedNoVerdict|TestPolicyHashSeesExceptionFlag|TestRepeatedCodeHasNoDisplay|TestForbiddenRulesJudgeLocations|TestMandatoryChildrenWritten|TestContainedHaveTheirMandatoryElements|TestListsDoNotRepeatCodes|TestNoObjectOnlyWithID|TestNarrativeHasDiv|TestContactPointEdgeUseFromBinding|TestResourceIDHasTheIDGrammar|TestCanonicalsUseThePlaceholderBase|TestCodingVersionOnlyOnFillers|TestUnsourcedOnlyOptionalRequired|TestUnsourcedElementsOnlyInTheirVariant|TestUnsourcedVariantAddsSomething|TestUnresolvedBindingsGolden|TestWholeSystemOfUnloadedCodeSystem|TestLanguageAndMimeTypeFromEnumeratedCodes|TestNotWholeSystem|TestOracleAmbiguousValue|TestDisplayFromConcept|TestDisplayNodesMatchTheirConcept|TestLoadPrecedence|TestTerminologyDefinesNoTypes|TestVersionedIncludeFallsBack|TestExpansionWithinOfficialExpansion|TestExcludeIsApplied|TestIncludeIntersectsItsValueSets|TestIncludeOfValueSetsOnlyIntersects|TestGenPackagesArePinned|TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm|TestJudgeFixture|TestLoadDivergencesRejects|TestForVersion|TestIdentity|TestParseCoreManifest|TestCoreOfOfficialPackages|TestReadIsStrict|TestReadKeepsRawLocation|TestVerdictsRoundTrip|TestReadVerdictsRejects|TestParsePinnedPackages|TestEnvHash|TestBuildHome|TestCheckSummary|TestStale|TestLines|TestParseLog|TestHL7Verdicts|TestPolicyHash|TestCache|TestRunner|TestSourceCompleteness|TestSourceValues|TestSpec|TestReview|TestCore|TestUSCore|TestSelect|TestCARINBB|TestMCODE|TestR5Guide|TestPublishedCapabilityStatement|TestConflicts|TestResolution|TestLoserOnly|TestSingleCandidate|TestAbsentExperimental|TestExperimental|TestEmbeddedDataHasExperimental|TestDuplicateURLDiffering|TestUnsupported|TestNewReports|TestNewWithout|TestFilterOnly|TestEqualComparesAbstract"
+ORACLES = "TestStringAddressDateShapedElements|TestDatePrecisionIntervals|TestDateTimeWithTime|TestInstant|TestDateFormsInvalidForTheirType|TestUnparseableDates|TestDatesInTheCallZone|TestPeriod|TestLoadPackagesVersionSynthetic|TestLoadPackagesDuplicateURL|TestLoadPackagesOrderIndependent|TestLoadPackagesIdenticalKeepsCore|TestCompareSemver|TestStringLiteralsGuard|TestLoadPackagesRealSets|TestFHIRNamesOnlyInADR001|TestTiming|TestDateOnStringIsUnsupported|TestDateOnAgeIsUnsupported|TestDateMetamorphicEquivalentForms|TestDateMetamorphicZoneShift|TestDateParamTypesCovered|TestNoDateValueDropped|TestDateFormsMatchRegex|TestOracleDate|TestOracleExpectedDate|TestOracleDateReasons|TestNumber|TestQuantity|TestCanonical|TestNonAffineSpecialUnitsHaveNoCanonical|TestBindingSystem|TestBounds|TestCanonicalOfDefinitionsFollowsEssence|TestCanonicalizerIsConcurrent|TestComposite|TestNear|TestSpecialNotImplemented|TestFilterOnce|TestCompositionRelation|TestUnionEquality|TestCompositeOracleSeesSharedNavigation|TestLocationsUnder|TestSearchParameterByCanonical|TestAllSearchParameters|TestUnknownParamTypesAreReported|TestEmbeddedMatchesPackages|TestDateFormSubstitution|TestHL7DateForms|TestLocalDayBounds|TestLocalDaysCoverTheirDate|TestLocalDayBoundsMatchBruteForce|TestZoneBoundsDefect|TestZoneBoundsDefectEdges|TestLocalDaysBounds|TestNextCalendarDay|TestZoneDataDefectIsReported|TestFhirpathInvalidFormsKnownLoss|TestSilentDateDropsSeesIdenticalValues|TestElementTypes|TestSubtypesAndValuelessRows|TestTokenIdentifier|TestProfiledTypesFollowTheirProfile|TestProfileForVersioned|TestDeriveAttachmentWithoutData|TestTypeSDVersionedProfile|TestNoProfileOnSpecialBuilders|TestAttachmentDigest|TestAttachmentSizeAndHashFromData|TestNoProfileOrAttachmentErrors|TestContainedOnlyWhereDefined|TestExcludeOfAPartialValueSet|TestBindingVersionFallbackIsRecorded|TestUnsourcedRecoversEveryCodedChoice|TestExcludeOfAnotherVersionIsNoCycle|TestFallbackOfANonWinningVersionIsRecorded|TestTypeOf|TestTypeOfMatchesGeneratedLeaves|TestCachePathFollowsAMovedCheckout|TestReadVerdictsAcceptsExplainedNoVerdict|TestPolicyHashSeesExceptionFlag|TestRepeatedCodeHasNoDisplay|TestForbiddenRulesJudgeLocations|TestMandatoryChildrenWritten|TestContainedHaveTheirMandatoryElements|TestListsDoNotRepeatCodes|TestNoObjectOnlyWithID|TestNarrativeHasDiv|TestContactPointEdgeUseFromBinding|TestResourceIDHasTheIDGrammar|TestCanonicalsUseThePlaceholderBase|TestCodingVersionOnlyOnFillers|TestUnsourcedOnlyOptionalRequired|TestUnsourcedElementsOnlyInTheirVariant|TestUnsourcedVariantAddsSomething|TestUnresolvedBindingsGolden|TestWholeSystemOfUnloadedCodeSystem|TestLanguageAndMimeTypeFromEnumeratedCodes|TestNotWholeSystem|TestOracleAmbiguousValue|TestDisplayFromConcept|TestDisplayNodesMatchTheirConcept|TestLoadPrecedence|TestTerminologyDefinesNoTypes|TestVersionedIncludeFallsBack|TestExpansionWithinOfficialExpansion|TestExcludeIsApplied|TestIncludeIntersectsItsValueSets|TestIncludeOfValueSetsOnlyIntersects|TestGenPackagesArePinned|TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm|TestJudgeFixture|TestLoadDivergencesRejects|TestForVersion|TestIdentity|TestParseCoreManifest|TestCoreOfOfficialPackages|TestReadIsStrict|TestReadKeepsRawLocation|TestVerdictsRoundTrip|TestReadVerdictsRejects|TestParsePinnedPackages|TestEnvHash|TestBuildHome|TestCheckSummary|TestStale|TestLines|TestParseLog|TestHL7Verdicts|TestPolicyHash|TestCache|TestRunner|TestSourceCompleteness|TestSourceValues|TestSpec|TestReview|TestCore|TestUSCore|TestSelect|TestCARINBB|TestMCODE|TestR5Guide|TestPublishedCapabilityStatement|TestConflicts|TestResolution|TestLoserOnly|TestSingleCandidate|TestAbsentExperimental|TestExperimental|TestEmbeddedDataHasExperimental|TestDuplicateURLDiffering|TestUnsupported|TestNewReports|TestNewWithout|TestFilterOnly|TestEqualComparesAbstract|TestADRsHaveVerification|TestADRVerificationSection|TestADRVerificationCitations|TestADRVerificationInventory|TestADRVerificationTargets"
 
+
+# Los oráculos de la comprobación de los ADR (plan 007), para sus mutaciones.
+ADR_ORACLES = ["TestADRsHaveVerification", "TestADRVerificationSection", "TestADRVerificationCitations", "TestADRVerificationInventory", "TestADRVerificationTargets"]
 
 # Los oráculos de concurrencia: solo un detector de carreras (-race) los hace
 # fallar, así que corren aparte, con -race y sin packages (plan 005, §3.3).
@@ -704,6 +782,10 @@ def main():
         # detectaron la última vez (y siguen en ORACLES); si ninguno falla, todos.
         # Así «sin detectar» sigue exigiendo que pasen todos los oráculos.
         first = [t for t in hints.get(name, []) if re.search(ORACLES, t)]
+        # Las mutaciones de la comprobación de los ADR (plan 007) solo las ven
+        # sus propios oráculos: se prueban primero, sin esperar a las pistas.
+        if not first and all(f == "adr_check_test.go" for f, _, _ in pairs):
+            first = ADR_ORACLES
         oracles = []
         infra = ""
         if re.search(RACE_ORACLES, " ".join(hints.get(name, []))):

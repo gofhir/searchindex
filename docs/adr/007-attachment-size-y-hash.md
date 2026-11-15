@@ -24,5 +24,5 @@
 
 - `TestAttachmentDigest` (`internal/gen`): dos valores de `data` con su tamaño y su SHA-1 calculados aparte (`base64 -d`, `openssl dgst -sha1`), y un `data` que no es base64.
 - `TestAttachmentSizeAndHashFromData`: en cada Attachment generado de R4, R4B y R5, `size` y `hash` corresponden a `data`; sin `data` no aparecen.
-- `TestNoProfileOrAttachmentErrors` (tag `hl7`): HL7 no reporta `TYPE_SPECIFIC_CHECKS_DT_ATT_*` en las variantes sanas.
+- `make check-hl7`: corre TestNoProfileOrAttachmentErrors (tag hl7), y HL7 no reporta `TYPE_SPECIFIC_CHECKS_DT_ATT_*` en las variantes sanas.
 - Mutaciones D66, D67 y D68 en `make mutations`.

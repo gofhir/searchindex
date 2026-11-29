@@ -167,7 +167,8 @@ const (
 	PrecisionMonth
 	PrecisionDay
 	// PrecisionHour y PrecisionMinute vienen de formas que FHIR no admite
-	// (10:30 sin segundos): se indexan y llevan advertencia (DESIGN §7).
+	// (10:30 sin segundos): se indexan y llevan advertencia (DESIGN §7). En
+	// DateValue.Range son capacidad aritmética (ADR-008), no formas válidas.
 	PrecisionHour
 	PrecisionMinute
 	PrecisionSecond

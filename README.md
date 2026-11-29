@@ -97,6 +97,21 @@ func ExampleExtractor_Extract() {
 
 `Result.Index` agrupa los valores por código del parámetro (`Tokens`, `Strings`, `URIs`, `References`, `Dates`, `Numbers`, `Quantities`, `Composites`, `Coordinates`). Los tipos están en [`index.go`](index.go).
 
+### El intervalo de un valor de fecha
+
+`DateValue.Range(loc)` da el intervalo `[Start, End)` de un valor de fecha ya descompuesto, con la misma aritmética de la [ADR-008](docs/adr/008-fechas.md) que usa `Extract` (la hora local que no existe, la que se repite, el día que no existe). La gramática del texto de una consulta no está aquí: es de quien la interpreta. Los errores se distinguen con `errors.Is`: `ErrInvalidDateValue`, `ErrNoLocalTime`, `ErrNoLocalDay` y `ErrZoneData` (la base de zonas, no la entrada: responder con un error del servidor). Este código es `ExampleDateValue_Range` en [`example_test.go`](example_test.go).
+
+```go
+santiago, _ := time.LoadLocation("America/Santiago")
+day := searchindex.DateValue{Year: 2026, Month: 9, Day: 6, Precision: searchindex.PrecisionDay}
+r, err := day.Range(santiago) // [2026-09-06T04:00:00Z, 2026-09-07T03:00:00Z): dura 23 horas
+
+midnight := searchindex.DateValue{Year: 2026, Month: 9, Day: 6, Minute: 30, Precision: searchindex.PrecisionMinute}
+_, err = midnight.Range(santiago) // errors.Is(err, searchindex.ErrNoLocalTime)
+```
+
+`Hour` y `Minute` son capacidad aritmética, no formas FHIR válidas (la búsqueda exige los minutos si hay hora): rechazarlas es de quien valida la gramática.
+
 ## Contrato de `Extract(resourceType, resource, loc)`
 
 - **Sin I/O.** `resolve()` de FHIRPath no lee el almacenamiento: arma `{"resourceType", "id"}` desde el texto de la referencia, lo justo para que `where(resolve() is Patient)` filtre por tipo. Puede correr dentro de una transacción.

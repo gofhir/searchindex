@@ -56,6 +56,15 @@ Cada valor da un intervalo semiabierto `[Start, End)` en UTC (`DateRange`).
 - **Zona mixta en un Period:** si un límite tiene zona y el otro no, el otro se lee en ese offset, porque es la mejor evidencia de la zona del dato.
 - **Period invertido:** se descarta con advertencia si, ya expandido en esa lectura, termina antes de empezar. Puede pasar con un Period que `per-1` de R5 acepta, porque `per-1` (`start.lowBoundary() <= end.highBoundary()`) da al límite sin zona los offsets extremos, +14:00 y −12:00. Por ejemplo, de «2020-01-16» a «2020-01-15» sin zona, o de «2020-01-16» sin zona a «2020-01-15T23:00:00+05:00». Con zona mixta, solo una fecha sin hora (año, mes o día, que no lleva zona) frente a un offset puede cumplir `per-1`: un dateTime con hora y sin zona es inválido en sí mismo. Leído en la zona de la llamada, ese Period sí está invertido, y no se inventa un intervalo (decisión del usuario, plan 002 §11.9, H1). La muestra de HL7 lo confirma (`TestHL7DateForms`).
 
+### Intervalo de un valor ya descompuesto (plan 008)
+
+El intervalo de un valor de fecha descompuesto está exportado y es el mismo cálculo: `DateValue.Range(loc)` convierte el valor a `moment` y llama a `expand`, el camino de `Extract`, sin copia. La gramática del texto de una consulta (R4 search.html §3.1.1.4.7, R5 §3.2.1.5.7) no entra: es de quien interpreta la consulta.
+
+- **Validación, solo en `Range`.** Año 1 a 9999, calendario gregoriano sin normalizar (el 31-02 es error), mes, día, hora 0-23, minuto 0-59, segundo 0-60 y milisegundo 0-999 hasta la precisión; los campos más finos valen cero; offset de -14:00 a +14:00, y cero sin `HasZone`. `Extract` no cambia: conserva sus pérdidas conocidas, sus advertencias y el día que no existe como límite de un Period.
+- **`Hour` y `Minute` no bastan para los primitivos `dateTime` e `instant`**, como en la tabla de intervalos. En una consulta, la hora con minutos y sin segundos es válida; la hora sola no, porque la búsqueda exige los minutos si hay hora, y rechazarla es del consumidor.
+- **Errores, con `errors.Is`:** `ErrInvalidDateValue` primero. Después, con precisión de año, mes o día, un día que no existe en la zona da `ErrNoLocalDay`; con hora, la misma fecha da `ErrNoLocalTime` (Apia, 30-12-2011). `ErrZoneData` es la falla de golang/go#81583, no de la entrada (error del servidor, no del cliente). Con error, el `DateRange` es el cero.
+- **Límites de la salida:** el año 0001 en UTC empieza en `time.Time{}`; el 9999 termina en el año 10000; `9999-12-31T23:59:60Z` es válido aquí y su intervalo termina después, aunque `fhirpath` rechace ese texto (aquí no hay texto).
+
 ### Validez y advertencias
 
 **Tabla de formas.** Las formas `[hora]` y `[minuto]` no son válidas en ningún tipo.
@@ -101,4 +110,10 @@ Cada valor da un intervalo semiabierto `[Start, End)` en UTC (`DateRange`).
 - **Pérdida conocida de `fhirpath`:** `TestFhirpathInvalidFormsKnownLoss`.
 - **Oráculo independiente:** `TestGeneratedResources`, con `oracleDate` y `expectedDate` (regex y `time.Parse`, sin `datebounds`).
 - **Metamórficos y fuzzing:** `TestDateMetamorphicEquivalentForms`, `TestDateMetamorphicZoneShift` y `FuzzDateRange`.
+- **Intervalo de un valor descompuesto (plan 008):**
+  - `TestDateValueMatchesExtract` y `TestDateValueMatchesExtractOfficialExamples` comprueban el adaptador (el texto leído por un lector propio del test, contra `Extract`), no la aritmética, que comparten;
+  - `TestDateValueSpecCases`, `TestDateValuePrecisionsAndOffsets` y `TestDateValueZones`: esperados escritos a mano, por precisión, offset y zona;
+  - `TestDateValueValidation`, `TestDateValueOutputLimits` y `TestDateValueErrors`: validación por campo, límites de la salida y cada error con `errors.Is`;
+  - `TestDateValueExtractUnchanged`: `Extract` no cambia;
+  - `FuzzDateValueRange`.
 - **Mutaciones** de `make mutations` (plan 002 §8).

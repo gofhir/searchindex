@@ -71,6 +71,10 @@ var wantADRCitations = map[string][]string{
 		"TestFhirpathInvalidFormsKnownLoss",
 		"TestGeneratedResources",
 		"TestDateMetamorphicEquivalentForms", "TestDateMetamorphicZoneShift", "FuzzDateRange",
+		"TestDateValueMatchesExtract", "TestDateValueMatchesExtractOfficialExamples",
+		"TestDateValueSpecCases", "TestDateValuePrecisionsAndOffsets", "TestDateValueZones",
+		"TestDateValueValidation", "TestDateValueOutputLimits", "TestDateValueErrors",
+		"TestDateValueExtractUnchanged", "FuzzDateValueRange",
 		"make mutations",
 	},
 	"009-colisiones-de-codigo.md": {

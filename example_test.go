@@ -1,6 +1,7 @@
 package searchindex_test
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -70,4 +71,28 @@ func ExampleExtractor_Extract() {
 	// subject: relative Patient 123
 	// date: 2026-03-10T03:00:00Z 2026-03-11T03:00:00Z
 	// value-quantity: 0.005 g
+}
+
+// ExampleDateValue_Range da el intervalo de un valor de fecha ya descompuesto,
+// con el mismo cálculo que usa Extract. El 06-09-2026 Santiago pasa de las
+// 24:00 a la 01:00 y su día empieza a las 01:00 (-03): dura 23 horas.
+func ExampleDateValue_Range() {
+	santiago, err := time.LoadLocation("America/Santiago")
+	if err != nil {
+		log.Fatal(err)
+	}
+	day := searchindex.DateValue{Year: 2026, Month: 9, Day: 6, Precision: searchindex.PrecisionDay}
+	r, err := day.Range(santiago)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(r.Start.Format(time.RFC3339), r.End.Format(time.RFC3339))
+
+	// Esa medianoche no existe: la hora local no tiene intervalo.
+	midnight := searchindex.DateValue{Year: 2026, Month: 9, Day: 6, Hour: 0, Minute: 30, Precision: searchindex.PrecisionMinute}
+	_, err = midnight.Range(santiago)
+	fmt.Println(errors.Is(err, searchindex.ErrNoLocalTime))
+	// Output:
+	// 2026-09-06T04:00:00Z 2026-09-07T03:00:00Z
+	// true
 }

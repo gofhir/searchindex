@@ -1,15 +1,11 @@
 package definitions_test
 
 import (
-	"compress/gzip"
-	"encoding/json"
-	"os"
 	"reflect"
 	"sort"
 	"testing"
 
 	"github.com/gofhir/searchindex"
-	"github.com/gofhir/searchindex/definitions"
 )
 
 // Casos a mano sobre el núcleo (plan 006 §3). Los valores salen de los JSON de
@@ -171,46 +167,6 @@ func TestCoreConflictCodes(t *testing.T) {
 		sort.Strings(got)
 		if !reflect.DeepEqual(got, w) {
 			t.Errorf("%s: conflict codes %v, want %v", v, got, w)
-		}
-	}
-}
-
-// Data.Experimental: los SearchParameter con experimental true de cada núcleo
-// (24 en R4, 24 en R4B, 101 en R5, contados en los JSON de los packages).
-func TestEmbeddedDataHasExperimental(t *testing.T) {
-	for _, tc := range []struct {
-		file string
-		want int
-	}{{"data/r4.json.gz", 24}, {"data/r4b.json.gz", 24}, {"data/r5.json.gz", 101}} {
-		f, err := os.Open(tc.file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		gz, err := gzip.NewReader(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var d definitions.Data
-		if err := json.NewDecoder(gz).Decode(&d); err != nil {
-			t.Fatal(err)
-		}
-		f.Close()
-		if len(d.Experimental) != tc.want {
-			t.Errorf("%s: %d experimental URLs, want %d", tc.file, len(d.Experimental), tc.want)
-		}
-		if !sort.StringsAreSorted(d.Experimental) {
-			t.Errorf("%s: Experimental not sorted", tc.file)
-		}
-		has := func(u string) bool {
-			for _, x := range d.Experimental {
-				if x == u {
-					return true
-				}
-			}
-			return false
-		}
-		if !has(fhirSP+"example") || !has(fhirSP+"example-reference") || has(fhirSP+"Resource-id") {
-			t.Errorf("%s: Experimental does not match the packages", tc.file)
 		}
 	}
 }

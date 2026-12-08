@@ -1,18 +1,17 @@
-// Package definitions implementa searchindex.Definitions desde los packages
-// NPM del núcleo FHIR (R4, R4B, R5), embebidos en forma compacta: los
-// SearchParameter y las rutas repetibles de cada recurso. Los datos se
-// regeneran con scripts/gendefs.sh.
+// Package definitions implementa searchindex.Definitions. Los datos salen de
+// un fhirpkg.Context (FromContext): la precedencia entre los SearchParameter
+// es de fhirpkg y aquí solo se traduce. R4, R4B y R5 vienen embebidos en forma
+// compacta, ya decididos, con los SearchParameter, las rutas repetibles y los
+// bindings de cada versión; se regeneran con scripts/gendefs.sh.
 package definitions
 
 import (
-	"compress/gzip"
 	"embed"
-	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"reflect"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 
@@ -24,23 +23,15 @@ var data embed.FS
 
 // Set es un conjunto de definiciones de una versión FHIR.
 type Set struct {
-	version   string
-	packages  []string
-	all       []searchindex.SearchParameter
-	byURL     map[string]searchindex.SearchParameter
-	byBase    map[string][]searchindex.SearchParameter
-	arrays    map[string]map[string]bool
-	bases     map[string]string // tipo → tipo base (StructureDefinition.baseDefinition)
-	bindings  map[string]string // ruta → sistema del binding required
-	overrides []Override
-	// Plan 006: experimental son las URL con experimental true (R1);
-	// concrete, los tipos de recurso no abstractos; params y conflicts, el
-	// resultado de la ADR-009 por tipo concreto; selections, el de Options.Select.
-	experimental map[string]bool
-	concrete     []string
-	params       map[string][]searchindex.SearchParameter
-	conflicts    []searchindex.Conflict
-	selections   []SelectionResult
+	version     string
+	packages    []string
+	fingerprint string
+	all         []searchindex.SearchParameter
+	byURL       map[string]searchindex.SearchParameter
+	params      map[string][]searchindex.SearchParameter
+	conflicts   []searchindex.Conflict
+	arrays      map[string]map[string]bool
+	bindings    map[string]string // ruta → sistema del binding required
 }
 
 var _ searchindex.Definitions = (*Set)(nil)
@@ -79,47 +70,55 @@ func loadEmbedded(name string) (*Set, error) {
 }
 
 // Load lee definiciones en el formato que genera cmd/gendefs (JSON con gzip).
+// Verifica el formato y la huella (Data.Fingerprint). No decide nada: toma los
+// parámetros de cada tipo y los conflictos tal como vienen.
 func Load(r io.Reader) (*Set, error) {
-	gz, err := gzip.NewReader(r)
+	d, err := Decode(r)
 	if err != nil {
-		return nil, fmt.Errorf("definitions: %w", err)
+		return nil, err
 	}
-	defer gz.Close()
-	var d Data
-	if err := json.NewDecoder(gz).Decode(&d); err != nil {
-		return nil, fmt.Errorf("definitions: %w", err)
-	}
-	return fromData(&d, nil)
+	return fromData(d)
 }
 
-// fromData construye el Set y resuelve los conflictos de código (ADR-009) con
-// la selección del llamador, si la hay.
-func fromData(d *Data, sel []Selection) (*Set, error) {
-	if len(d.BaseTypes) == 0 {
-		return nil, fmt.Errorf("definitions: no base types (StructureDefinition.baseDefinition)")
-	}
+// fromData solo lee: arma los índices del Set desde un Data ya decidido, sin
+// aplicar ninguna precedencia ni reordenar. Un Data incoherente (una URL de
+// Params o de un conflicto fuera del catálogo, una URL repetida) es un error.
+func fromData(d *Data) (*Set, error) {
 	s := &Set{
-		version:   d.FHIRVersion,
-		packages:  d.Packages,
-		byURL:     make(map[string]searchindex.SearchParameter, len(d.SearchParameters)),
-		byBase:    map[string][]searchindex.SearchParameter{},
-		arrays:    make(map[string]map[string]bool, len(d.ArrayPaths)),
-		bases:     d.BaseTypes,
-		bindings:  d.BindingSystems,
-		overrides: d.Overrides,
-		all:       d.SearchParameters,
-
-		experimental: make(map[string]bool, len(d.Experimental)),
-		params:       map[string][]searchindex.SearchParameter{},
-	}
-	for _, u := range d.Experimental {
-		s.experimental[u] = true
+		version:     d.FHIRVersion,
+		packages:    slices.Clone(d.Packages),
+		fingerprint: d.Fingerprint,
+		all:         slices.Clone(d.SearchParameters),
+		byURL:       make(map[string]searchindex.SearchParameter, len(d.SearchParameters)),
+		params:      make(map[string][]searchindex.SearchParameter, len(d.Params)),
+		arrays:      make(map[string]map[string]bool, len(d.ArrayPaths)),
+		bindings:    maps.Clone(d.BindingSystems),
 	}
 	for _, sp := range d.SearchParameters {
-		s.byURL[sp.URL] = sp
-		for _, b := range sp.Base {
-			s.byBase[b] = append(s.byBase[b], sp)
+		if _, dup := s.byURL[sp.URL]; dup {
+			return nil, fmt.Errorf("definitions: SearchParameter %s twice in the catalog", sp.URL)
 		}
+		s.byURL[sp.URL] = sp
+	}
+	for t, urls := range d.Params {
+		params := make([]searchindex.SearchParameter, len(urls))
+		for i, u := range urls {
+			sp, ok := s.byURL[u]
+			if !ok {
+				return nil, fmt.Errorf("definitions: %s: SearchParameter %s is not in the catalog", t, u)
+			}
+			params[i] = sp
+		}
+		s.params[t] = params
+	}
+	for _, c := range d.Conflicts {
+		if c.Winner != "" {
+			if _, ok := s.byURL[c.Winner]; !ok {
+				return nil, fmt.Errorf("definitions: conflict (%s, %s): winner %s is not in the catalog", c.ResourceType, c.Code, c.Winner)
+			}
+		}
+		c.URLs = slices.Clone(c.URLs)
+		s.conflicts = append(s.conflicts, c)
 	}
 	for t, paths := range d.ArrayPaths {
 		m := make(map[string]bool, len(paths))
@@ -128,28 +127,13 @@ func fromData(d *Data, sel []Selection) (*Set, error) {
 		}
 		s.arrays[t] = m
 	}
-	s.concrete = concreteTypes(s.bases, d.Abstract)
-	var chosen map[string]map[string]*selectionFor
-	s.selections, chosen = s.resolveSelections(sel)
-	for _, t := range s.concrete {
-		params, conflicts := s.resolveType(t, chosen[t])
-		s.params[t] = params
-		s.conflicts = append(s.conflicts, conflicts...)
-	}
-	sort.SliceStable(s.conflicts, func(i, j int) bool {
-		a, b := s.conflicts[i], s.conflicts[j]
-		if a.ResourceType != b.ResourceType {
-			return a.ResourceType < b.ResourceType
-		}
-		return a.Code < b.Code
-	})
 	return s, nil
 }
 
-// Overrides lista cada URL de SearchParameter repetida entre los packages y
-// qué definición quedó, con el paso de la cascada que decidió (plan 005, §3.4).
-// Vacía para los datos embebidos.
-func (s *Set) Overrides() []Override { return slices.Clone(s.overrides) }
+// Fingerprint es la huella del contenido del Set (Data.Fingerprint): dos
+// conjuntos con la misma huella indexan igual. Quien guarda un índice la
+// registra para detectar un catálogo distinto al leerlo.
+func (s *Set) Fingerprint() string { return s.fingerprint }
 
 // FHIRVersion implementa searchindex.Definitions.
 func (s *Set) FHIRVersion() string { return s.version }
@@ -157,42 +141,41 @@ func (s *Set) FHIRVersion() string { return s.version }
 // Packages lista los packages de los que salen las definiciones.
 func (s *Set) Packages() []string { return slices.Clone(s.packages) }
 
-// SearchParameters implementa searchindex.Definitions: los del tipo primero y
-// luego los de cada tipo base, siguiendo StructureDefinition.baseDefinition
-// (p. ej. Observation → DomainResource → Resource), con un solo SearchParameter
-// por Code. Si hay varios para el mismo código elige con las reglas de la
-// ADR-009 (ver Conflicts); el código sin resolver no está en la lista. Los
-// perdedores siguen en AllSearchParameters y en SearchParameterByURL.
+// SearchParameters implementa searchindex.Definitions: los del tipo y los de
+// sus bases por baseDefinition (p. ej. Observation → DomainResource →
+// Resource), con un solo SearchParameter por Code, tal como los decidió
+// fhirpkg (ver Conflicts); el código sin resolver no está en la lista. Los
+// perdedores siguen en AllSearchParameters y en SearchParameterByURL. Un tipo
+// desconocido da nil.
 func (s *Set) SearchParameters(resourceType string) []searchindex.SearchParameter {
-	if params, ok := s.params[resourceType]; ok {
-		return slices.Clone(params)
-	}
-	// Un tipo que no es concreto (Resource, DomainResource) o que no está en
-	// las definiciones: sin selección y sin registrar conflictos.
-	params, _ := s.resolveType(resourceType, nil)
-	return params
+	return cloneAll(s.params[resourceType])
 }
 
-// baseChain devuelve el tipo y sus bases según baseDefinition, en orden.
-func (s *Set) baseChain(resourceType string) []string {
-	chain := []string{resourceType}
-	seen := map[string]bool{resourceType: true}
-	for t := resourceType; ; {
-		base, ok := s.bases[t]
-		if !ok || seen[base] {
-			return chain
-		}
-		chain = append(chain, base)
-		seen[base] = true
-		t = base
+// cloneSP copia en profundidad un SearchParameter: quien consulta no debe poder
+// cambiar el catálogo que representa la huella (plan 009, D4).
+func cloneSP(sp searchindex.SearchParameter) searchindex.SearchParameter {
+	sp.Base = slices.Clone(sp.Base)
+	sp.Targets = slices.Clone(sp.Targets)
+	sp.Components = slices.Clone(sp.Components)
+	return sp
+}
+
+func cloneAll(in []searchindex.SearchParameter) []searchindex.SearchParameter {
+	if in == nil {
+		return nil
 	}
+	out := make([]searchindex.SearchParameter, len(in))
+	for i, sp := range in {
+		out[i] = cloneSP(sp)
+	}
+	return out
 }
 
 // AllSearchParameters implementa searchindex.Definitions, en el orden de
 // los packages. Incluye a los perdedores de un conflicto: los composites
 // resuelven sus componentes por URL (p. ej. Observation-code-value-quantity usa
 // clinical-code), aunque ese SearchParameter no esté en SearchParameters(tipo).
-func (s *Set) AllSearchParameters() []searchindex.SearchParameter { return slices.Clone(s.all) }
+func (s *Set) AllSearchParameters() []searchindex.SearchParameter { return cloneAll(s.all) }
 
 // SearchParameterByURL implementa searchindex.Definitions. Un canonical con
 // |version resuelve solo si la versión coincide con SearchParameter.version
@@ -203,7 +186,7 @@ func (s *Set) SearchParameterByURL(canonical string) (searchindex.SearchParamete
 	if !ok || (versioned && version != sp.Version) {
 		return searchindex.SearchParameter{}, false
 	}
-	return sp, true
+	return cloneSP(sp), true
 }
 
 // IsArrayElement implementa searchindex.Definitions.
@@ -218,20 +201,27 @@ func (s *Set) BindingSystem(path string) (string, bool) {
 }
 
 // Equal informa si dos conjuntos tienen las mismas definiciones y se comportan
-// igual: los mismos SearchParameter, rutas repetibles, tipos base, sistemas de
-// bindings y experimental, y además lo que decide el comportamiento: los tipos
-// concretos (es decir, los abstractos) y el resultado efectivo de la ADR-009
-// (parámetros por tipo, conflictos y selecciones). Dos conjuntos que solo
-// difieren en un tipo abstracto o en una selección no son iguales.
+// igual: la versión, los parámetros de cada tipo, los conflictos, el catálogo,
+// las rutas repetibles, los sistemas de bindings y los packages.
 func (s *Set) Equal(o *Set) bool {
 	return s.version == o.version &&
-		reflect.DeepEqual(s.byURL, o.byURL) &&
-		reflect.DeepEqual(s.arrays, o.arrays) &&
-		reflect.DeepEqual(s.bases, o.bases) &&
-		reflect.DeepEqual(s.bindings, o.bindings) &&
-		reflect.DeepEqual(s.experimental, o.experimental) &&
-		slices.Equal(s.concrete, o.concrete) &&
+		slices.Equal(s.packages, o.packages) &&
 		reflect.DeepEqual(s.params, o.params) &&
 		reflect.DeepEqual(s.conflicts, o.conflicts) &&
-		reflect.DeepEqual(s.selections, o.selections)
+		reflect.DeepEqual(s.all, o.all) &&
+		reflect.DeepEqual(s.byURL, o.byURL) &&
+		reflect.DeepEqual(s.arrays, o.arrays) &&
+		reflect.DeepEqual(s.bindings, o.bindings)
+}
+
+// Conflicts implementa searchindex.Definitions: cada (tipo concreto, código)
+// con más de una candidata, o bloqueado por un canónico sin resolver, ordenado
+// por tipo y código.
+func (s *Set) Conflicts() []searchindex.Conflict {
+	out := make([]searchindex.Conflict, len(s.conflicts))
+	for i, c := range s.conflicts {
+		c.URLs = slices.Clone(c.URLs)
+		out[i] = c
+	}
+	return out
 }

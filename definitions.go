@@ -2,8 +2,8 @@ package searchindex
 
 // Definitions es lo que la librería necesita saber de la versión FHIR y de
 // las guías de implementación cargadas. El subpaquete definitions la implementa
-// desde packages FHIR (R4, R4B, R5, embebidos, o LoadPackages en tiempo de
-// ejecución); el núcleo puede aportar otra implementación.
+// desde un fhirpkg.Context (definitions.FromContext) o los datos embebidos
+// (R4, R4B, R5); el núcleo puede aportar otra implementación.
 type Definitions interface {
 	// FHIRVersion es la versión FHIR de las definiciones (p. ej. "4.0.1").
 	FHIRVersion() string
@@ -36,13 +36,14 @@ type Definitions interface {
 	BindingSystem(path string) (system string, ok bool)
 }
 
-// Reglas con las que se resuelve un Conflict (ADR-009), en su orden de
-// precedencia: la selección del llamador, R1 (experimental) y R0 (el más
-// cercano en la cadena baseDefinition). ConflictUnresolved: ninguna decide.
+// Reglas con las que se resuelve un Conflict, en su orden de precedencia (ADR-003
+// de fhirpkg): la selección del llamador, el no experimental, el más cercano en
+// la cadena baseDefinition y el del núcleo. ConflictUnresolved: ninguna decide.
 const (
 	ConflictSelection    = "selected"
 	ConflictExperimental = "not-experimental"
 	ConflictClosestBase  = "closest-base"
+	ConflictCore         = "core-first"
 	ConflictUnresolved   = "unresolved"
 )
 
@@ -53,7 +54,7 @@ type Conflict struct {
 	Code         string
 	URLs         []string // todas las candidatas, ordenadas
 	Winner       string   // URL elegida; vacía si Rule es ConflictUnresolved
-	Rule         string   // ConflictSelection, ConflictExperimental, ConflictClosestBase o ConflictUnresolved
+	Rule         string   // ConflictSelection, ConflictExperimental, ConflictClosestBase, ConflictCore o ConflictUnresolved
 }
 
 // SearchParameter es la definición de un parámetro de búsqueda, sin depender

@@ -6,6 +6,8 @@ github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/gofhir/fhirpath v1.16.6 h1:5v4IY9C59YdoPbUPs8Qkwy8n/Vm7T5k/mWt5nks6Xy4=
 github.com/gofhir/fhirpath v1.16.6/go.mod h1:/FYB1TLZqcCRM45GReduy+sywrT7fZ+joe922nNfRPc=
+github.com/gofhir/fhirpkg v0.3.0 h1:CybW9TND7tnU36vvfw8RVYAyMetjBp+IlqTz9mbBgVg=
+github.com/gofhir/fhirpkg v0.3.0/go.mod h1:5nTV4Z0y6oYPYD7Pf3Im+tZL8Stj4IqbMwNxID8dQBo=
 github.com/gofhir/models/r4/v2 v2.10.0 h1:F6Oojma3WJGhZVZx9WmFlzS2FA6y0+bP/+5v4srAzWU=
 github.com/gofhir/models/r4/v2 v2.10.0/go.mod h1:eNu5eE4vnOC5+AM5mnRS7/kVD0Gfny/Pu42cdLdEdyA=
 github.com/gofhir/models/r4b/v2 v2.10.0 h1:PiFaKubGL7fgbk1rEFZJYCz10dvTGWnTIN07per4x0c=

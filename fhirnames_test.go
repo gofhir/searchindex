@@ -191,6 +191,7 @@ func formatLiterals() map[string]bool {
 		`"selected"`:         true,
 		`"not-experimental"`: true,
 		`"closest-base"`:     true,
+		`"core-first"`:       true,
 		`"unresolved"`:       true,
 		`"conflicting SearchParameter definitions"`: true,
 		`"%q"`:     true,

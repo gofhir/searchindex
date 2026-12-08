@@ -13,3 +13,13 @@ e603283bafa508a3705ad022bce95bba1fbd0b8b3b87b978e7412813b7bc1778  hl7.fhir.us.mc
 e02fc6eff0f37c1611a35aa93ef9aaa3b55ab7371a5c96f4d2a5834106a13170  hl7.fhir.uv.extensions.r5-5.2.0.tgz
 e4dab53dc44950cd22a4b7df69cc6a67ad69b178963c6294aa08f1e70cc1a885  hl7.fhir.cl.clcore-1.9.4.tgz
 e202166028f370013a494b64edda891cedc021b6b85fae0fd2782812f5fb64cf  hl7.fhir.au.core-2.0.0.tgz
+c96f3f8893277bb81791c067a8e87d5cfe8816dcc4c7938ec6a13be9585b37a0  hl7.fhir.us.core-3.1.1.tgz
+c863bef14eddb01d2884d8f14826b9b152f9fcef6b99e107025136af69ce2c18  hl7.terminology.r4-5.0.0.tgz
+723ec30c207f8f04de5d830394637de69581fb5ffa88f92a903cd3c6f016e668  us.nlm.vsac-0.7.0.tgz
+2dca9c8aeebad2c3db8e0d8db919cb3a65a24b9fcf6d46f02badbb1ae89b86cb  hl7.fhir.uv.bulkdata-2.0.0.tgz
+b270eb5b0ea3d015398a5af6c86cab2718070cbb850e366ef050ce6d6eb4a9d3  hl7.fhir.uv.extensions.r4-1.0.0.tgz
+be5c3f0a7f82e072b40739e05fb68f3e58e44c9bd040cd901b1b55c62f23dca2  hl7.fhir.uv.sdc-3.0.0.tgz
+c1f26d40e5b58fc0c101f7f7e109ddc40b8156015e1632439d2cb34cf67a612c  hl7.fhir.uv.smart-app-launch-2.1.0.tgz
+3c9bf67d35d5b090ce5a2215ea7e650c9e826918ebddc95eaa35439a436f7d84  ihe.formatcode.fhir-1.1.0.tgz
+cf565971a6bcca3193de4d7ff71f5c443fc4e00adaeef8c88416d21c778e3a3f  us.cdc.phinvads-0.12.0.tgz
+37aa3f718c68283ec7123bfa77adf8c5fcdd90b35be37e19d76a8b66121bc88d  us.nlm.vsac-0.11.0.tgz

@@ -2,7 +2,6 @@ package searchindex_test
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"sort"
@@ -11,6 +10,7 @@ import (
 
 	r4 "github.com/gofhir/models/r4/v2"
 
+	"github.com/gofhir/fhirpkg"
 	"github.com/gofhir/searchindex"
 	"github.com/gofhir/searchindex/definitions"
 )
@@ -220,15 +220,52 @@ func TestNewWithoutConflicts(t *testing.T) {
 	}
 }
 
-// Con US Core 6.1.0 sin Select, Observation patient, code, date y status
-// quedan en Unsupported por conflicto (hl7.fhir.us.core 6.1.0 contra el
-// núcleo R4, ver definitions/conflicts_packages_test.go). Observation-code-value-quantity
-// se sigue extrayendo aunque `code` esté sin resolver: sus componentes se
-// resuelven por URL, y el perdedor (clinical-code) sigue en SearchParameterByURL.
-func TestUSCoreUnsupportedAndComposites(t *testing.T) {
-	dir := packagesDir(t)
-	files := []string{filepath.Join(dir, "hl7.fhir.r4.core-4.0.1.tgz"), filepath.Join(dir, "hl7.fhir.us.core-6.1.0.tgz")}
-	set, err := definitions.LoadPackages(files...)
+// Con US Core 6.1.0 (su lock íntegro) sin selección, Observation patient, code,
+// date y status compiten con los del núcleo en el mismo nivel y decide el paso
+// del núcleo (core-first, plan 009): ganan los del núcleo, así que no hay un
+// conflicto sin resolver ni una entrada de Unsupported, y `code` se indexa con
+// clinical-code. El composite Observation-code-value-quantity se extrae igual:
+// sus componentes se resuelven por URL.
+func TestUSCoreCoreFirstIndexesTheCode(t *testing.T) {
+	set := usCoreSet(t, nil)
+	e, err := searchindex.New(searchindex.Config{Definitions: set, Model: r4.FHIRPathModel()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range conflictEntries(e) {
+		if containsString(u.ResourceTypes, "Observation") {
+			t.Errorf("a conflict in Observation is unresolved, but the core decides it: %+v", u)
+		}
+	}
+	for code, usc := range map[string]string{"patient": "clinical-patient", "code": "clinical-code", "date": "clinical-date", "status": "Observation-status"} {
+		var got searchindex.SearchParameter
+		for _, sp := range set.SearchParameters("Observation") {
+			if sp.Code == code {
+				got = sp
+			}
+		}
+		if got.URL != hl7SP+usc {
+			t.Errorf("Observation %s = %s, want the core's %s", code, got.URL, hl7SP+usc)
+		}
+	}
+	res := extract(t, e, obsWith(`,"valueQuantity":{"value":5,"system":"http://unitsofmeasure.org","code":"mm[Hg]"}`))
+	if got := compositeKeys(t, res.Index.Composites["code-value-quantity"]); !reflect.DeepEqual(got, []string{"http://loinc.org|85354-9$qty:5 mm[Hg]"}) {
+		t.Errorf("code-value-quantity = %q", got)
+	}
+	if len(res.Index.Tokens["code"]) != 1 || res.Index.Tokens["code"][0].Code != "85354-9" {
+		t.Errorf("code: %+v", res.Index.Tokens["code"])
+	}
+}
+
+// Con las selecciones de CapabilityStatement-us-core-server.json de US Core 3.1.1
+// y CapabilityStatement-c4bb.json de CARIN BB, dos selecciones distintas para
+// (Patient, _id) dejan el código sin resolver: llega a Unsupported con las tres
+// URL candidatas y no se indexa.
+func TestCARINUnresolvedCodeGoesToUnsupported(t *testing.T) {
+	c := openLock(t, "r4-carin-bb", append(
+		serverSelections(t, "hl7.fhir.us.core-3.1.1.tgz", "CapabilityStatement-us-core-server.json"),
+		serverSelections(t, "hl7.fhir.us.carin-bb-2.0.0.tgz", "CapabilityStatement-c4bb.json")...))
+	set, err := definitions.FromContext(c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,38 +273,22 @@ func TestUSCoreUnsupportedAndComposites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for code, usc := range map[string]string{"patient": "clinical-patient", "code": "clinical-code", "date": "clinical-date", "status": "Observation-status"} {
-		found := false
-		for _, u := range conflictEntries(e) {
-			if u.Param == code && reflect.DeepEqual(u.ResourceTypes, []string{"Observation"}) &&
-				reflect.DeepEqual(u.URLs, sortedStrings(hl7SP+usc, "http://hl7.org/fhir/us/core/SearchParameter/us-core-observation-"+code)) {
-				found = true
-			}
-		}
-		if !found {
-			t.Errorf("Observation %s not in Unsupported: %+v", code, conflictEntries(e))
-		}
+	got := conflictEntries(e)
+	if len(got) != 1 || got[0].Param != "_id" || !reflect.DeepEqual(got[0].ResourceTypes, []string{"Patient"}) ||
+		!reflect.DeepEqual(got[0].URLs, sortedStrings(hl7SP+"Resource-id", hl7SP+"example", "http://hl7.org/fhir/us/core/SearchParameter/us-core-patient-id")) {
+		t.Fatalf("Unsupported conflicts: %+v", got)
 	}
-	res := extract(t, e, obsWith(`,"valueQuantity":{"value":5,"system":"http://unitsofmeasure.org","code":"mm[Hg]"}`))
-	if got := compositeKeys(t, res.Index.Composites["code-value-quantity"]); !reflect.DeepEqual(got, []string{"http://loinc.org|85354-9$qty:5 mm[Hg]"}) {
-		t.Errorf("code-value-quantity = %q", got)
-	}
-	if len(res.Index.Tokens["code"]) != 0 {
-		t.Errorf("Observation code is unresolved and must not be indexed: %+v", res.Index.Tokens["code"])
+	res := extract(t, e, `{"resourceType":"Patient","id":"p1"}`)
+	if len(res.Index.Tokens["_id"]) != 0 {
+		t.Errorf("Patient _id is unresolved and must not be indexed: %+v", res.Index.Tokens["_id"])
 	}
 }
 
-// Con Select de lo que declara CapabilityStatement-us-core-server.json
-// (Observation code → us-core-observation-code), el código se indexa y el
-// composite sigue igual.
+// Con la selección de lo que declara CapabilityStatement-us-core-server.json
+// (Observation code → us-core-observation-code), el código se indexa con esa
+// definición y el composite sigue igual.
 func TestUSCoreSelectIndexesTheCode(t *testing.T) {
-	dir := packagesDir(t)
-	files := []string{filepath.Join(dir, "hl7.fhir.r4.core-4.0.1.tgz"), filepath.Join(dir, "hl7.fhir.us.core-6.1.0.tgz")}
-	set, err := definitions.LoadPackagesWith(definitions.Options{Select: []definitions.Selection{
-		{Type: "Observation", URL: "http://hl7.org/fhir/us/core/SearchParameter/us-core-observation-code"}}}, files...)
-	if err != nil {
-		t.Fatal(err)
-	}
+	set := usCoreSet(t, []fhirpkg.Selection{{Type: "Observation", URL: "http://hl7.org/fhir/us/core/SearchParameter/us-core-observation-code"}})
 	e, err := searchindex.New(searchindex.Config{Definitions: set, Model: r4.FHIRPathModel()})
 	if err != nil {
 		t.Fatal(err)
@@ -275,6 +296,11 @@ func TestUSCoreSelectIndexesTheCode(t *testing.T) {
 	for _, u := range conflictEntries(e) {
 		if u.Param == "code" && containsString(u.ResourceTypes, "Observation") {
 			t.Errorf("Observation code is selected, but it is in Unsupported: %+v", u)
+		}
+	}
+	for _, sp := range set.SearchParameters("Observation") {
+		if sp.Code == "code" && sp.URL != "http://hl7.org/fhir/us/core/SearchParameter/us-core-observation-code" {
+			t.Errorf("Observation code = %s, want the selected one", sp.URL)
 		}
 	}
 	res := extract(t, e, obsWith(`,"valueQuantity":{"value":5,"system":"http://unitsofmeasure.org","code":"mm[Hg]"}`))

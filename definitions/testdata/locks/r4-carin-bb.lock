@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "fhirVersion": "4.0.1",
+  "core": "hl7.fhir.r4.core#4.0.1",
+  "roots": [
+    "hl7.fhir.r4.core#4.0.1",
+    "hl7.fhir.us.carin-bb#2.0.0"
+  ],
+  "packages": [
+    {
+      "name": "hl7.fhir.r4.core",
+      "version": "4.0.1",
+      "sha256": "ebd7731df7d36b5b7d39d5fb6c9d77b44bb7fe5742f1a2e87f164738c3289d44",
+      "fhirVersions": [
+        "4.0.1"
+      ],
+      "legacyVersionList": true
+    },
+    {
+      "name": "hl7.fhir.us.carin-bb",
+      "version": "2.0.0",
+      "sha256": "3a2d672a807eb53c27fca1a9ad30c8374bbd43b895009b15ced5e69ab015effa",
+      "fhirVersions": [
+        "4.0.1"
+      ],
+      "dependencies": [
+        "hl7.fhir.r4.core#4.0.1",
+        "hl7.fhir.us.core#3.1.1",
+        "hl7.terminology.r4#5.0.0",
+        "us.nlm.vsac#0.7.0"
+      ]
+    },
+    {
+      "name": "hl7.fhir.us.core",
+      "version": "3.1.1",
+      "sha256": "c96f3f8893277bb81791c067a8e87d5cfe8816dcc4c7938ec6a13be9585b37a0",
+      "fhirVersions": [
+        "4.0.1"
+      ],
+      "dependencies": [
+        "hl7.fhir.r4.core#4.0.1"
+      ],
+      "via": [
+        "hl7.fhir.us.carin-bb#2.0.0"
+      ]
+    },
+    {
+      "name": "hl7.terminology.r4",
+      "version": "5.0.0",
+      "sha256": "c863bef14eddb01d2884d8f14826b9b152f9fcef6b99e107025136af69ce2c18",
+      "fhirVersions": [
+        "4.0.1"
+      ],
+      "dependencies": [
+        "hl7.fhir.r4.core#4.0.1"
+      ],
+      "via": [
+        "hl7.fhir.us.carin-bb#2.0.0"
+      ]
+    },
+    {
+      "name": "us.nlm.vsac",
+      "version": "0.7.0",
+      "sha256": "723ec30c207f8f04de5d830394637de69581fb5ffa88f92a903cd3c6f016e668",
+      "fhirVersions": [
+        "4.0.1"
+      ],
+      "dependencies": [
+        "hl7.fhir.r4.core#4.0.1"
+      ],
+      "via": [
+        "hl7.fhir.us.carin-bb#2.0.0"
+      ]
+    }
+  ],
+  "order": [
+    "hl7.fhir.r4.core#4.0.1",
+    "hl7.fhir.us.core#3.1.1",
+    "hl7.terminology.r4#5.0.0",
+    "us.nlm.vsac#0.7.0",
+    "hl7.fhir.us.carin-bb#2.0.0"
+  ]
+}

@@ -13,27 +13,9 @@
 import concurrent.futures, datetime, glob, hashlib, json, os, queue, re, shutil, subprocess, sys, tempfile
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-D = 'definitions/conflicts.go'
-UNIQUE = '''func uniqueNearest(cands []resolvedCandidate) int {
-	near, idx, n := cands[0].level, 0, 0
-	for i, c := range cands {
-		if c.level < near {
-			near = c.level
-		}
-		_ = i
-	}
-	for i, c := range cands {
-		if c.level == near {
-			idx = i
-			n++
-		}
-	}
-	if n == 1 {
-		return idx
-	}
-	return -1
-}
-'''
+F = 'definitions/fromcontext.go'
+DATA = 'definitions/data.go'
+DD = 'definitions/definitions.go'
 muts = {
  "E1-extractor-drops-where": [("extractor.go", '"errors"', '"errors"\n\t"regexp"'),
    ("extractor.go", 'expr, err := x.cache.Get(sp.Expression)', 'expr, err := x.cache.Get(regexp.MustCompile(`\\.where\\(([^()]|\\([^()]*\\))*\\)`).ReplaceAllString(sp.Expression, ""))')],
@@ -308,7 +290,6 @@ muts = {
  'K32-oracle-without-unsignedint': [('generated_quantity_test.go', ', "unsignedInt": true', '')],
  'K33-oracle-ignores-comparator': [('generated_quantity_test.go', '\t\tComparator: lv.get(loc + ".comparator"),\n', '')],
  'K34-essence-oracle-ignores-prefix': [('ucum/ucum_test.go', '\t\t\t\t\t\treturn f.Mul(f, pf), baseCode, true', '\t\t\t\t\t\t_ = pf\n\t\t\t\t\t\treturn f, baseCode, true')],
- 'K35-binding-system-mixed': [('definitions/packages.go', 'if inc.System == "" || len(inc.ValueSet) > 0 || (system != "" && inc.System != system) {', 'if inc.System == "" || len(inc.ValueSet) > 0 {')],
  # Ronda 1 del review del 003.
  'K51-lone-dimension-not-normalized': [('ucum/ucum.go', '\t\treturn ucum.RatPair{}, false\n\t}\n\treturn p, true\n', '\t\treturn ucum.RatPair{}, false\n\t}\n\tif code == "[degR]" {\n\t\tp.Code = "K1"\n\t}\n\treturn p, true\n')],
  # Decisión del usuario tras la ronda 3: la sintaxis la valida gofhir/ucum.
@@ -410,62 +391,40 @@ muts = {
    ('extractor.go', '	ref := ParseReference(reference, r.isResource)\n	if ref.Type == "" {', '	r.calls++\n	ref := ParseReference(reference, r.isResource)\n	if ref.Type == "" {')],
  'A5-canonicalizer-counts-calls': [('ucum/ucum.go', 'type Canonicalizer struct {\n\tsvc ucum.ExactService\n}', 'type Canonicalizer struct {\n\tsvc   ucum.ExactService\n\tcalls int\n}'),
    ('ucum/ucum.go', '	if code == "" {\n		return ucum.RatPair{}, false\n	}\n	p, err := c.svc.CanonicalRat', '	c.calls++\n	if code == "" {\n		return ucum.RatPair{}, false\n	}\n	p, err := c.svc.CanonicalRat')],
- 'L1-packages-version-unchecked': [('definitions/packages.go', '		} else if err := core.accepts(m); err != nil {', '		} else if err := core.accepts(m); err != nil && false {')],
- 'L2-package-without-fhirversions-accepted': [('definitions/packages.go', '	return fmt.Errorf("%s does not declare fhirVersions and is not of the family of the core %s", o.id(), m.id())', '	return nil')],
- 'L3-duplicate-keeps-first': [('definitions/packages.go', 'return win.rep, overrides, nil', 'return groups[0].rep, overrides, nil')],
- 'L4-duplicate-keeps-last': [('definitions/packages.go', 'return win.rep, overrides, nil', 'return groups[len(groups)-1].rep, overrides, nil')],
- 'L5-status-order-reversed': [('definitions/packages.go', '\t\tif statusRank(g.rep.status) == maxRank {\n\t\t\ttop = append', '\t\tif statusRank(g.rep.status) != maxRank {\n\t\t\ttop = append')],
- 'L6-release-below-prerelease': [('definitions/packages.go', '	case pa == "":\n		return 1, true', '	case pa == "":\n		return -1, true')],
- 'L7-tie-picks-silently': [('definitions/packages.go', '\tif same {', '\tif same && false {'), ('definitions/packages.go', '; c == 0 {\n\t\t\t\treturn candidate{}', '; c == 0 && false {\n\t\t\t\treturn candidate{}')],
- 'L8-identical-ignores-status': [('definitions/packages.go', 'if g.rep.status == c.status && g.rep.experimental == c.experimental && reflect.DeepEqual', 'if g.rep.experimental == c.experimental && reflect.DeepEqual')],
- 'L9-overrides-not-listed': [('definitions/packages.go', 'd.Overrides = append(d.Overrides, overrides...)', '_ = overrides')],
- 'L10-core-without-fhirversions-has-no-version': [('definitions/packages.go', '	case m.isCore():\n		return m.version', '	case m.isCore():\n		return ""')],
- 'L11-series-compares-full-version': [('definitions/packages.go', '	return parts[0] + "." + parts[1]', '	return v')],
- 'L12-semver-compared-as-text': [('definitions/packages.go', '\tif c := cmp.Compare(len(a), len(b)); c != 0 {\n\t\treturn c\n\t}\n\treturn strings.Compare(a, b)', '\treturn strings.Compare(a, b)')],
- 'L13-non-semver-versions-compared': [('definitions/packages.go', '	if ma == nil || mb == nil {\n		return 0, false\n	}', '	if ma == nil || mb == nil {\n		return strings.Compare(a, b), true\n	}')],
- 'L14-tie-checked-pairwise-in-read-order': [('definitions/packages.go', '\tmaxRank := 0\n', '\tif len(groups) > 1 && groups[0].rep.status == groups[1].rep.status && groups[0].rep.sp.Version == groups[1].rep.sp.Version {\n\t\treturn candidate{}, nil, fmt.Errorf("pairwise tie %s", url)\n\t}\n\tmaxRank := 0\n')],
- 'L15-semver-accepts-leading-zeros': [('definitions/packages.go', 'semverNum = `0|[1-9][0-9]*`', 'semverNum = `[0-9]+`'), ('definitions/packages.go', 'semverPre = `(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)`', 'semverPre = `(?:[0-9A-Za-z-]+)`')],
- 'L16-semver-compares-truncated-uint64': [('definitions/packages.go', '\tif c := cmp.Compare(len(a), len(b)); c != 0 {\n\t\treturn c\n\t}\n\treturn strings.Compare(a, b)', '\tx, _ := strconv.ParseUint(a, 10, 64)\n\ty, _ := strconv.ParseUint(b, 10, 64)\n\treturn cmp.Compare(x, y)'), ('definitions/packages.go', '\t"sort"\n', '\t"sort"\n\t"strconv"\n')],
- 'L17-identical-representative-by-lowest-id': [('definitions/packages.go', '\t\tif cands[i].first != cands[j].first {\n\t\t\treturn cands[i].first\n\t\t}\n', '')],
- 'L18-identical-losers-not-recorded': [('definitions/packages.go', '\t\t\t} else {\n\t\t\t\tdrop(o, step)\n\t\t\t}', '\t\t\t} else {\n\t\t\t\t_ = step\n\t\t\t}')],
- 'L19-overrides-not-sorted-by-dropped': [('definitions/packages.go', '\t\tif overrides[i].Dropped != overrides[j].Dropped {\n\t\t\treturn overrides[i].Dropped < overrides[j].Dropped\n\t\t}\n', '')],
  'J1-fhir-name-outside-adr001-root': [('reference.go', 'import "strings"', 'import "strings"\n\nvar _ = "Patient.birthDate"')],
  'J2-fhir-name-outside-adr001-ucum': [('ucum/ucum.go', '// Canonicalizer implementa', 'var _ = "Observation.value"\n\n// Canonicalizer implementa')],
  'J3-guard-skips-json-prefixed-literals': [('fhirnames_test.go', '\t\tif !allowed[l.lit] {\n\t\t\tout = append(out, l)', '\t\tif !allowed[l.lit] && !strings.HasPrefix(l.lit, "`json:") {\n\t\t\tout = append(out, l)')],
  # Plan 006 (ADR-009): conflictos de SearchParameter con el mismo tipo y código.
- 'M1-first-wins': [(D, '	if sel != nil {\n		if sel.ambiguous {', '	if true {\n		return &cands[0], searchindex.ConflictClosestBase\n	}\n	if sel != nil {\n		if sel.ambiguous {')],
- 'M2-experimental-inverted': [(D, '		if !s.experimental[c.sp.URL] {', '		if s.experimental[c.sp.URL] {')],
- 'M3-experimental-reads-status': [('definitions/packages.go', '		if c.experimental {\n			d.Experimental', '		if c.status != "active" {\n			d.Experimental')],
- 'M4-experimental-when-all-are': [(D, '	if len(rest) == 0 {\n		rest = cands\n	}', '	if len(rest) == 0 {\n		return nil, searchindex.ConflictUnresolved\n	}')],
- 'M5-absent-experimental-is-true': [('definitions/packages.go', 'Experimental bool   `json:"experimental"`', 'Experimental *bool  `json:"experimental"`'), ('definitions/packages.go', 'status: sp.Status, experimental: sp.Experimental})', 'status: sp.Status, experimental: sp.Experimental == nil || *sp.Experimental})')],
- 'M6-closest-before-select': [(D, '	if sel != nil {\n		if sel.ambiguous {', '	if i := uniqueNearest(cands); i >= 0 {\n		return &cands[i], searchindex.ConflictClosestBase\n	}\n	if sel != nil {\n		if sel.ambiguous {'), (D, '// decide aplica las reglas', UNIQUE + '\n// decide aplica las reglas')],
- 'M7-closest-before-experimental': [(D, '	// R1: los experimental: true pierden', '	if i := uniqueNearest(cands); i >= 0 {\n		return &cands[i], searchindex.ConflictClosestBase\n	}\n	// R1: los experimental: true pierden'), (D, '// decide aplica las reglas', UNIQUE + '\n// decide aplica las reglas')],
- 'M8-without-closest': [(D, '	if len(at) == 1 {', '	if len(at) == 1 && false {')],
- 'M9-closest-only-exact-type': [(D, '	if len(at) == 1 {', '	if len(at) == 1 && near == 0 {')],
- 'M10-experimental-not-serialized': [('definitions/packages.go', 'Experimental []string `json:"experimental,omitempty"`', 'Experimental []string `json:"-"`')],
- 'M11-selection-diagnostic-is-error': [(D, '	return fromData(d, opts.Select)\n}', '	set, err := fromData(d, opts.Select)\n	if err == nil {\n		for _, r := range set.selections {\n			if !r.Applied {\n				return nil, fmt.Errorf("definitions: selection %s %s: %s", r.Type, r.URL, r.Diagnostic)\n			}\n		}\n	}\n	return set, err\n}')],
- 'M12-select-ignored': [(D, '	if sel != nil {\n		if sel.ambiguous {', '	if sel != nil && false {\n		if sel.ambiguous {')],
- 'M13-select-first-base-only': [(D, 'func(b string) bool { return slices.Contains(sp.Base, b) })', 'func(b string) bool { return b == sp.Base[0] })')],
- 'M14-select-accepts-missing-url': [(D, '		case !found:', '		case !found && false:')],
- 'M15-select-accepts-type-it-does-not-apply-to': [(D, '		case !slices.ContainsFunc(s.baseChain(x.Type)', '		case false && !slices.ContainsFunc(s.baseChain(x.Type)')],
- 'M16-loser-removed-from-byurl': [('definitions/definitions.go', '	sort.SliceStable(s.conflicts, func(i, j int) bool {', '	for _, c := range s.conflicts {\n		for _, u := range c.URLs {\n			if u != c.Winner {\n				delete(s.byURL, u)\n			}\n		}\n	}\n	sort.SliceStable(s.conflicts, func(i, j int) bool {')],
- 'M17-conflicts-unsorted': [('definitions/definitions.go', '	sort.SliceStable(s.conflicts, func(i, j int) bool {\n		a, b := s.conflicts[i], s.conflicts[j]\n		if a.ResourceType != b.ResourceType {\n			return a.ResourceType < b.ResourceType\n		}\n		return a.Code < b.Code\n	})\n', '	_ = sort.Strings\n')],
+ # Plan 009 (adopción de fhirpkg, §4.7): la traducción desde un fhirpkg.Context y los datos ya decididos.
+ 'AF1-fromcontext-loses-ig-parameters': [(F, '		for _, sp := range sps {\n			if err := b.add(', '		for _, sp := range sps {\n			if !strings.HasPrefix(sp.URL, "http://hl7.org/fhir/SearchParameter/") {\n				continue\n			}\n			if err := b.add(')],
+ 'AF2-step-table-swaps-two-rules': [(F, '	case fhirpkg.StepNotExperimental:\n		return searchindex.ConflictExperimental, nil\n	case fhirpkg.StepClosestBase:\n		return searchindex.ConflictClosestBase, nil', '	case fhirpkg.StepNotExperimental:\n		return searchindex.ConflictClosestBase, nil\n	case fhirpkg.StepClosestBase:\n		return searchindex.ConflictExperimental, nil')],
+ 'AF3-unknown-step-falls-to-a-default': [(F, '	return "", fmt.Errorf("unknown decision step %q", s)', '	return searchindex.ConflictUnresolved, nil')],
+ 'AF4-blocked-single-candidate-pair-is-lost': [(F, '		out = append(out, c)\n	}\n	sort.SliceStable(out', '		if len(c.URLs) > 1 {\n			out = append(out, c)\n		}\n	}\n	sort.SliceStable(out')],
+ 'AF5-fromdata-reorders-conflicts': [(DD, '		s.conflicts = append(s.conflicts, c)', '		s.conflicts = append([]searchindex.Conflict{c}, s.conflicts...)')],
+ 'AF6-fromdata-reorders-params': [(DD, '		s.params[t] = params', '		slices.Reverse(params)\n		s.params[t] = params')],
+ 'AF7-losing-candidate-lost-from-byurl': [(F, '			if have, ok := b.byURL[cd.URL]; ok && have.Version == cd.Version {', '			if i != cf.Winner {\n				continue\n			}\n			if have, ok := b.byURL[cd.URL]; ok && have.Version == cd.Version {')],
+ 'AF8-binding-system-lost': [(F, 'strength == bindingRequired && vs != ""', 'strength == bindingRequired && vs != "" && !strings.Contains(path, "currency")')],
+ 'AF9-unbounded-path-lost': [(F, 'max != 0 && max != 1 {', 'max != 0 && max != 1 && max != fhirpkg.Unbounded {')],
+ 'AF10-gendefs-omits-a-type': [(F, '	sort.Strings(types)\n	packages', '	sort.Strings(types)\n	types = slices.DeleteFunc(types, func(t string) bool { return t == "Bundle" })\n	packages')],
+ 'AF11-fingerprint-not-verified': [(DATA, '	if fp != d.Fingerprint {', '	if false && fp != d.Fingerprint {')],
+ 'AF12-duplicate-catalog-url-accepted': [(DD, '		if _, dup := s.byURL[sp.URL]; dup {', '		if _, dup := s.byURL[sp.URL]; dup && false {')],
+ 'AF13-two-versions-of-a-url-accepted': [(F, '		if prev.Version != sp.Version {', '		if false {')],
+ 'AF14-composite-closure-not-transitive': [(F, '				queue = append(queue, added)', '				_ = added')],
+ 'AF15-missing-component-is-an-error': [(F, 'errors.Is(err, fhirpkg.ErrNotFound) || errors.Is(err, fhirpkg.ErrUnresolved)', 'errors.Is(err, fhirpkg.ErrUnresolved)')],
+ 'AF16-abstract-types-dropped': [(F, '	types := slices.Concat(c.ResourceTypes(), c.AbstractResourceTypes())\n	sort.Strings(types)\n	packages', '	types := slices.Clone(c.ResourceTypes())\n	sort.Strings(types)\n	packages')],
+ 'AF17-searchparameters-shares-its-slice': [(DD, '	return cloneAll(s.params[resourceType])', '	return s.params[resourceType]')],
+ 'AF18-equal-ignores-bindings': [(DD, '		reflect.DeepEqual(s.arrays, o.arrays) &&\n		reflect.DeepEqual(s.bindings, o.bindings)', '		reflect.DeepEqual(s.arrays, o.arrays)')],
+ 'AF19-fingerprint-ignores-conflicts': [(DATA, '	n := d.normalized()\n	raw, err', '	n := d.normalized()\n	n.Conflicts = nil\n	raw, err')],
+ 'AF20-unresolved-candidate-fails-the-load': [(F, '			if errors.Is(err, fhirpkg.ErrUnresolved) {\n				// Un canónico', '			if false {\n				// Un canónico')],
+ 'AF21-unresolved-component-resolves-by-another-version': [(F, '		if have, ok := b.byURL[url]; ok && (!versioned || version == have.Version) {', '		if have, ok := b.byURL[url]; ok && false && (!versioned || version == have.Version) {')],
+ 'AF22-accessors-share-the-catalog-memory': [(DD, '	sp.Components = slices.Clone(sp.Components)\n	return sp', '	return sp')],
+ 'AF23-accessor-shares-base-slice': [(DD, '	sp.Base = slices.Clone(sp.Base)\n', '')],
+ 'AF24-contained-component-enters-the-catalog': [(F, '			if res.Fragment != "" || strings.Contains(comp.Definition, "#") {', '			if false {')],
  'M18-new-without-conflict-channel': [('extractor.go', '	x.checkConflicts()\n', '')],
  'M19-conflict-key-without-urls': [('extractor.go', 'urls: fmt.Sprintf("%q", urls)}', 'urls: ""}')],
  'M20-conflict-key-per-type': [('extractor.go', 'k := unsupportedKey{param: c.Code, urls: fmt.Sprintf("%q", urls)}', 'k := unsupportedKey{param: c.Code, urls: fmt.Sprintf("%q", urls), url: c.ResourceType}')],
  'M21-unsupported-order-ignores-urls': [('extractor.go', '		return slices.Compare(out[i].URLs, out[j].URLs) < 0', '		return false')],
  'M22-resolved-conflicts-in-unsupported': [('extractor.go', '		if c.Rule != ConflictUnresolved {\n			continue\n		}\n', '')],
- 'M23-ambiguous-selection-picks-first': [(D, '		if sel.ambiguous {\n			return nil, searchindex.ConflictUnresolved\n		}', '		if sel.ambiguous && false {\n			return nil, searchindex.ConflictUnresolved\n		}')],
- 'M24-abstract-types-are-concrete': [(D, '		if !slices.Contains(abstract, t) {', '		if true {')],
- 'M25-abstract-not-serialized': [('definitions/packages.go', 'Abstract []string `json:"abstract,omitempty"`', 'Abstract []string `json:"-"`')],
- 'M26-experimental-ignored-by-identical-check': [('definitions/packages.go', 'g.rep.experimental == c.experimental && reflect.DeepEqual', 'reflect.DeepEqual')],
- 'M27-selection-results-unsorted': [(D, '	sort.SliceStable(results, func(i, j int) bool {', '	sort.SliceStable(results, func(i, j int) bool {\n		if true {\n			return false\n		}')],
- 'M28-conflicts-share-urls': [(D, '		c.URLs = slices.Clone(c.URLs)\n', '')],
- 'M29-unresolved-keeps-first-candidate': [(D, '		if win != nil {\n			c.Winner = win.sp.URL\n			params = append(params, win.sp)\n		}', '		if win != nil {\n			c.Winner = win.sp.URL\n			params = append(params, win.sp)\n		} else {\n			params = append(params, cands[0].sp)\n		}')],
- 'M30-select-version-ignored': [(D, '		sp, found := s.SearchParameterByURL(x.URL)', '		sp, found := s.SearchParameterByURL(strings.SplitN(x.URL, "|", 2)[0])')],
- 'M31-unresolved-for-ambiguous-selection-resolved-by-rules': [(D, '		case c.url != v.url:\n			c.ambiguous = true', '		case c.url != v.url:\n			c.ambiguous = false')],
- 'M32-selection-valid-for-abstract-type': [(D, '		case !concrete[x.Type]:', '		case false:')],
- 'M33-equal-ignores-effective-resolution': [('definitions/definitions.go', '		reflect.DeepEqual(s.experimental, o.experimental) &&\n		slices.Equal(s.concrete, o.concrete) &&\n		reflect.DeepEqual(s.params, o.params) &&\n		reflect.DeepEqual(s.conflicts, o.conflicts) &&\n		reflect.DeepEqual(s.selections, o.selections)', '		reflect.DeepEqual(s.experimental, o.experimental)')],
  'M34-unsupported-shares-urls': [('extractor.go', '		u.URLs = slices.Clone(u.URLs)\n', '')],
  'M35-unsupported-shares-resource-types': [('extractor.go', '		u.ResourceTypes = slices.Clone(u.ResourceTypes)\n', '')],
  # Plan 007: la comprobación de los ADR (adr_check_test.go): sección, citas, inventario de tests y targets.
@@ -566,7 +525,7 @@ muts = {
     'DV16-validation-applied-in-extract': [('adr001.go', '\tif !x.validForm(v.Type(), m) {\n\t\twarn(reasonInvalidForm)', '\tif (DateValue{Year: m.year, Month: m.month, Day: m.day, Hour: m.hour, Minute: m.minute, Second: m.second, Millisecond: m.ms, Precision: m.precision, HasZone: m.hasZone, OffsetMinutes: m.offsetMinutes}).validate() != nil {\n\t\twarn(reasonUnparseable)\n\t\treturn DateRange{}, false\n\t}\n\tif !x.validForm(v.Type(), m) {\n\t\twarn(reasonInvalidForm)')],
 }
 
-ORACLES = "TestStringAddressDateShapedElements|TestDatePrecisionIntervals|TestDateTimeWithTime|TestInstant|TestDateFormsInvalidForTheirType|TestUnparseableDates|TestDatesInTheCallZone|TestPeriod|TestLoadPackagesVersionSynthetic|TestLoadPackagesDuplicateURL|TestLoadPackagesOrderIndependent|TestLoadPackagesIdenticalKeepsCore|TestCompareSemver|TestStringLiteralsGuard|TestLoadPackagesRealSets|TestFHIRNamesOnlyInADR001|TestTiming|TestDateOnStringIsUnsupported|TestDateOnAgeIsUnsupported|TestDateMetamorphicEquivalentForms|TestDateMetamorphicZoneShift|TestDateParamTypesCovered|TestNoDateValueDropped|TestDateFormsMatchRegex|TestOracleDate|TestOracleExpectedDate|TestOracleDateReasons|TestNumber|TestQuantity|TestCanonical|TestNonAffineSpecialUnitsHaveNoCanonical|TestBindingSystem|TestBounds|TestCanonicalOfDefinitionsFollowsEssence|TestCanonicalizerIsConcurrent|TestComposite|TestNear|TestSpecialNotImplemented|TestFilterOnce|TestCompositionRelation|TestUnionEquality|TestCompositeOracleSeesSharedNavigation|TestLocationsUnder|TestSearchParameterByCanonical|TestAllSearchParameters|TestUnknownParamTypesAreReported|TestEmbeddedMatchesPackages|TestDateFormSubstitution|TestHL7DateForms|TestLocalDayBounds|TestLocalDaysCoverTheirDate|TestLocalDayBoundsMatchBruteForce|TestZoneBoundsDefect|TestZoneBoundsDefectEdges|TestLocalDaysBounds|TestNextCalendarDay|TestZoneDataDefectIsReported|TestFhirpathInvalidFormsKnownLoss|TestSilentDateDropsSeesIdenticalValues|TestElementTypes|TestSubtypesAndValuelessRows|TestTokenIdentifier|TestProfiledTypesFollowTheirProfile|TestProfileForVersioned|TestDeriveAttachmentWithoutData|TestTypeSDVersionedProfile|TestNoProfileOnSpecialBuilders|TestAttachmentDigest|TestAttachmentSizeAndHashFromData|TestNoProfileOrAttachmentErrors|TestContainedOnlyWhereDefined|TestExcludeOfAPartialValueSet|TestBindingVersionFallbackIsRecorded|TestUnsourcedRecoversEveryCodedChoice|TestExcludeOfAnotherVersionIsNoCycle|TestFallbackOfANonWinningVersionIsRecorded|TestTypeOf|TestTypeOfMatchesGeneratedLeaves|TestCachePathFollowsAMovedCheckout|TestReadVerdictsAcceptsExplainedNoVerdict|TestPolicyHashSeesExceptionFlag|TestRepeatedCodeHasNoDisplay|TestForbiddenRulesJudgeLocations|TestMandatoryChildrenWritten|TestContainedHaveTheirMandatoryElements|TestListsDoNotRepeatCodes|TestNoObjectOnlyWithID|TestNarrativeHasDiv|TestContactPointEdgeUseFromBinding|TestResourceIDHasTheIDGrammar|TestCanonicalsUseThePlaceholderBase|TestCodingVersionOnlyOnFillers|TestUnsourcedOnlyOptionalRequired|TestUnsourcedElementsOnlyInTheirVariant|TestUnsourcedVariantAddsSomething|TestUnresolvedBindingsGolden|TestWholeSystemOfUnloadedCodeSystem|TestLanguageAndMimeTypeFromEnumeratedCodes|TestNotWholeSystem|TestOracleAmbiguousValue|TestDisplayFromConcept|TestDisplayNodesMatchTheirConcept|TestLoadPrecedence|TestTerminologyDefinesNoTypes|TestVersionedIncludeFallsBack|TestExpansionWithinOfficialExpansion|TestExcludeIsApplied|TestIncludeIntersectsItsValueSets|TestIncludeOfValueSetsOnlyIntersects|TestGenPackagesArePinned|TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm|TestJudgeFixture|TestLoadDivergencesRejects|TestForVersion|TestIdentity|TestParseCoreManifest|TestCoreOfOfficialPackages|TestReadIsStrict|TestReadKeepsRawLocation|TestVerdictsRoundTrip|TestReadVerdictsRejects|TestParsePinnedPackages|TestEnvHash|TestBuildHome|TestCheckSummary|TestStale|TestLines|TestParseLog|TestHL7Verdicts|TestPolicyHash|TestCache|TestRunner|TestSourceCompleteness|TestSourceValues|TestSpec|TestReview|TestCore|TestUSCore|TestSelect|TestCARINBB|TestMCODE|TestR5Guide|TestPublishedCapabilityStatement|TestConflicts|TestResolution|TestLoserOnly|TestSingleCandidate|TestAbsentExperimental|TestExperimental|TestEmbeddedDataHasExperimental|TestDuplicateURLDiffering|TestUnsupported|TestNewReports|TestNewWithout|TestFilterOnly|TestEqualComparesAbstract|TestADRsHaveVerification|TestADRVerificationSection|TestADRVerificationCitations|TestADRVerificationInventory|TestADRVerificationTargets|TestDateValue|FuzzDateValueRange"
+ORACLES = "TestStringAddressDateShapedElements|TestDatePrecisionIntervals|TestDateTimeWithTime|TestInstant|TestDateFormsInvalidForTheirType|TestUnparseableDates|TestDatesInTheCallZone|TestPeriod|TestStringLiteralsGuard|TestFHIRNamesOnlyInADR001|TestTiming|TestDateOnStringIsUnsupported|TestDateOnAgeIsUnsupported|TestDateMetamorphicEquivalentForms|TestDateMetamorphicZoneShift|TestDateParamTypesCovered|TestNoDateValueDropped|TestDateFormsMatchRegex|TestOracleDate|TestOracleExpectedDate|TestOracleDateReasons|TestNumber|TestQuantity|TestCanonical|TestNonAffineSpecialUnitsHaveNoCanonical|TestBindingSystem|TestBounds|TestCanonicalOfDefinitionsFollowsEssence|TestCanonicalizerIsConcurrent|TestComposite|TestNear|TestSpecialNotImplemented|TestCompositionRelation|TestUnionEquality|TestCompositeOracleSeesSharedNavigation|TestLocationsUnder|TestSearchParameterByCanonical|TestAllSearchParameters|TestUnknownParamTypesAreReported|TestDateFormSubstitution|TestHL7DateForms|TestLocalDayBounds|TestLocalDaysCoverTheirDate|TestLocalDayBoundsMatchBruteForce|TestZoneBoundsDefect|TestZoneBoundsDefectEdges|TestLocalDaysBounds|TestNextCalendarDay|TestZoneDataDefectIsReported|TestFhirpathInvalidFormsKnownLoss|TestSilentDateDropsSeesIdenticalValues|TestElementTypes|TestSubtypesAndValuelessRows|TestTokenIdentifier|TestProfiledTypesFollowTheirProfile|TestProfileForVersioned|TestDeriveAttachmentWithoutData|TestTypeSDVersionedProfile|TestNoProfileOnSpecialBuilders|TestAttachmentDigest|TestAttachmentSizeAndHashFromData|TestNoProfileOrAttachmentErrors|TestContainedOnlyWhereDefined|TestExcludeOfAPartialValueSet|TestBindingVersionFallbackIsRecorded|TestUnsourcedRecoversEveryCodedChoice|TestExcludeOfAnotherVersionIsNoCycle|TestFallbackOfANonWinningVersionIsRecorded|TestTypeOf|TestTypeOfMatchesGeneratedLeaves|TestCachePathFollowsAMovedCheckout|TestReadVerdictsAcceptsExplainedNoVerdict|TestPolicyHashSeesExceptionFlag|TestRepeatedCodeHasNoDisplay|TestForbiddenRulesJudgeLocations|TestMandatoryChildrenWritten|TestContainedHaveTheirMandatoryElements|TestListsDoNotRepeatCodes|TestNoObjectOnlyWithID|TestNarrativeHasDiv|TestContactPointEdgeUseFromBinding|TestResourceIDHasTheIDGrammar|TestCanonicalsUseThePlaceholderBase|TestCodingVersionOnlyOnFillers|TestUnsourcedOnlyOptionalRequired|TestUnsourcedElementsOnlyInTheirVariant|TestUnsourcedVariantAddsSomething|TestUnresolvedBindingsGolden|TestWholeSystemOfUnloadedCodeSystem|TestLanguageAndMimeTypeFromEnumeratedCodes|TestNotWholeSystem|TestOracleAmbiguousValue|TestDisplayFromConcept|TestDisplayNodesMatchTheirConcept|TestLoadPrecedence|TestTerminologyDefinesNoTypes|TestVersionedIncludeFallsBack|TestExpansionWithinOfficialExpansion|TestExcludeIsApplied|TestIncludeIntersectsItsValueSets|TestIncludeOfValueSetsOnlyIntersects|TestGenPackagesArePinned|TestGeneratedResources|TestNodesResolve|TestTextValuesUnique|TestBindingNodes|TestInstancesHaveAllVariants|TestListsVariantHasSecondCoding|TestEdgesHaveEveryForm|TestJudgeFixture|TestLoadDivergencesRejects|TestForVersion|TestIdentity|TestParseCoreManifest|TestCoreOfOfficialPackages|TestReadIsStrict|TestReadKeepsRawLocation|TestVerdictsRoundTrip|TestReadVerdictsRejects|TestParsePinnedPackages|TestEnvHash|TestBuildHome|TestCheckSummary|TestStale|TestLines|TestParseLog|TestHL7Verdicts|TestPolicyHash|TestCache|TestRunner|TestSourceCompleteness|TestSourceValues|TestSpec|TestReview|TestCore|TestUSCore|TestSelect|TestCARINBB|TestR5Guide|TestConflicts|TestResolution|TestLoserOnly|TestSingleCandidate|TestAbsentExperimental|TestUnsupported|TestNewReports|TestNewWithout|TestFilterOnly|TestADRsHaveVerification|TestADRVerificationSection|TestADRVerificationCitations|TestADRVerificationInventory|TestADRVerificationTargets|TestDateValue|FuzzDateValueRange|TestFromContextTranslates|TestEveryStepIsTranslatedOrFails|TestMatchesFhirpkgOracle|TestLoadRespectsParamsAsGiven|TestTwoVersionsOfAURLFailClosed|TestCoreWins|TestBlockedPair|TestEmbeddedAgainstGoldBefore009|TestEmbeddedMatchesLocks|TestArraysAndBindingsMatchASpecReader|TestEqualComparesEffectiveResolution|TestLoadRejects|TestComposite|TestEqualSees|TestContainedComponent|TestAmbiguousComponent|TestAccessorsReturn|TestMissingCompositeComponent|TestUnsupportedFromContext|TestCARINUnresolved"
 
 
 # Los oráculos de la comprobación de los ADR (plan 007), para sus mutaciones.

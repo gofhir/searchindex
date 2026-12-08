@@ -19,9 +19,9 @@ Este repo se rige por `~/projects/personal/health-platform/workspace/NUCLEO.md`.
 
 | Comando | Qué hace |
 | --- | --- |
-| `make check` | `gofmt`, `go vet`, tests unitarios, `TestCanonicalizerIsConcurrent` y `TestExtractIsConcurrent` con `-race` (planes 003 y 005), y los guardianes de `LoadPackages` y de la regla 5. Correr antes de dar algo por terminado |
+| `make check` | `gofmt`, `go vet`, tests unitarios, `TestCanonicalizerIsConcurrent` y `TestExtractIsConcurrent` con `-race` (planes 003 y 005), y el guardián de la regla 5. Correr antes de dar algo por terminado |
 | `make check-packages` | Descarga los packages oficiales, núcleo y ejemplos, y los de `scripts/hl7-packages.sha256`, que el generador usa desde el 001d, con los checksums verificados. Comprueba que las definiciones embebidas son idénticas a cargarlas en tiempo de ejecución, y corre todos los tests de la raíz con los packages: el dorado, la cobertura, los metamórficos y los oráculos de fechas. Necesita red |
-| `make gendefs` | Regenera `definitions/data/` desde los packages oficiales |
+| `make gendefs` | Regenera `definitions/data/` desde los locks de `definitions/locks/` y los packages oficiales |
 | `make golden` | Regenera `testdata/golden/`: el dorado de los ejemplos oficiales y de los generados, y los bindings que `gen` no puede resolver (`gen-unresolved-*.json`). Revisar siempre el diff |
 | `make evidence` | Escribe `docs/evidence/<fecha>.md`, con el commit, los comandos y su resumen. Los registros de incremento enlazan este reporte, no copian cifras |
 | `make bench` | Benchmarks (plan 005): extracción por versión, por tamaño de recurso y en paralelo, y construcción en frío, cada medición en un proceso nuevo, con la mediana y el rango de varias rondas (`BENCH_ROUNDS`, `BENCH_TIME`). Escribe `docs/evidence/<fecha>-bench.md`. Informativo, sin umbrales; unos 7 minutos con 5 rondas |
@@ -36,7 +36,7 @@ Este repo se rige por `~/projects/personal/health-platform/workspace/NUCLEO.md`.
 | --- | --- |
 | `README.md` | Uso, contrato de `Extract`, carga de packages y enlaces; su ejemplo es `example_test.go` y lo verifica `make check` |
 | `definitions.go` | Interfaz `Definitions` y tipos `SearchParameter`, `Component` |
-| `definitions/` | `Definitions` desde packages FHIR: embebidas (R4, R4B, R5), `LoadPackages` y `LoadPackagesWith(Options{Select})` en tiempo de ejecución. `conflicts.go` es la ADR-009: varias definiciones para el mismo tipo y código |
+| `definitions/` | `Definitions` desde un `fhirpkg.Context`: embebidas (R4, R4B, R5; ya decididas, con huella) y `FromContext` en tiempo de ejecución. `fromcontext.go` traduce la precedencia de fhirpkg (la ADR-009 original está reemplazada), `data.go` es el formato embebido, `locks/` los locks de las tres versiones |
 | `cmd/gendefs`, `scripts/` | Generación de los datos embebidos y descarga de packages |
 | `extractor.go`, `index.go` | `New`, `Extract`, `Unsupported` y los tipos del índice |
 | `composite.go` | Composites (plan 004): una entrada por elemento de la expresión, con los valores de cada componente leídos con la regla de su tipo. `near` (special) está en `adr001.go` |

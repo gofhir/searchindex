@@ -1,7 +1,26 @@
 # ADR-009 — Varios SearchParameter para el mismo tipo y el mismo código
 
-**Estado:** Propuesto. Pasa a Aceptado cuando CI corra su verificación.
-**Fecha:** 03-11-2026 · **Plan:** `docs/plans/006-colisiones-de-codigo.md` (versión 4) · **Issue:** gofhir/searchindex#1 · **Decisión del usuario:** 03-11-2026
+**Estado:** Reemplazado (07-12-2026) por la ADR-003 de `gofhir/fhirpkg` (v0.3.0), que es dueña de la precedencia. Este repo solo la traduce (plan 009, D1). El texto original queda abajo como historia, hasta «Verificación», que apunta a los tests nuevos.
+**Fecha original:** 03-11-2026 · **Plan:** `docs/plans/006-colisiones-de-codigo.md`; reemplazo en `docs/plans/009-adopcion-de-fhirpkg.md` · **Issue:** gofhir/searchindex#1 · **Decisión del usuario:** 03-11-2026 y 02-12-2026 (precedencia única en `fhirpkg`)
+
+## Reemplazo
+
+La precedencia de un `(tipo concreto, code)` es la de `fhirpkg` (ADR-003 §2, plan 006 de `fhirpkg`): selección del llamador, no experimental en todos los niveles, nivel más cercano en la cadena `baseDefinition`, el del núcleo, sin resolver. `definitions.FromContext` la lee de un `fhirpkg.Context` y `searchindex.Conflict` traduce cada paso uno a uno (`selected`, `not-experimental`, `closest-base`, `core-first`, `unresolved`). Un paso que la tabla no conoce es un error. La selección se da al construir el `Context` (`fhirpkg.WithSelection`) y sus diagnósticos están en `Context.Selections()`.
+
+Lo que cambia frente a la decisión original:
+
+| Tema | ADR-009 original | Ahora |
+| --- | --- | --- |
+| Quién decide | `definitions` (`LoadPackagesWith`, `Options{Select}`) | `fhirpkg`; `definitions` traduce |
+| R1 y R0 | R1 entre todos los niveles, antes que R0 | igual |
+| Candidatas del mismo nivel | sin resolver | decide el núcleo si una es suyo (`core-first`, regla nueva: `ConflictCore`) |
+| Canónico sin resolver (varias definiciones de una URL que ningún paso separa) | error al cargar | bloquea su código: queda `unresolved`, también con una sola URL candidata |
+| Datos embebidos | `Experimental`, `Abstract`, `Overrides` y una segunda precedencia al leer | el resultado ya decidido (`Params`, `Conflicts`), sin decidir al leer, con huella (`Set.Fingerprint`) |
+| Dos versiones de una URL en el catálogo | la cascada propia | `FromContext` falla cerrado (límite documentado en el README) |
+
+Sin cambio: `Definitions.Conflicts`, el canal a `Unsupported` («conflicting SearchParameter definitions», una entrada por código y conjunto de URL) y que los perdedores sigan en `AllSearchParameters` y `SearchParameterByURL`.
+
+## Historia: la decisión original
 
 ## Contexto
 
@@ -31,13 +50,10 @@ El orden de precedencia es **Select > R1 > R0 > sin resolver**:
 
 ## Verificación
 
-- Casos a mano, con la cita del archivo del package y los valores leídos de su JSON o del CapabilityStatement:
-  - `definitions/conflicts_core_test.go`: `TestCoreConflictsResolvedByExperimental` (`Condition:subject` y `_id` por R1), `TestCoreFilterIsUnresolved` (141 tipos en R4B, 158 en R5), `TestCoreTextIsResolvedByClosestBase` (`_text`, 138 y 155 tipos por R0), `TestCoreConflictCodes`, `TestEmbeddedDataHasExperimental` (24, 24 y 101 URL).
-  - `definitions/conflicts_packages_test.go` (con packages): US Core 6.1.0 sin y con `Select` del CapabilityStatement de servidor, `(Patient, Resource-id)` elegido, CARIN BB 2.0.0 (los 6 códigos que su CapabilityStatement no declara), mCODE 4.0.0 (R1 contra `clinical-code`), una guía R5 (`hl7.fhir.uv.extensions.r5` 5.2.0) y los diagnósticos de los CapabilityStatement publicados.
-  - `definitions/conflicts_synth_test.go`: fixtures sintéticos (marcados como tales) para cada regla y su orden: `TestResolutionRules`, `TestSelectionDiagnostics`, `TestLoserOnlyLeavesTheTypeWhereItLoses`, `TestAbsentExperimentalIsNotExperimentalPerSeries`, `TestExperimentalSurvivesEncodeAndLoad`.
-  - `conflicts_test.go` (raíz): el canal hacia `Unsupported` (`TestUnsupportedFilterConflict`, `TestNewReportsUnresolvedConflicts`, `TestUnsupportedJSONOmitsNewFields`), y con US Core `TestUSCoreUnsupportedAndComposites` y `TestUSCoreSelectIndexesTheCode` (el composite sigue extrayéndose con el perdedor sin resolver).
-- Metamórficos: `TestResolutionMetamorphic` (orden de los packages y de los archivos, URL renombradas para invertir su orden ASCII, con packages sintéticos) y `TestResolutionMetamorphicRealPackages`.
-- Oráculo independiente: `scripts/oracle_conflicts.py`, sin `definitions`, calcula los conflictos y los resuelve con R1 y R0; `TestConflictsMatchIndependentOracle` exige que coincida con `Conflicts()` en el núcleo de las tres versiones y en R4 con US Core, CARIN BB y mCODE, y en R5 con la guía de extensiones. Los ganadores con `Select` no los da el oráculo: salen de los casos a mano.
-- Dorados: `testdata/golden/r4b.json` y `r5.json` cambian solo en `_filter` (una entrada «conflicting SearchParameter definitions» en vez de «SearchParameter without expression»); los demás dorados no cambian.
-- Mutaciones `M1` a `M32` en `scripts/mutations.py` (primero gana, R1 invertida o por `status`, R1 con todas experimentales, ausente = experimental, R0 antes de Select o de R1, sin R0, R0 por base, `Experimental` sin serializar, diagnóstico convertido en error, `Select` ignorado o solo en la primera `base`, URL inexistente o tipo que no aplica aceptados, perdedor fuera de `SearchParameterByURL`, `Conflicts()` sin ordenar, `New` sin el canal, y la clave y el orden de `Unsupported`).
-- `TestFHIRNamesOnlyInADR001`: los nombres de las reglas son etiquetas de la librería, no nombres de FHIR; el literal «conflicting SearchParameter definitions» y los cuatro nombres están en su lista de formato.
+- Traducción desde `fhirpkg` (`definitions/fromcontext_test.go`): `TestFromContextTranslates` (tres núcleos, CARIN BB y US Core 6.1.0 con su lock íntegro, sin y con las selecciones de sus `CapabilityStatement`: los parámetros por tipo igual a la lectura mínima del `Raw`, los conflictos igual a la tabla de D1 escrita en el test, ida y vuelta con la misma huella), `TestEveryStepIsTranslatedOrFails`, `TestMatchesFhirpkgOracle` (el oráculo independiente del `fhirpkg` fijado en `go.mod`, `scripts/oracle_conflicts.py` de su módulo, contra `FromContext` y contra `Load`), `TestLoadRespectsParamsAsGiven` y `TestTwoVersionsOfAURLFailClosed`.
+- Casos de precedencia con packages sintéticos (`definitions/conflicts_synth_test.go`, con la cita de la regla): `TestResolutionRules`, `TestCoreWinsAmongTheSameLevel`, `TestBlockedPairWithOneCandidateIsKept`, `TestSelectionDiagnostics`, `TestLoserOnlyLeavesTheTypeWhereItLoses`, `TestSingleCandidateIsNotAConflict`, `TestAbsentExperimentalIsNotExperimentalPerSeries`, `TestResolutionMetamorphic`, `TestEqualComparesEffectiveResolution`.
+- Casos del núcleo y de guías reales (`definitions/conflicts_core_test.go`, `definitions/conflicts_packages_test.go`, con packages): `TestCoreConflictsResolvedByExperimental`, `TestCoreFilterIsUnresolved`, `TestCoreTextIsResolvedByClosestBase`, `TestCoreConflictCodes`, `TestUSCoreWithoutSelection`, `TestUSCoreWithSelection`, `TestSelectResourceIDOverUSCorePatientID`, `TestCARINBB`, `TestR5Guide`.
+- Los embebidos contra el oro anterior al cambio, con la lista de diferencias: `TestEmbeddedAgainstGoldBefore009`, `TestEmbeddedMatchesLocks`, `TestArraysAndBindingsMatchASpecReader`.
+- El canal hacia `Unsupported` (raíz): `TestUnsupportedFilterConflict`, `TestNewReportsUnresolvedConflicts`, `TestUnsupportedJSONOmitsNewFields`, `TestUnsupportedFromContextEqualsTheMinimalReading`, `TestUSCoreCoreFirstIndexesTheCode`, `TestCARINUnresolvedCodeGoesToUnsupported`, `TestUSCoreSelectIndexesTheCode`.
+- `TestFHIRNamesOnlyInADR001`: los nombres de las reglas son etiquetas de la librería, no nombres de FHIR.
+- Mutaciones de `scripts/mutations.py` (`make mutations`): `AF1` a `AF20` del plan 009 (la traducción y los datos ya decididos).

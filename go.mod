@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/gofhir/fhirpath v1.16.6
+	github.com/gofhir/fhirpkg v0.3.0
 	github.com/gofhir/models/r4/v2 v2.10.0
 	github.com/gofhir/models/r4b/v2 v2.10.0
 	github.com/gofhir/models/r5/v2 v2.10.0

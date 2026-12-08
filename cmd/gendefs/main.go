@@ -1,41 +1,49 @@
-// Command gendefs genera los datos embebidos del paquete definitions a partir
-// de uno o más packages NPM de FHIR (.tgz), con definitions.ReadPackages: el
-// mismo código que usa la carga en tiempo de ejecución (definitions.LoadPackages).
+// Command gendefs genera los datos embebidos del paquete definitions desde un
+// lock de fhirpkg y la carpeta con sus packages (.tgz): abre el lock, arma el
+// fhirpkg.Context y escribe su Data (definitions.DataFromContext). Es el mismo
+// camino que usa quien carga definiciones en tiempo de ejecución.
 //
-// Uso: go run ./cmd/gendefs -package hl7.fhir.r4.core-4.0.1.tgz -out definitions/data/r4.json.gz
+// Uso: go run ./cmd/gendefs -lock definitions/locks/r4.lock -dir .cache/packages -out definitions/data/r4.json.gz
 package main
 
 import (
 	"flag"
 	"fmt"
 	"os"
-	"strings"
 
+	"github.com/gofhir/fhirpkg"
 	"github.com/gofhir/searchindex/definitions"
 )
 
-type packages []string
-
-func (p *packages) String() string     { return strings.Join(*p, ",") }
-func (p *packages) Set(v string) error { *p = append(*p, v); return nil }
-
 func main() {
-	var pkgs packages
-	flag.Var(&pkgs, "package", "FHIR NPM package (.tgz); repeatable (core first)")
+	lock := flag.String("lock", "", "fhirpkg lock file")
+	dir := flag.String("dir", "", "directory with the packages of the lock (name-version.tgz)")
 	out := flag.String("out", "", "output .json.gz file")
 	flag.Parse()
-	if len(pkgs) == 0 || *out == "" {
+	if *lock == "" || *dir == "" || *out == "" {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(pkgs, *out); err != nil {
+	if err := run(*lock, *dir, *out); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(pkgs []string, out string) error {
-	d, err := definitions.ReadPackages(pkgs...)
+func run(lockFile, dir, out string) error {
+	lock, err := fhirpkg.ReadLockFile(lockFile)
+	if err != nil {
+		return err
+	}
+	set, err := fhirpkg.Open(lock, dir)
+	if err != nil {
+		return err
+	}
+	c, err := fhirpkg.NewContext(set)
+	if err != nil {
+		return err
+	}
+	d, err := definitions.DataFromContext(c)
 	if err != nil {
 		return err
 	}
@@ -47,7 +55,7 @@ func run(pkgs []string, out string) error {
 	if err := d.Encode(f); err != nil {
 		return err
 	}
-	fmt.Printf("%s: FHIR %s, %d SearchParameters, %d types with repeating paths, %d types with a base, %d binding systems (%s)\n",
-		out, d.FHIRVersion, len(d.SearchParameters), len(d.ArrayPaths), len(d.BaseTypes), len(d.BindingSystems), strings.Join(d.Packages, ", "))
+	fmt.Printf("%s: FHIR %s, %d SearchParameters in the catalog, %d types with parameters, %d conflicts, %d types with repeating paths, %d binding systems (%v)\n",
+		out, d.FHIRVersion, len(d.SearchParameters), len(d.Params), len(d.Conflicts), len(d.ArrayPaths), len(d.BindingSystems), d.Packages)
 	return nil
 }

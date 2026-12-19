@@ -198,7 +198,7 @@ func (lv leaves) expectedQuantity(e *expectation, typ, loc string) {
 				continue
 			}
 			if err != nil {
-				e.reasons = append(e.reasons, wantSampledNoData)
+				e.reasons = append(e.reasons, wantSampledUnreadable)
 				return
 			}
 			values = append(values, d.Mul(factor).Add(origin.Value))

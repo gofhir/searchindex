@@ -149,6 +149,13 @@ func tokenText(o rawNode) string {
 	return str(o.obj, "text")
 }
 
+// assignerDisplay: Identifier.assigner.display, que :text de R5 también busca
+// (§3.2.1.5.5.13; plan 010, D2).
+func assignerDisplay(m map[string]any) string {
+	a, _ := m["assigner"].(map[string]any)
+	return str(a, "display")
+}
+
 // hasIndexableCoding: el objeto trae un Coding que produce un token: con
 // system, code o display (ADR-001, addCoding).
 func hasIndexableCoding(m map[string]any) bool {
@@ -176,12 +183,12 @@ func tokenMatches(o rawNode, t searchindex.Token) bool {
 	}
 	if o.prim != nil {
 		// Un primitivo (code, boolean, string…): el resultado mismo.
-		return t.System == "" && t.Display == "" && t.Text == "" && len(t.Types) == 0 && t.Code == *o.prim
+		return t.System == "" && t.Display == "" && t.Text == "" && t.AssignerDisplay == "" && len(t.Types) == 0 && t.Code == *o.prim
 	}
 	if t.Kind == "ContactPoint" {
 		// DESIGN §7: el token de ContactPoint es solo value, sin system
 		// (§3.1.1.4.10).
-		return t.System == "" && t.Display == "" && t.Text == "" && len(t.Types) == 0 && t.Code != "" && t.Code == str(o.obj, "value")
+		return t.System == "" && t.Display == "" && t.Text == "" && t.AssignerDisplay == "" && len(t.Types) == 0 && t.Code != "" && t.Code == str(o.obj, "value")
 	}
 	code := str(o.obj, "code")
 	if code == "" {
@@ -190,7 +197,7 @@ func tokenMatches(o rawNode, t searchindex.Token) bool {
 	if str(o.obj, "system") != t.System || code != t.Code {
 		return false
 	}
-	if t.Display != str(o.obj, "display") || t.Text != tokenText(o) {
+	if t.Display != str(o.obj, "display") || t.Text != tokenText(o) || t.AssignerDisplay != assignerDisplay(o.obj) {
 		return false
 	}
 	if !sameTypes(o.obj, t.Types) {
@@ -207,7 +214,7 @@ func tokenMatches(o rawNode, t searchindex.Token) bool {
 		if o.key == "coding" {
 			return t.Display != ""
 		}
-		return (t.Display != "" || t.Text != "") && !hasIndexableCoding(o.obj)
+		return (t.Display != "" || t.Text != "" || t.AssignerDisplay != "") && !hasIndexableCoding(o.obj)
 	}
 	return true
 }
@@ -327,10 +334,14 @@ func refCandidates(o rawNode) []searchindex.Reference {
 		if t := str(o.obj, "type"); isResource(t) {
 			r.Type = t
 		}
+	case fhirTypeName(o.typ) == "Reference" && str(o.obj, "display") != "":
+		// Solo display: una entrada para :text, sin id ni URL (plan 010, D2).
+		r = searchindex.Reference{Kind: searchindex.KindDisplay}
 	default:
 		return nil
 	}
 	r.IdentifierSystem, r.IdentifierValue = str(ident, "system"), str(ident, "value")
+	r.Display = str(o.obj, "display")
 	return []searchindex.Reference{r}
 }
 
@@ -413,12 +424,15 @@ func tokenRequired(o rawNode) bool {
 	if typ, ok := o.obj["type"].(map[string]any); ok && str(typ, "text") != "" {
 		return true
 	}
+	if assignerDisplay(o.obj) != "" {
+		return true // un Identifier con solo assigner.display (plan 010, D2)
+	}
 	return slices.ContainsFunc([]string{"system", "code", "value", "display", "text"}, func(f string) bool { return str(o.obj, f) != "" })
 }
 
 // refRequired: la fuente da una referencia por §3.1.1.4.12: un primitivo
 // (canonical, uri), un Reference con reference o un identifier con system
-// o value, o un elemento
+// o value, un display (plan 010, D2), o un elemento
 // de tipo Resource, reconocido como en refCandidates (ronda 8 del review).
 func refRequired(o rawNode) bool {
 	if o.prim != nil {
@@ -430,7 +444,8 @@ func refRequired(o rawNode) bool {
 	// «:identifier» (§3.1.1.4.12) busca por system y value: sin ellos el
 	// Identifier no da clave y no hay referencia que exigir.
 	id, _ := o.obj["identifier"].(map[string]any)
-	return str(o.obj, "reference") != "" || str(id, "system") != "" || str(id, "value") != ""
+	return str(o.obj, "reference") != "" || str(id, "system") != "" || str(id, "value") != "" ||
+		(fhirTypeName(o.typ) == "Reference" && str(o.obj, "display") != "")
 }
 
 // primRequired: la fuente de un uri es un resultado primitivo.

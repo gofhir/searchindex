@@ -24,7 +24,7 @@ func TestFHIRNamesOnlyInADR001(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, f := range files {
-			if f == "adr001.go" || strings.HasSuffix(f, "_test.go") {
+			if f == "adr001.go" || f == "queryrules.go" || strings.HasSuffix(f, "_test.go") {
 				continue
 			}
 			scanned++
@@ -130,24 +130,29 @@ func formatLiterals() map[string]bool {
 		`":"`:                    true,
 		`"://"`:                  true,
 		`"?#"`:                   true,
-		`".select("`:             true,
-		`""`:                     true,
-		`"�"`:                    true,
-		`")"`:                    true,
-		`"/"`:                    true,
-		`"#"`:                    true,
-		`"%"`:                    true,
-		`"a value of type "`:     true,
-		`"absolute"`:             true,
-		`"canonical"`:            true,
-		`"composite component %d: a value of type %s produced no entries"`:                             true,
-		`"composite component %d: definition not found: %s"`:                                           true,
-		`"composite component %d: evaluation error: %v"`:                                               true,
-		`"composite component %d: expression does not compile: %v"`:                                    true,
-		`"composite component %d: type %s not supported: %s"`:                                          true,
-		`"composite component %d: value type %s not supported for %s"`:                                 true,
-		`"composite without components"`:                                                               true,
-		`"contained"`:                                                                                  true,
+		`"/?#"`:                  true,
+		`"@"`:                    true,
+		`"["`:                    true,
+		`"]"`:                    true,
+		`"[]"`:                   true,
+		`"urn:"`:                 true,
+		`"%q: the url of url|version is not an absolute URL or a URN"`:          true,
+		`"%q is not a well-formed absolute URL (scheme and host are required)"`: true,
+		`".select("`:         true,
+		`""`:                 true,
+		`"�"`:                true,
+		`")"`:                true,
+		`"/"`:                true,
+		`"#"`:                true,
+		`"%"`:                true,
+		`"a value of type "`: true,
+		`"absolute"`:         true,
+		`"canonical"`:        true,
+		`"composite component %d: definition not found: %s"`:        true,
+		`"composite component %d: expression does not compile: %v"`: true,
+		`"composite component %d: type %s not supported: %s"`:       true,
+		`"composite without components"`:                            true,
+		`"contained"`:                                               true,
 		`"datebounds: time.ZoneBounds returned a zone that ends before the instant (golang/go#81583)"`: true,
 		`"day"`: true,
 		// DateValue (plan 008): los errores de Range y los campos de su validación.
@@ -197,15 +202,33 @@ func formatLiterals() map[string]bool {
 		`"%q"`:     true,
 		`"second"`: true,
 		`"the model did not resolve the value type ("`: true,
-		`"unknown"`:                       true,
-		`"urn"`:                           true,
-		`"value type not supported for "`: true,
-		`"year"`:                          true,
+		`"unknown"`: true,
+		// ReferenceKind y WarningKind son enumeraciones de la librería; el resto
+		// son los formatos de los motivos de las advertencias (warning.go).
+		`"display"`:                         true,
+		`"no-value"`:                        true,
+		`"incomplete"`:                      true,
+		`"note"`:                            true,
+		`"not a valid literal reference: "`: true,
+		`"composite component "`:            true,
+		`": evaluation error: "`:            true,
+		`": value type "`:                   true,
+		`"%s%d: evaluation error: %v"`:      true,
+		`"%s%d: value type %s not supported for %s"`: true,
+		`"%s%d: a value of type %s%s"`:               true,
+		`"urn"`:                                      true,
+		`"value type not supported for "`:            true,
+		`"year"`:                                     true,
 	}
 	// Nombres de FHIR fuera de adr001.go, aceptados con su fuente (decisión
 	// del usuario, 01-11-2026, plan 005 §9): no son tipos por tipo de
 	// parámetro (ADR-001), sino gramática.
 	for _, l := range grammarLiterals {
+		m[l] = true
+	}
+	// Mensajes y formatos del parser de valores de consulta (queryvalue.go,
+	// plan 010): no nombran recursos, elementos ni parámetros.
+	for _, l := range queryLiterals {
 		m[l] = true
 	}
 	return m
@@ -218,4 +241,16 @@ var grammarLiterals = []string{
 	`"_history"`,     // references.html, regex de la referencia literal; ADR-002 (reference.go)
 	`"urn:uuid:"`,    // references.html, referencias no versionadas por URN; ADR-002 (reference.go)
 	`"urn:oid:"`,     // ídem
+}
+
+// queryLiterals son los mensajes de error y formatos de queryvalue.go.
+var queryLiterals = []string{
+	`"%q does not start with a prefix or a value"`, `"%q has more than one system separator"`,
+	`"%q is not a date"`, `"%q is not a number in range"`, `"%q is not a number"`,
+	`"%q is not an id, Type/id or an absolute URL"`, `"%q is not number, number|system|code or number||code"`,
+	`"%q is not system|code|value with all three parts"`, `"%q is not url|version"`,
+	`"%q restricts neither the system nor the code"`, `"%q: a quantity with a system needs a code"`,
+	`"%q: fractional seconds are not part of the date grammar in this FHIR version"`,
+	`"%w: %q: %v"`, `"%w: %q"`, `"%w: %s"`, `"000"`, `"empty token value"`, `"empty uri value"`,
+	`"searchindex: invalid search value"`, `"searchindex: no search rules for this FHIR version"`,
 }

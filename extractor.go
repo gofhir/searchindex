@@ -164,7 +164,7 @@ func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, loc
 		return
 	}
 	warn := func(reason, value string) {
-		res.Warnings = append(res.Warnings, Warning{Param: sp.Code, Expression: sp.Expression, Reason: reason, Value: value})
+		res.Warnings = append(res.Warnings, newWarning(sp.Code, sp.Expression, reason, value))
 	}
 	sink := valueSink{
 		token:     func(t Token) { res.Index.addToken(sp.Code, t) },
@@ -178,7 +178,7 @@ func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, loc
 	}
 	for _, v := range col {
 		if v.Type() == typeUnresolved {
-			warn("the model did not resolve the value type ("+typeUnresolved+")", rawValue(v))
+			warn(reasonUnresolved(typeUnresolved), rawValue(v))
 			continue
 		}
 		var out outcome
@@ -193,7 +193,7 @@ func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, loc
 		case unsupported:
 			x.unsupport(sp, v.Type(), "value type not supported for "+sp.Type+" (ADR-001)")
 		case empty:
-			warn("a value of type "+v.Type()+" produced no entries", rawValue(v))
+			warn(reasonNoEntries(v.Type()), rawValue(v))
 		}
 		if reason != "" {
 			res.warn(sp, reason)
@@ -215,7 +215,7 @@ func (x *Extractor) evaluate(doc *fhirpath.Document, sp SearchParameter, res *Re
 	}
 	col, err := doc.EvaluateWithOptions(expr, x.opts...)
 	if err != nil {
-		res.warn(sp, "evaluation error: "+err.Error())
+		res.warn(sp, reasonEvaluationPrefix+err.Error())
 		return nil, false
 	}
 	return col, true
@@ -340,7 +340,7 @@ func rawValue(v types.Value) string {
 }
 
 func (r *Result) warn(sp SearchParameter, reason string) {
-	r.Warnings = append(r.Warnings, Warning{Param: sp.Code, Expression: sp.Expression, Reason: reason})
+	r.Warnings = append(r.Warnings, newWarning(sp.Code, sp.Expression, reason, ""))
 }
 
 func (ix *Index) addToken(code string, t Token) {

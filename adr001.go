@@ -13,6 +13,7 @@ package searchindex
 // (Model.IsSubtype), no con listas.
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -46,6 +47,8 @@ const (
 	typeURI               = "uri"
 	typeCanonical         = "canonical"
 	typeBoolean           = "boolean"
+	typeCode              = "code"
+	typeID                = "id"
 	typeCoding            = "Coding"
 	typeCodeableConcept   = "CodeableConcept"
 	typeIdentifier        = "Identifier"
@@ -103,6 +106,45 @@ func kind(t string) string {
 
 // --- token (R4 §3.1.1.4.10) ----------------------------------------------
 
+// TokenCaseInsensitive dice si un token de ese Token.Kind se compara sin
+// distinguir mayúsculas: «If the underlying data type is string then the
+// search is not case sensitive» (R4 §3.1.1.4.10, R5 §3.2.1.5.13). Es
+// exactamente el tipo string; code, id, markdown y los demás subtipos tienen
+// su propia semántica y la comparación sigue siendo exacta.
+func TokenCaseInsensitive(kind string) bool { return kind == typeString }
+
+// TokenTargetsValueSet dice si un token de ese Token.Kind apunta a un value
+// set: R5 §3.2.1.5.5.7 y §3.2.1.5.5.11 admiten :in y :not-in solo en esos
+// tokens («e.g., a boolean token parameter target is not allowed»). De los
+// tipos de la tabla de tokens (§3.2.1.5.13: Coding, CodeableConcept,
+// Identifier, ContactPoint, code, boolean, id, uri, string) tienen binding a
+// un value set Coding, CodeableConcept y code (y CodeableReference, que indexa
+// su concept); Identifier, ContactPoint, boolean, id, uri y string no. El
+// matcher lo usa porque el Parse no conoce los tipos del elemento.
+func TokenTargetsValueSet(kind string) bool {
+	switch kind {
+	case typeCoding, typeCodeableConcept, typeCodeableReference, typeCode:
+		return true
+	}
+	return false
+}
+
+// TokenPipeForbidden dice si la forma con «|» no se puede usar sobre un token
+// de ese Token.Kind: «For token parameters on elements of type ContactPoint,
+// uri, or boolean, the presence of the pipe symbol SHALL NOT be used - only the
+// [parameter]=[code] form is allowed» (R4 §3.1.1.4.10); R5 §3.2.1.5.13 le suma
+// id (withID). Son los tipos exactos: los subtipos de uri (url, canonical...)
+// no están en la lista del texto y no se rechazan.
+func TokenPipeForbidden(kind string, withID bool) bool {
+	switch kind {
+	case typeContactPoint, typeURI, typeBoolean:
+		return true
+	case typeID:
+		return withID
+	}
+	return false
+}
+
 func (x *Extractor) token(v types.Value, add func(Token)) outcome {
 	t := v.Type()
 	switch val := v.(type) {
@@ -136,6 +178,11 @@ func (x *Extractor) token(v types.Value, add func(Token)) outcome {
 			system, hasSystem := val.ReadString("system")
 			value, hasValue := val.ReadString("value")
 			tok := Token{System: system, Code: value, Kind: t}
+			// Identifier.assigner.display: :text de R5 también lo busca
+			// (§3.2.1.5.5.13; plan 010, D2).
+			if assigner, ok := object(val, "assigner"); ok {
+				tok.AssignerDisplay, _ = assigner.ReadString("display")
+			}
 			if typ, ok := object(val, "type"); ok {
 				tok.Text, _ = typ.ReadString("text")
 				for _, c := range typ.GetCollection("coding") {
@@ -148,10 +195,11 @@ func (x *Extractor) token(v types.Value, add func(Token)) outcome {
 					}
 				}
 			}
-			// Sin system ni value, solo type.text lo hace indexable: :text
-			// también busca en «Identifier.type.text» (R4 search.html
-			// §3.1.1.4.10), como en Coding.display y CodeableConcept.text.
-			if !hasSystem && !hasValue && tok.Text == "" {
+			// Sin system ni value, solo type.text o assigner.display lo hacen
+			// indexable: :text también busca en «Identifier.type.text» (R4
+			// search.html §3.1.1.4.10), como en Coding.display y
+			// CodeableConcept.text, y en assigner.display (R5).
+			if !hasSystem && !hasValue && tok.Text == "" && tok.AssignerDisplay == "" {
 				return empty
 			}
 			add(tok)
@@ -323,19 +371,25 @@ func (x *Extractor) reference(val *types.ObjectValue, add func(Reference)) (outc
 		system, _ = id.ReadString("system")
 		value, _ = id.ReadString("value")
 	}
+	display, _ := val.ReadString("display")
 	var r Reference
 	switch {
 	case hasLiteral:
 		r = x.parse(literal)
 	case system != "" || value != "":
 		r = Reference{Kind: KindLogical}
+	case display != "":
+		// Solo display: una entrada para :text, que no casa con ninguna forma
+		// de id ni de URL (plan 010, D2).
+		r = Reference{Kind: KindDisplay}
 	default:
 		return empty, ""
 	}
+	r.Display = display
 	// Reference.type es una uri: un tipo de recurso o, para modelos lógicos,
 	// una URL absoluta (references.html §2.3.0.1). Solo un tipo de recurso
 	// del modelo completa Type.
-	if r.Type == "" && typ != "" && x.model.IsResource(typ) && r.Kind != KindContained && r.Kind != KindUnknown {
+	if r.Type == "" && typ != "" && x.model.IsResource(typ) && r.Kind != KindContained && r.Kind != KindUnknown && r.Kind != KindDisplay {
 		r.Type = typ
 	}
 	r.IdentifierSystem, r.IdentifierValue = system, value
@@ -345,7 +399,7 @@ func (x *Extractor) reference(val *types.ObjectValue, add func(Reference)) (outc
 
 func unknownReason(r Reference) string {
 	if r.Kind == KindUnknown {
-		return "not a valid literal reference: " + r.URL
+		return reasonNotLiteralPrefix + r.URL
 	}
 	return ""
 }
@@ -603,7 +657,8 @@ const (
 	reasonRangeNoBound      = "Range without low or high value"
 	reasonRangeBoundNoValue = "Range bound without value"
 	reasonRangeUnits        = "Range bounds with different units"
-	reasonSampledNoData     = "SampledData without readable data"
+	reasonSampledNoData     = "SampledData without values"
+	reasonSampledUnreadable = "SampledData with data or factor that is not a decimal"
 	reasonSampledNoOrigin   = "SampledData origin without value"
 )
 
@@ -734,7 +789,16 @@ func (x *Extractor) rangeQuantity(o *types.ObjectValue, sink quantitySink) outco
 		bounds[i] = &q
 	}
 	if bounds[0] == nil && bounds[1] == nil {
-		sink.warn(reasonRangeNoBound)
+		// Dos causas (plan 010, D2): ningún límite trae valor (ausencia
+		// conocida) o un límite trae un valor que no se pudo leer (se
+		// perdió). En el segundo caso se informa cada límite perdido.
+		if slices.Contains(valueless, reasonQuantityNotNumber) {
+			for _, reason := range valueless {
+				sink.warn(reason)
+			}
+		} else {
+			sink.warn(reasonRangeNoBound)
+		}
 		return reported
 	}
 	for _, reason := range valueless {
@@ -773,7 +837,13 @@ func (x *Extractor) sampledData(o *types.ObjectValue, sink quantitySink) outcome
 	}
 	base, reason := x.readQuantity(origin)
 	if reason != "" {
-		sink.warn(reasonSampledNoOrigin)
+		// Un origin sin valor es una ausencia; con un valor ilegible, una
+		// pérdida (plan 010, D2).
+		if reason == reasonQuantityNotNumber {
+			sink.warn(reason)
+		} else {
+			sink.warn(reasonSampledNoOrigin)
+		}
 		return reported
 	}
 	data, hasData := o.ReadString("data")
@@ -785,7 +855,7 @@ func (x *Extractor) sampledData(o *types.ObjectValue, sink quantitySink) outcome
 	factor := decimal.NewFromInt(1)
 	if raw, ok := o.Get("factor"); ok {
 		if factor, ok = decimalOf(raw); !ok {
-			sink.warn(reasonSampledNoData)
+			sink.warn(reasonSampledUnreadable)
 			return reported
 		}
 	}
@@ -803,7 +873,7 @@ func (x *Extractor) sampledData(o *types.ObjectValue, sink quantitySink) outcome
 			continue
 		}
 		if err != nil || !types.InDecimalRange(d) {
-			sink.warn(reasonSampledNoData)
+			sink.warn(reasonSampledUnreadable)
 			return reported
 		}
 		d = d.Mul(factor).Add(base.Value)

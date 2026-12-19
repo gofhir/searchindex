@@ -157,6 +157,8 @@ func cloneSP(sp searchindex.SearchParameter) searchindex.SearchParameter {
 	sp.Base = slices.Clone(sp.Base)
 	sp.Targets = slices.Clone(sp.Targets)
 	sp.Components = slices.Clone(sp.Components)
+	sp.Comparator = slices.Clone(sp.Comparator)
+	sp.Modifier = slices.Clone(sp.Modifier)
 	return sp
 }
 

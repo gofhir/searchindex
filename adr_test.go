@@ -22,7 +22,10 @@ import (
 var wantADRCitations = map[string][]string{
 	"001-tipos-por-tipo-de-parametro.md": {
 		"TestDateParamTypesCovered", "TestSourceValues", "FuzzNormalizeString",
-		"make check-packages", "TestOfficialExamples*", "TestSourceCompleteness",
+		"make check-packages", "TestOfficialExamples*", "TestReferenceDisplay", "TestIdentifierAssignerDisplay",
+		"TestWarningKinds", "TestWarningKindsByCase", "TestSourceCompleteness",
+		"TestSpecMatchTokenOnStringIsCaseInsensitive", "TestMatchOracle", "TestSpecMatchInOnBooleanToken",
+		"TestSpecMatchInNeedsValueSet", "TestSpecMatchPipeForbidden", "TestSpecMatchInvalidQueryIsOrderIndependent",
 	},
 	"002-gramatica-de-referencias.md": {
 		"TestParseReference", "FuzzParseReference", "TestSpecReferenceTable",
@@ -92,6 +95,28 @@ var wantADRCitations = map[string][]string{
 		"TestUnsupportedFromContextEqualsTheMinimalReading", "TestUSCoreCoreFirstIndexesTheCode",
 		"TestCARINUnresolvedCodeGoesToUnsupported", "TestUSCoreSelectIndexesTheCode", "TestFHIRNamesOnlyInADR001",
 		"make mutations",
+	},
+	"010-modificadores-de-busqueda.md": {
+		"TestModifierMatrixIsComplete", "TestModifierMatrix", "TestControlParametersAreNotFilters", "TestControlParametersR5Results", "TestAllResourceParametersWithoutDefinition", "TestParseDateApproxFarDates", "TestParseDateApproxNeverInverts", "TestNumberApprox", "TestParseDateValue",
+		"TestParseKeyDestinations", "TestParseAmbiguousAndUnsupported", "TestParseBelowCanonical",
+		"TestParseReference", "TestParseMissing", "TestParseR5OnlyModifiers", "TestParseModifierErrors",
+		"TestNoSilentWidening", "FuzzParse", "TestFHIRNamesOnlyInADR001",
+		"TestSpecMatch*", "TestModifierMatrix", "TestNoSilentWideningMatch", "TestMatchMetamorphic*",
+		"TestSpecMatchNotInOR", "TestSpecMatchInOnBooleanToken",
+		"TestMatchOracle", "make check-packages", "TestRoundTrip", "FuzzMatch", "TestCodeImplicitSystemKnownLoss", "make mutations",
+	},
+	"011-prefijos-y-valores-de-consulta.md": {
+		"TestParseNumberValue", "TestNumberApprox", "TestParseDateValue", "TestParseDateFractionsByVersion",
+		"TestParsedDateRange", "TestParseTokenValue", "TestParseOfTypeValue", "TestParseQuantityValue",
+		"TestParseReferenceValue", "TestParseURIValue", "TestSplitPrefix",
+		"TestParseNumber", "TestParseDateInterval", "TestParseDateUsesTenantZone", "TestParseDateApprox",
+		"TestParseDateErrors", "TestParseDateFractionByVersion", "TestParseQuantity", "TestParseToken", "TestParseComposite",
+		"TestParsePrefixesFromComparator", "TestParseComparatorRestrictsAndAbsentMeansNone", "TestComparatorAndModifier", "make check-packages",
+		"TestParseEscapes", "TestParseEscapeRoundTrip", "TestParseORSplitIsEquivalent", "TestParseOrderDoesNotChangeFilters",
+		"TestParseR4AndR4BAgree", "FuzzParse", "FuzzEscape", "make bench",
+		"TestSpecMatchNumber", "TestSpecMatchDate", "TestSpecMatchQuantity", "make bench", "TestFHIRNamesOnlyInADR001", "make mutations",
+		"TestSpecMatchQuantityCanonicalSystem", "TestSpecMatchQuantityApproxOpenEndpoints", "TestSpecMatchQuantityCanonicalPrefixes",
+		"TestSpecMatchCanonicalWithQueryOrFragment", "TestParseReferenceValue",
 	},
 }
 

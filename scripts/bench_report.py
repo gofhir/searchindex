@@ -48,6 +48,39 @@ for v in versions:
             d["b"].append(float(bop))
             d["allocs"].append(float(allocs))
 
+# Parse (plan 010): BenchmarkParse por versión, en su propio proceso.
+parse_bench = {}
+rss_parse = {v: [] for v in versions}
+for v in versions:
+    text = read(f"{work}/parse-{v}.txt")
+    rss_parse[v] = [int(m.group(1)) for m in re.finditer(r"^RSS (\d+)$", text, re.M)]
+    for line in text.splitlines():
+        m = re.match(r"(Benchmark\S+?)(?:-(\d+))?\s+\d+\s+([\d.]+) ns/op\s+([\d.]+) B/op\s+([\d.]+) allocs/op", line)
+        if m:
+            name, _, ns, bop, allocs = m.groups()
+            d = parse_bench.setdefault(name, {"ns": [], "b": [], "allocs": []})
+            d["ns"].append(float(ns))
+            d["b"].append(float(bop))
+            d["allocs"].append(float(allocs))
+
+# Match (plan 010b): BenchmarkMatch por versión, también en su propio proceso. Sus líneas llevan métricas
+# propias (hits/op, terminology-calls/op) entre ns/op y B/op.
+match_bench = {}
+rss_match = {v: [] for v in versions}
+for v in versions:
+    text = read(f"{work}/match-{v}.txt")
+    rss_match[v] = [int(m.group(1)) for m in re.finditer(r"^RSS (\d+)$", text, re.M)]
+    for line in text.splitlines():
+        m = re.match(r"(Benchmark\S+?)(?:-(\d+))?\s+\d+\s+([\d.]+) ns/op((?:\s+[\d.]+ [\w-]+/op)*?)\s+([\d.]+) B/op\s+([\d.]+) allocs/op", line)
+        if m:
+            name, _, ns, extra, bop, allocs = m.groups()
+            d = match_bench.setdefault(name, {"ns": [], "b": [], "allocs": [], "extra": {}})
+            d["ns"].append(float(ns))
+            d["b"].append(float(bop))
+            d["allocs"].append(float(allocs))
+            for val, unit in re.findall(r"([\d.]+) ([\w-]+)/op", extra):
+                d["extra"].setdefault(unit, []).append(float(val))
+
 MB = 1024 * 1024
 with open(out, "w") as f:
     f.write(f"# Benchmarks {os.path.basename(out)[:15]}\n\n")
@@ -86,3 +119,26 @@ with open(out, "w") as f:
         s, p = bench.get(f"BenchmarkExtract/{v}"), bench.get(f"BenchmarkExtractParallel/{v}")
         if s and p:
             f.write(f"| {v} | {med(s['ns']):.0f} | {med(p['ns']):.0f} | {med(s['ns']) / med(p['ns']):.1f}x |\n")
+
+    if parse_bench:
+        f.write("\n## Query parsing (plan 010)\n\n`BenchmarkParse` (`query/`): one filter and five filters with an OR of three values on `Patient`, in one process per version and round.\n\n")
+        f.write("| Benchmark | ns/op | B/op | allocs/op |\n| --- | --- | --- | --- |\n")
+        for name in sorted(parse_bench):
+            d = parse_bench[name]
+            f.write(f"| `{name}` | {fmt(d['ns'], 1, 0)} | {fmt(d['b'], 1, 0)} | {fmt(d['allocs'], 1, 0)} |\n")
+        f.write("\nPeak RSS of the parsing process:\n\n| Version | Peak RSS (MB) |\n| --- | --- |\n")
+        for v in versions:
+            if rss_parse[v]:
+                f.write(f"| {v} | {fmt(rss_parse[v], MB)} |\n")
+
+    if match_bench:
+        f.write("\n## Query matching (plan 010b)\n\n`BenchmarkMatch` (`query/`): the query already parsed and the resource already extracted, in one process per version and round: one filter, five filters with an OR of three values (the hit ratio is `hits/op`), and a query with terminology (the fake's calls per operation, `terminology-calls/op`; the fake's construction is measured apart).\n\n")
+        f.write("| Benchmark | ns/op | B/op | allocs/op | Extra |\n| --- | --- | --- | --- | --- |\n")
+        for name in sorted(match_bench):
+            d = match_bench[name]
+            extra = ", ".join(f"{u}: {fmt(vals, 1, 2)}" for u, vals in sorted(d["extra"].items()))
+            f.write(f"| `{name}` | {fmt(d['ns'], 1, 0)} | {fmt(d['b'], 1, 0)} | {fmt(d['allocs'], 1, 0)} | {extra} |\n")
+        f.write("\nPeak RSS of the matching process:\n\n| Version | Peak RSS (MB) |\n| --- | --- |\n")
+        for v in versions:
+            if rss_match[v]:
+                f.write(f"| {v} | {fmt(rss_match[v], MB)} |\n")

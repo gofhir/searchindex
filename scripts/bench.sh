@@ -26,6 +26,8 @@ case $(uname) in
 esac
 
 go test -c -o "$work/bench.test" .
+# El parser de consultas (plan 010, criterio 9): su propio binario.
+go test -c -o "$work/query.test" ./query
 
 # timed <salida> <comando...>: corre el comando, guarda su stdout y agrega una
 # línea «RSS <bytes>» con el máximo del proceso.
@@ -46,6 +48,8 @@ for round in $(seq "$rounds"); do
   for v in R4 R4B R5; do
     timed "$work/extract-$v.txt" "$work/bench.test" -test.run '^$' -test.bench "^(BenchmarkExtract|BenchmarkExtractBySize|BenchmarkExtractParallel)\$/^$v\$" -test.benchtime "$benchtime"
     echo "ROUND" >>"$work/extract-$v.txt"
+    timed "$work/parse-$v.txt" "$work/query.test" -test.run '^$' -test.bench "^BenchmarkParse\$/^$v\$" -test.benchtime "$benchtime"
+    timed "$work/match-$v.txt" "$work/query.test" -test.run '^$' -test.bench "^BenchmarkMatch\$/^$v\$" -test.benchtime "$benchtime"
   done
 done
 

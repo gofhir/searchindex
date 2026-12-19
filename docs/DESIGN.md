@@ -171,6 +171,7 @@ type Coordinates struct{ Latitude, Longitude decimal.Decimal } // near, con la e
 | --- | --- |
 | `definitions` | Implementación de `Definitions` que carga `search-parameters.json` y `StructureDefinition` desde un package FHIR (R4, R4B, R5). La usan los tests, `paitodb` y quien no tenga `fhircontext` |
 | `ucum` | `QuantityCanonicalizer` sobre `gofhir/ucum` v4.3.0, con la conversión exacta (`CanonicalRat`): el centro redondeado half-even a `Digits` = 34 cifras y `Exact`, y `Bounds` para que la búsqueda convierta los límites hacia afuera (plan 003, D1). Una unidad sin conversión racional (`[pH]`, logaritmos) no tiene forma canónica |
+| `query` | Plan 010: `query.Parse` (modificadores por tipo y versión, prefijos desde `comparator`; ADR-010 y ADR-011) y `query.Match`, que juzga un recurso ya extraído contra una `Query` con la misma aritmética que `Extract` (intervalos, rango implícito, cantidades canónicas) y una `Terminology` inyectada para `:in`, `:not-in`, `:above` y `:below` de token. `query/escape` son los escapes de valores, tomados de `server`. Las reglas que cambian entre R4, R4B y R5 son datos por familia (`matchrules.go`, `queryrules.go`) |
 | `datebounds` | Límites de fecha que usan los *query builders* (`LocalDayBounds`, `LocalDaysBounds`, `MinuteBounds`, `ApproximateDateMargin`). Deben coincidir con la extracción, por eso viven junto a ella. El 002 trae los límites del día: la envolvente de los instantes con esa fecha local, que cubre las fechas que retroceden (ADR-008). `StartOfLocalDay` de `server` no se toma: con una fecha local que retrocede, el inicio de un día no es el fin del anterior. `MinuteBounds` y `ApproximateDateMargin` llegan con la migración de `server` |
 
 ## 5. Qué se toma del Extractor de server
@@ -183,6 +184,10 @@ type Coordinates struct{ Latitude, Longitude decimal.Decimal } // near, con la e
   - **Se mejoró:** un componente que no resuelve (HAPI salta el composite entero con un log `info`, `server` lo salta en silencio) va a `Unsupported` con el motivo. Los componentes con `%resource` (HAPI los salta) se evalúan, porque fhirpath conserva la raíz del documento.
   - **Se mejoró:** `near` por la forma del valor (`server`: todo objeto con `latitude` y `longitude`) o por una ruta escrita a mano (HAPI) pasa a una fila de la ADR-001 con su sección de la especificación, con decimales exactos.
   - **Se descartó:** `ExpressionRoot` y la cirugía de textos (ya en la lista de abajo); `contains` y `section-text` no los trata nadie, y quedan en `Unsupported`.
+- **Consulta y matcher (plan 010 §1.1).** Revisados `internal/search` y `internal/subscription/criteria.go` de `server`.
+  - **Se tomó:** los escapes de `internal/search/escape`, con sus tests y su fuzzing, y los casos borde del legacy: `|code`, `sys|` y `code`; `:not` con OR como «ninguno de» en R4 y R4B.
+  - **Se mejoró:** el parser, independiente del motor, con los modificadores por tipo y por versión y los prefijos leídos de `comparator` (ADR-010 y ADR-011), sin las tres copias del parseo de valores.
+  - **Se descartó:** el matcher de suscripciones (vuelve a evaluar FHIRPath, compara fechas y números como texto, `:exact` en minúsculas, solo `coding[0]`, referencias por sufijo) y la tabla de modificadores de R4 aplicada a R5. `query.Match` trabaja sobre el índice de la escritura.
 **Qué NO se toma:**
 - Los hashes, los combos y `ExpressionRoot`: son esquema de almacenamiento y se quedan en `server` (§8).
 - `ComboExtractor` y los hashes de combos viejos: código muerto.

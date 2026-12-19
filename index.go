@@ -21,6 +21,9 @@ type Warning struct {
 	Reason     string
 	// Value es el valor que no produjo entradas, en JSON, cuando lo hay.
 	Value string
+	// Kind es la clase de la advertencia (plan 010, D2). Quien consulta decide
+	// por Kind, no por el texto de Reason.
+	Kind WarningKind
 }
 
 // Index son los valores de búsqueda por Code de SearchParameter.
@@ -43,6 +46,9 @@ type Token struct {
 	Display string
 	// Text alimenta :text: CodeableConcept.text o Identifier.type.text.
 	Text string
+	// AssignerDisplay es Identifier.assigner.display, que :text de R5 también
+	// busca (§3.2.1.5.5.13; plan 010, D2).
+	AssignerDisplay string `json:",omitempty"`
 	// Types son los Identifier.type.coding, para :of-type.
 	Types []TokenType
 	// Kind es el tipo FHIR del valor (Coding, Identifier, code, boolean,
@@ -199,6 +205,7 @@ const (
 	KindLogical   ReferenceKind = "logical"   // solo Reference.identifier
 	KindResource  ReferenceKind = "resource"  // un elemento de tipo Resource (Bundle.entry.resource)
 	KindUnknown   ReferenceKind = "unknown"   // texto que no es una referencia literal válida
+	KindDisplay   ReferenceKind = "display"   // solo Reference.display: ni id ni URL, solo texto para :text (plan 010, D2)
 )
 
 // Reference es un valor de un SearchParameter reference (R4 search.html
@@ -211,6 +218,9 @@ type Reference struct {
 	URL              string // el texto original (sin |versión en un canonical)
 	IdentifierSystem string // Reference.identifier, para :identifier
 	IdentifierValue  string
+	// Display es Reference.display, que :text de R5 busca (§3.2.1.5.5.13;
+	// plan 010, D2).
+	Display string `json:",omitempty"`
 }
 
 // Unsupported es un par SearchParameter–tipo de valor que la librería no sabe

@@ -524,7 +524,9 @@ func specReferenceRows() []specRow {
 		{name: "identifier with only use", typ: "Reference", result: `{"identifier":{"use":"official"}}`},
 		{name: "reference and identifier", typ: "Reference", result: `{"reference":"Patient/1","identifier":{"system":"s","value":"v"}}`, refs: []searchindex.Reference{withIdent(rel("Patient", "1", "", "Patient/1"), "s", "v")}},
 		{name: "reference and an identifier without a key", typ: "Reference", result: `{"reference":"Patient/1","identifier":{"type":{"text":"MRN"}}}`, refs: []searchindex.Reference{rel("Patient", "1", "", "Patient/1")}},
-		{name: "only display", typ: "Reference", result: `{"display":"Someone"}`},
+		// Solo display: una entrada de texto, sin id ni URL, para :text de R5
+		// sobre reference (§3.2.1.5.5.13, TU; plan 010, D2).
+		{name: "only display", typ: "Reference", result: `{"display":"Someone"}`, refs: []searchindex.Reference{{Kind: searchindex.KindDisplay, Display: "Someone"}}},
 		{name: "only type", typ: "Reference", result: `{"type":"Patient"}`},
 		// canonical y uri: un primitivo.
 		{name: "canonical with version", typ: "canonical", result: `"http://x.org/ValueSet/v|1.0"`, refs: []searchindex.Reference{{Kind: searchindex.KindCanonical, URL: "http://x.org/ValueSet/v", Version: "1.0"}}},

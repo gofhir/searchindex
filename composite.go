@@ -108,12 +108,12 @@ func (x *Extractor) composite(doc *fhirpath.Document, sp SearchParameter, loc *t
 	var entries []Composite
 	var warnings []Warning
 	warn := func(expr, reason, value string) {
-		warnings = append(warnings, Warning{Param: sp.Code, Expression: expr, Reason: reason, Value: value})
+		warnings = append(warnings, newWarning(sp.Code, expr, reason, value))
 	}
 	opts := slices.Clip(x.opts)
 	for _, el := range col {
 		if el.Type() == typeUnresolved {
-			warn(sp.Expression, "the model did not resolve the value type ("+typeUnresolved+")", rawValue(el))
+			warn(sp.Expression, reasonUnresolved(typeUnresolved), rawValue(el))
 			continue
 		}
 		components := make([][]Value, len(exprs))
@@ -125,8 +125,8 @@ func (x *Extractor) composite(doc *fhirpath.Document, sp SearchParameter, loc *t
 				// Sin entradas, pero las advertencias de los valores ya leídos
 				// quedan (plan 004 §6.1, R1-6).
 				res.Warnings = append(res.Warnings, warnings...)
-				res.Warnings = append(res.Warnings, Warning{Param: sp.Code, Expression: c.Expression,
-					Reason: fmt.Sprintf("composite component %d: evaluation error: %v", i+1, err)})
+				res.Warnings = append(res.Warnings, newWarning(sp.Code, c.Expression,
+					fmt.Sprintf("%s%d: evaluation error: %v", reasonCompositePrefix, i+1, err), ""))
 				return
 			}
 			add := func(v Value) { components[i] = append(components[i], v) }
@@ -143,7 +143,7 @@ func (x *Extractor) composite(doc *fhirpath.Document, sp SearchParameter, loc *t
 			ctype := def.components[i].Type
 			for _, v := range vals {
 				if v.Type() == typeUnresolved {
-					warn(c.Expression, "the model did not resolve the value type ("+typeUnresolved+")", rawValue(v))
+					warn(c.Expression, reasonUnresolved(typeUnresolved), rawValue(v))
 					continue
 				}
 				// Un valor de un tipo que la regla del componente no admite no
@@ -151,9 +151,9 @@ func (x *Extractor) composite(doc *fhirpath.Document, sp SearchParameter, loc *t
 				out, reason := x.value(ctype, v, loc, sink)
 				switch out {
 				case unsupported:
-					warn(c.Expression, fmt.Sprintf("composite component %d: value type %s not supported for %s", i+1, v.Type(), ctype), rawValue(v))
+					warn(c.Expression, fmt.Sprintf("%s%d: value type %s not supported for %s", reasonCompositePrefix, i+1, v.Type(), ctype), rawValue(v))
 				case empty:
-					warn(c.Expression, fmt.Sprintf("composite component %d: a value of type %s produced no entries", i+1, v.Type()), rawValue(v))
+					warn(c.Expression, reasonCompositeNoEntries(i+1, v.Type()), rawValue(v))
 				}
 				if reason != "" {
 					warn(c.Expression, reason, "")

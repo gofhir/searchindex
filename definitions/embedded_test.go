@@ -140,7 +140,9 @@ func TestEmbeddedAgainstGoldBefore009(t *testing.T) {
 				t.Errorf("definitions dropped from the catalog: %v, want %v", dropped, droppedWithoutBase[name])
 			}
 			for _, sp := range old.SearchParameters {
-				if got, ok := byURL[sp.URL]; ok && !reflect.DeepEqual(got, sp) {
+				// Comparator y Modifier son nuevos (plan 010, D2): los cubre
+				// TestComparatorAndModifier.
+				if got, ok := byURL[sp.URL]; ok && !reflect.DeepEqual(withoutPrefixes(got), sp) {
 					t.Errorf("%s changed:\n now    %+v\n before %+v", sp.URL, got, sp)
 				}
 			}
@@ -187,6 +189,11 @@ func TestEmbeddedAgainstGoldBefore009(t *testing.T) {
 			}
 		})
 	}
+}
+
+func withoutPrefixes(sp searchindex.SearchParameter) searchindex.SearchParameter {
+	sp.Comparator, sp.Modifier = nil, nil
+	return sp
 }
 
 func minus(a, b []string) []string {
@@ -511,5 +518,80 @@ func TestR5CompositesWithMissingComponents(t *testing.T) {
 	}
 	if refs != 18 || len(missing) != 11 || len(hosts) != 10 {
 		t.Errorf("%d references to %d missing components in %d composites, want 18, 11 and 10", refs, len(missing), len(hosts))
+	}
+}
+
+// allPrefixes son los nueve prefijos de search-comparator (R4 search.html
+// §3.1.1.4.5, R5 §3.2.1.5.6). Plan 010 §1.3: en los packages núcleo, todo
+// parámetro indexable de fecha, número y cantidad los trae todos.
+var allPrefixes = []string{"eq", "ne", "gt", "lt", "ge", "le", "sa", "eb", "ap"}
+
+// TestComparatorAndModifier: los embebidos traen comparator y modifier del
+// package (plan 010, D2). Con SEARCHINDEX_PACKAGES, además, son idénticos a los
+// que lee un lector mínimo del JSON de cada SearchParameter.
+func TestComparatorAndModifier(t *testing.T) {
+	tgzs := map[string]string{"r4": "hl7.fhir.r4.core-4.0.1.tgz", "r4b": "hl7.fhir.r4b.core-4.3.0.tgz", "r5": "hl7.fhir.r5.core-5.0.0.tgz"}
+	for name, load := range embedded {
+		t.Run(name, func(t *testing.T) {
+			set, err := load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			indexable := 0
+			for _, sp := range set.AllSearchParameters() {
+				switch sp.Type {
+				case "date", "number", "quantity":
+					if sp.Expression == "" || len(sp.Base) == 0 {
+						continue
+					}
+					indexable++
+					got := slices.Clone(sp.Comparator)
+					want := slices.Clone(allPrefixes)
+					sort.Strings(got)
+					sort.Strings(want)
+					if !slices.Equal(got, want) {
+						t.Errorf("%s: comparator %v, want the nine prefixes", sp.URL, sp.Comparator)
+					}
+				}
+				if len(sp.Modifier) > 0 && !slices.Equal(sp.Modifier, []string{"missing"}) {
+					t.Errorf("%s: modifier %v, want only missing", sp.URL, sp.Modifier)
+				}
+			}
+			if indexable < 100 {
+				t.Errorf("only %d indexable date, number and quantity parameters", indexable)
+			}
+			// El catálogo coincide con el package, parámetro por parámetro.
+			dir := os.Getenv("SEARCHINDEX_PACKAGES")
+			if dir == "" {
+				return
+			}
+			byURL := map[string]searchindex.SearchParameter{}
+			for _, sp := range set.AllSearchParameters() {
+				byURL[sp.URL] = sp
+			}
+			checked := 0
+			forEachTgzFile(t, filepath.Join(dir, tgzs[name]), func(file string, raw []byte) {
+				var sp struct {
+					ResourceType string   `json:"resourceType"`
+					URL          string   `json:"url"`
+					Comparator   []string `json:"comparator"`
+					Modifier     []string `json:"modifier"`
+				}
+				if json.Unmarshal(raw, &sp) != nil || sp.ResourceType != "SearchParameter" {
+					return
+				}
+				got, ok := byURL[sp.URL]
+				if !ok {
+					return
+				}
+				checked++
+				if !slices.Equal(got.Comparator, sp.Comparator) || !slices.Equal(got.Modifier, sp.Modifier) {
+					t.Errorf("%s: comparator %v modifier %v, package has %v and %v", sp.URL, got.Comparator, got.Modifier, sp.Comparator, sp.Modifier)
+				}
+			})
+			if checked != len(byURL) {
+				t.Errorf("compared %d of %d definitions", checked, len(byURL))
+			}
+		})
 	}
 }

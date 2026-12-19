@@ -1,0 +1,399 @@
+package query
+
+import (
+	"errors"
+	"fmt"
+	"math/big"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/gofhir/searchindex"
+	"github.com/gofhir/searchindex/query/escape"
+)
+
+// Parse lee los parámetros de una búsqueda sobre resourceType (plan 010, D3 y
+// D4). Procesa todos los parámetros aunque alguno falle: devuelve la Query,
+// con un KeyError por cada parámetro que falló, y un error que es el
+// errors.Join de esos errores. Una Query con errores no se puede pasar a Match.
+//
+// unsupported es lo que el Extractor reporta (Extractor.Unsupported): un
+// parámetro que el extractor no indexa no se puede consultar.
+//
+// Invariante: cada parámetro de la entrada termina en exactamente uno de
+// Query.Filters, Query.Unknown o Query.Errors, identificado por su Pos.
+func Parse(defs searchindex.Definitions, unsupported []searchindex.Unsupported, resourceType string, params []Param, opts ...ParseOption) (Query, error) {
+	cfg := parseConfig{}
+	for _, o := range opts {
+		o(&cfg)
+	}
+	if !cfg.hasNow {
+		cfg.now = time.Now()
+	}
+	version := defs.FHIRVersion()
+	q := Query{ResourceType: resourceType, FHIRVersion: version}
+	for _, b := range cfg.base {
+		q.Base = append(q.Base, strings.TrimRight(b, "/"))
+	}
+	fam, err := familyOf(version)
+	if err != nil {
+		for i, p := range params {
+			q.Errors = append(q.Errors, KeyError{Pos: i, Key: p.Key, Err: err})
+		}
+		return q, joinErrors(q.Errors)
+	}
+	p := &parser{defs: defs, unsupported: unsupported, rt: resourceType, version: version, fam: fam, cfg: cfg,
+		sps: defs.SearchParameters(resourceType)}
+	for i, prm := range params {
+		f, unk, err := p.param(i, prm)
+		switch {
+		case err != nil:
+			q.Errors = append(q.Errors, KeyError{Pos: i, Key: prm.Key, Err: err})
+		case unk != nil:
+			q.Unknown = append(q.Unknown, *unk)
+		default:
+			q.Filters = append(q.Filters, *f)
+		}
+	}
+	return q, joinErrors(q.Errors)
+}
+
+func joinErrors(errs []KeyError) error {
+	if len(errs) == 0 {
+		return nil
+	}
+	all := make([]error, len(errs))
+	for i, e := range errs {
+		all[i] = e
+	}
+	return errors.Join(all...)
+}
+
+type parser struct {
+	defs        searchindex.Definitions
+	unsupported []searchindex.Unsupported
+	rt          string
+	version     string
+	fam         family
+	cfg         parseConfig
+	sps         []searchindex.SearchParameter
+}
+
+// param lleva un parámetro a un filtro, a Unknown o a un error.
+func (p *parser) param(pos int, prm Param) (*Filter, *Unknown, error) {
+	code, mod, _ := strings.Cut(prm.Key, ":")
+	if controlParameters[code] {
+		return nil, nil, fmt.Errorf("%w: %s", ErrNotInThisIncrement, code)
+	}
+	sp, ok := p.find(code)
+	if !ok {
+		for _, c := range p.defs.Conflicts() {
+			if c.ResourceType == p.rt && c.Code == code && c.Rule == searchindex.ConflictUnresolved {
+				return nil, nil, fmt.Errorf("%w: %s", ErrAmbiguous, code)
+			}
+		}
+		// Después de los conflictos: uno sin resolver conserva ErrAmbiguous (D4).
+		if allResourceParameters[code] {
+			return nil, nil, fmt.Errorf("%w: %s has no definition in this FHIR version", ErrUnsupportedParameter, code)
+		}
+		if strings.Contains(prm.Key, ".") {
+			return nil, nil, fmt.Errorf("%w: chained parameter %s", ErrNotInThisIncrement, prm.Key)
+		}
+		return nil, &Unknown{Pos: pos, Key: prm.Key, Code: code, Modifier: mod, Value: prm.Value}, nil
+	}
+	if strings.Contains(mod, ".") {
+		return nil, nil, fmt.Errorf("%w: chained parameter %s", ErrNotInThisIncrement, prm.Key)
+	}
+	if err := p.supported(sp); err != nil {
+		return nil, nil, err
+	}
+	f := &Filter{Pos: pos, Key: prm.Key, Code: code, Param: sp, Modifier: mod}
+	if mod == modMissing {
+		if _, ok := lookupModifier(p.fam, sp.Type, modMissing); !ok {
+			return nil, nil, fmt.Errorf("%w: :%s on a %s parameter", ErrInvalidModifier, mod, sp.Type)
+		}
+		switch prm.Value {
+		case "true", "false":
+			b := prm.Value == "true"
+			f.Missing = &b
+			return f, nil, nil
+		}
+		return nil, nil, fmt.Errorf("%w: %q", ErrInvalidMissing, prm.Value)
+	}
+	if mod != "" {
+		row, ok := lookupModifier(p.fam, sp.Type, mod)
+		switch {
+		case ok:
+			switch row.State {
+			case stateDeferred:
+				return nil, nil, fmt.Errorf("%w: :%s on %s", ErrNotInThisIncrement, mod, sp.Type)
+			case stateError:
+				return nil, nil, fmt.Errorf("%w: :%s on %s (%s)", ErrUnsupportedModifier, mod, sp.Type, row.Section)
+			}
+		case sp.Type == tReference && slices.Contains(sp.Targets, mod):
+			f.TypeModifier = true
+		default:
+			return nil, nil, fmt.Errorf("%w: :%s on a %s parameter", ErrInvalidModifier, mod, sp.Type)
+		}
+	}
+	if err := escape.Validate(prm.Value); err != nil {
+		return nil, nil, fmt.Errorf("%w: %v", ErrInvalidValue, err)
+	}
+	// Reference con :below y composites no se dividen igual que el resto; el
+	// OR es la coma sin escapar para todos (R4 §3.1.1.7).
+	for _, raw := range escape.SplitOR(prm.Value) {
+		v, err := p.value(sp, mod, f.TypeModifier, raw)
+		if err != nil {
+			return nil, nil, err
+		}
+		f.Values = append(f.Values, v)
+	}
+	return f, nil, nil
+}
+
+func (p *parser) find(code string) (searchindex.SearchParameter, bool) {
+	for _, sp := range p.sps {
+		if sp.Code == code {
+			return sp, true
+		}
+	}
+	return searchindex.SearchParameter{}, false
+}
+
+// supported rechaza los parámetros que el 010 no consulta: sin expression, en
+// Unsupported del extractor, o de tipo special (D10).
+func (p *parser) supported(sp searchindex.SearchParameter) error {
+	switch {
+	case sp.Type == tSpecial:
+		return fmt.Errorf("%w: %s is a special parameter", ErrUnsupportedParameter, sp.Code)
+	case sp.Expression == "":
+		return fmt.Errorf("%w: %s has no expression", ErrUnsupportedParameter, sp.Code)
+	}
+	for _, u := range p.unsupported {
+		if u.Param == sp.Code && u.URL == sp.URL && u.ValueType == "" {
+			return fmt.Errorf("%w: %s: %s", ErrUnsupportedParameter, sp.Code, u.Reason)
+		}
+	}
+	return nil
+}
+
+// value lee un valor del OR según el tipo del parámetro y el modificador.
+func (p *parser) value(sp searchindex.SearchParameter, mod string, typed bool, raw string) (Value, error) {
+	switch sp.Type {
+	case tComposite:
+		return p.composite(sp, raw)
+	case tNumber, tDate, tQuantity:
+		return p.prefixed(sp, raw)
+	case tString:
+		return stringValue(raw)
+	case tURI:
+		switch mod {
+		case modAbove, modBelow:
+			if strings.HasPrefix(strings.ToLower(raw), "urn:") {
+				// §3.1.1.4.9: se aplican a URL, no a URN.
+				return Value{}, fmt.Errorf("%w: :%s does not apply to a URN: %q", searchindex.ErrInvalidValue, mod, raw)
+			}
+		}
+		u, err := searchindex.ParseURIValue(raw)
+		return Value{URI: &u}, err
+	case tToken:
+		return p.token(mod, raw)
+	case tReference:
+		return p.reference(mod, typed, raw)
+	}
+	return Value{}, fmt.Errorf("%w: %s", ErrUnsupportedParameter, sp.Type)
+}
+
+func stringValue(raw string) (Value, error) {
+	text := escape.Unescape(raw)
+	if text == "" {
+		return Value{}, fmt.Errorf("%w: empty string value", searchindex.ErrInvalidValue)
+	}
+	return Value{String: &StringValue{Text: text, Normalized: searchindex.NormalizeString(text)}}, nil
+}
+
+func (p *parser) token(mod, raw string) (Value, error) {
+	switch mod {
+	case modText, modCodeText:
+		return stringValue(raw)
+	case modOfType:
+		o, err := searchindex.ParseOfTypeValue(raw)
+		return Value{OfType: &o}, err
+	case modIn, modNotIn:
+		u, err := searchindex.ParseURIValue(raw)
+		return Value{URI: &u}, err
+	}
+	t, err := searchindex.ParseTokenValue(raw)
+	if err != nil {
+		return Value{}, err
+	}
+	if (mod == modAbove || mod == modBelow) && !t.HasCode {
+		return Value{}, fmt.Errorf("%w: :%s needs a code: %q", searchindex.ErrInvalidValue, mod, raw)
+	}
+	return Value{Token: &t}, nil
+}
+
+// isTypeName: la gramática de un nombre de tipo de recurso. El parser de
+// consulta no tiene el modelo; un tipo que no exista no casa con nada.
+func isTypeName(s string) bool {
+	if s == "" || s[0] < 'A' || s[0] > 'Z' {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9') {
+			return false
+		}
+	}
+	return true
+}
+
+func (p *parser) reference(mod string, typed bool, raw string) (Value, error) {
+	switch {
+	case mod == modIdentifier:
+		t, err := searchindex.ParseTokenValue(raw)
+		if err != nil {
+			return Value{}, err
+		}
+		if !t.HasCode && !t.HasSystem {
+			return Value{}, fmt.Errorf("%w: empty identifier", searchindex.ErrInvalidValue)
+		}
+		return Value{Token: &t}, nil
+	case mod == modText || mod == modCodeText:
+		return stringValue(raw)
+	}
+	rv, err := searchindex.ParseReferenceValue(raw, isTypeName)
+	if err != nil {
+		return Value{}, err
+	}
+	switch {
+	case typed && !rv.IDOnly:
+		// §3.1.1.4.12: con :[type] el valor es solo el id («subject:Patient=123»).
+		return Value{}, fmt.Errorf("%w: %q: with a type modifier the value is an id", searchindex.ErrInvalidValue, raw)
+	case mod == modBelow && rv.Reference.Kind != searchindex.KindAbsolute && !(rv.Reference.Kind == searchindex.KindCanonical && rv.Reference.Version == ""):
+		// Sin versión y absoluto es el canonical del 010 (§3.1.1.4.13), también el
+		// que lleva consulta o fragmento (ParseReferenceValue); una
+		// versión (parcial o no) o una jerarquía circular necesitan otros
+		// recursos (ADR-010).
+		return Value{}, fmt.Errorf("%w: :below on a reference needs other resources: %q", ErrNotInThisIncrement, raw)
+	}
+	return Value{Reference: &rv}, nil
+}
+
+// allowedPrefix valida el prefijo contra los nueve y contra el comparator del
+// parámetro (ADR-011).
+func allowedPrefix(sp searchindex.SearchParameter, prefix string) error {
+	if prefix == "" {
+		return nil
+	}
+	if !slices.Contains(searchindex.Prefixes, prefix) {
+		return fmt.Errorf("%w: %q is not a prefix", ErrInvalidPrefix, prefix)
+	}
+	if !slices.Contains(sp.Comparator, prefix) {
+		return fmt.Errorf("%w: %s does not declare %q in its comparator", ErrInvalidPrefix, sp.Code, prefix)
+	}
+	return nil
+}
+
+// prefixed lee un valor de number, date o quantity, con su prefijo.
+func (p *parser) prefixed(sp searchindex.SearchParameter, raw string) (Value, error) {
+	prefix, rest, err := searchindex.SplitPrefix(raw)
+	if err != nil {
+		return Value{}, err
+	}
+	if err := allowedPrefix(sp, prefix); err != nil {
+		return Value{}, err
+	}
+	v := Value{Prefix: prefix}
+	switch sp.Type {
+	case tDate:
+		dv, err := searchindex.ParseDateValue(rest, p.version)
+		if err != nil {
+			return Value{}, err
+		}
+		r, err := dv.Range(p.cfg.loc)
+		if err != nil {
+			return Value{}, fmt.Errorf("%w: %q: %w", searchindex.ErrInvalidValue, rest, err)
+		}
+		d := &DateValue{Value: dv, Range: r}
+		if prefix == "ap" {
+			d.Approx = approxDate(r, p.cfg.now)
+		}
+		v.Date = d
+	case tNumber:
+		n, err := searchindex.ParseNumberValue(rest, p.version)
+		if err != nil {
+			return Value{}, err
+		}
+		v.Number = approxNumber(n, prefix)
+	default: // quantity
+		qv, err := searchindex.ParseQuantityValue(rest, p.version)
+		if err != nil {
+			return Value{}, err
+		}
+		v.Quantity = &QuantityValue{QuantityValue: qv, Approx: *approxNumber(qv.Number, prefix)}
+	}
+	return v, nil
+}
+
+func approxNumber(n searchindex.NumberValue, prefix string) *NumberValue {
+	out := &NumberValue{NumberValue: n}
+	if prefix == "ap" {
+		out.ApproxLow, out.ApproxHigh = n.Approx()
+	}
+	return out
+}
+
+// approxDate es el intervalo de ap sobre una fecha (ADR-011): cada límite se
+// aleja el 10 % de su distancia a ahora.
+func approxDate(r searchindex.DateRange, now time.Time) searchindex.DateRange {
+	r.Start = awayFromNow(r.Start, now, -1)
+	r.End = awayFromNow(r.End, now, 1)
+	return r
+}
+
+// awayFromNow mueve t en el sentido dir el 10 % de su distancia a now. La
+// distancia se calcula en nanosegundos con math/big: time.Duration satura a
+// unos 292 años.
+func awayFromNow(t, now time.Time, dir int) time.Time {
+	const ns = 1_000_000_000
+	total := func(x time.Time) *big.Int {
+		v := new(big.Int).Mul(big.NewInt(x.Unix()), big.NewInt(ns))
+		return v.Add(v, big.NewInt(int64(x.Nanosecond())))
+	}
+	d := new(big.Int).Sub(total(t), total(now))
+	delta := new(big.Int).Quo(new(big.Int).Abs(d), big.NewInt(10))
+	if dir < 0 {
+		delta.Neg(delta)
+	}
+	out := total(t)
+	out.Add(out, delta)
+	sec, nsec := new(big.Int).DivMod(out, big.NewInt(ns), new(big.Int))
+	return time.Unix(sec.Int64(), nsec.Int64()).In(t.Location())
+}
+
+// composite lee un valor de composite: los componentes separados por `$`, cada
+// uno con la regla del tipo de su SearchParameter, sin modificadores (R4
+// §3.1.1.4.17, R5 §3.2.1.5.16).
+func (p *parser) composite(sp searchindex.SearchParameter, raw string) (Value, error) {
+	parts := escape.SplitComponents(raw)
+	if len(parts) != len(sp.Components) {
+		return Value{}, fmt.Errorf("%w: %q has %d components, %s has %d", searchindex.ErrInvalidValue, raw, len(parts), sp.Code, len(sp.Components))
+	}
+	var out Value
+	for i, c := range sp.Components {
+		csp, ok := p.defs.SearchParameterByURL(c.Definition)
+		if !ok {
+			return Value{}, fmt.Errorf("%w: %s: component %d (%s) not found", ErrUnsupportedParameter, sp.Code, i+1, c.Definition)
+		}
+		if csp.Type == tComposite || csp.Type == tSpecial {
+			return Value{}, fmt.Errorf("%w: %s: component %d has type %s", ErrUnsupportedParameter, sp.Code, i+1, csp.Type)
+		}
+		v, err := p.value(csp, "", false, parts[i])
+		if err != nil {
+			return Value{}, fmt.Errorf("component %d: %w", i+1, err)
+		}
+		out.Components = append(out.Components, v)
+	}
+	return out, nil
+}

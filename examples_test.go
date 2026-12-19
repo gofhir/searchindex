@@ -104,6 +104,8 @@ type paramGolden struct {
 	Values    int            `json:"values"`
 	Resources int            `json:"resources"` // ejemplos con al menos un valor
 	Warnings  map[string]int `json:"warnings,omitempty"`
+	// Kinds cuenta las advertencias por Warning.Kind (plan 010, D2).
+	Kinds map[string]int `json:"kinds,omitempty"`
 	// Digest es el SHA-256 de todos los valores del parámetro, en el orden de
 	// los ejemplos: un cambio de cualquier valor cambia el dorado.
 	Digest string `json:"digest,omitempty"`
@@ -176,8 +178,13 @@ func TestOfficialExamples(t *testing.T) {
 					continue
 				}
 				warns := map[string][]string{}
+				kinds := map[string][]string{}
 				for _, w := range res.Warnings {
+					if w.Kind == "" {
+						t.Errorf("%s %s: warning without Kind: %q", ex.name, w.Param, w.Reason)
+					}
 					warns[w.Param] = append(warns[w.Param], warningKind(w.Reason))
+					kinds[w.Param] = append(kinds[w.Param], string(w.Kind))
 					// Un parámetro con su motivo en expected-gaps.json no produce
 					// entradas a sabiendas (p. ej. una extensión entera sin .value).
 					if strings.HasSuffix(w.Reason, "produced no entries") && gaps[urlOf(defs, ex.resourceType, w.Param)] == "" &&
@@ -208,6 +215,12 @@ func TestOfficialExamples(t *testing.T) {
 							p.Warnings = map[string]int{}
 						}
 						p.Warnings[w]++
+					}
+					for _, k := range kinds[sp.Code] {
+						if p.Kinds == nil {
+							p.Kinds = map[string]int{}
+						}
+						p.Kinds[k]++
 					}
 				}
 			}

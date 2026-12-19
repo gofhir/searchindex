@@ -182,13 +182,15 @@ func (run oracleRun) expectedComposite(lv leaves, doc *fhirpath.Document, sp sea
 			}
 		}
 	}
-	if problem := lv.missedLeaves(elementLocs, valueLocs, paths); problem != "" {
-		x.invalid = problem
-		return x, true
-	}
-	if problem := lv.missedElements(sp.Expression, elementLocs, paths); problem != "" {
-		x.invalid = problem
-		return x, true
+	if !run.skipLeafControls {
+		if problem := lv.missedLeaves(elementLocs, valueLocs, paths); problem != "" {
+			x.invalid = problem
+			return x, true
+		}
+		if problem := lv.missedElements(sp.Expression, elementLocs, paths); problem != "" {
+			x.invalid = problem
+			return x, true
+		}
 	}
 	for _, t := range tuples {
 		if !slices.ContainsFunc(t, func(c []string) bool { return len(c) == 0 }) {

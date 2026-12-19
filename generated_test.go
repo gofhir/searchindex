@@ -574,6 +574,10 @@ type oracleRun struct {
 	v     version
 	res   testResolver
 	cache *fhirpath.ExpressionCache
+	// skipLeafControls omite los controles de hojas de expectedComposite
+	// (missedLeaves y missedElements): TestGeneratedResources ya los corre; el
+	// oráculo de Match solo necesita las entradas y no repite su costo.
+	skipLeafControls bool
 }
 
 // check compara el Index de una instancia con el oráculo, parámetro por
@@ -599,6 +603,9 @@ func (run oracleRun) check(t *testing.T, gi generatedInstance) {
 	warned := map[string][]string{}
 	for _, w := range extracted.Warnings {
 		warned[w.Param] = append(warned[w.Param], w.Reason)
+		if w.Kind == "" {
+			fail("%s %s: warning without Kind: %q", in.Name, w.Param, w.Reason)
+		}
 	}
 	lv := newLeaves(in.Nodes)
 	lv.sampledCodes = run.v.name == "R5"

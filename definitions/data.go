@@ -14,7 +14,7 @@ import (
 )
 
 // dataFormat es la versión del formato de Data. Load rechaza otra.
-const dataFormat = 2
+const dataFormat = 3
 
 // Data son las definiciones ya decididas de una versión FHIR, en el formato
 // que se embebe (comprimido) y que lee Load. Lo arma DataFromContext desde un

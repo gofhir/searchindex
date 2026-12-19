@@ -68,6 +68,13 @@ type SearchParameter struct {
 	Base       []string    `json:"base"`
 	Targets    []string    `json:"target,omitempty"`
 	Components []Component `json:"component,omitempty"`
+	// Comparator son los prefijos que el parámetro admite
+	// (SearchParameter.comparator: eq, ne, gt, lt, ge, le, sa, eb, ap), tal como
+	// los declara el package. Vacío: ninguno (plan 010, D6, ADR-011).
+	Comparator []string `json:"comparator,omitempty"`
+	// Modifier son los modificadores que declara el parámetro
+	// (SearchParameter.modifier). En los packages núcleo solo trae missing.
+	Modifier []string `json:"modifier,omitempty"`
 }
 
 // Component es un componente de un SearchParameter composite.

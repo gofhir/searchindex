@@ -1,0 +1,56 @@
+--- FAIL: TestReviewRound3 (0.04s)
+    --- FAIL: TestReviewRound3/R4 (0.01s)
+        review_round3_test.go:17: active=|true returned true, <nil>
+        review_round3_test.go:23: stored <=5 vs gt5 = false <nil>
+        review_round3_test.go:23: stored <=5 vs eq5 = false <nil>
+        review_round3_test.go:23: stored <=5 vs lt5 = true <nil>
+        review_round3_test.go:25: <=5 mg: Observation [value-quantity ge5||mg] = true, <nil>; want false
+        review_round3_test.go:23: stored >=5 vs gt5 = true <nil>
+        review_round3_test.go:23: stored >=5 vs eq5 = false <nil>
+        review_round3_test.go:23: stored >=5 vs lt5 = false <nil>
+        review_round3_test.go:25: >=5 mg: Observation [value-quantity le5||mg] = true, <nil>; want false
+        review_round3_test.go:32: http://acme.org/Questionnaire/form/_history/7: QuestionnaireResponse [questionnaire http://acme.org/Questionnaire/form/_history/7] = false, <nil>; want true
+        review_round3_test.go:32: http://acme.org/Questionnaire/form/_history/7|7: QuestionnaireResponse [questionnaire http://acme.org/Questionnaire/form/_history/7] = true, <nil>; want false
+    --- FAIL: TestReviewRound3/R4B (0.01s)
+        review_round3_test.go:17: active=|true returned true, <nil>
+        review_round3_test.go:23: stored <=5 vs gt5 = false <nil>
+        review_round3_test.go:23: stored <=5 vs eq5 = false <nil>
+        review_round3_test.go:23: stored <=5 vs lt5 = true <nil>
+        review_round3_test.go:25: <=5 mg: Observation [value-quantity ge5||mg] = true, <nil>; want false
+        review_round3_test.go:23: stored >=5 vs gt5 = true <nil>
+        review_round3_test.go:23: stored >=5 vs eq5 = false <nil>
+        review_round3_test.go:23: stored >=5 vs lt5 = false <nil>
+        review_round3_test.go:25: >=5 mg: Observation [value-quantity le5||mg] = true, <nil>; want false
+        review_round3_test.go:32: http://acme.org/Questionnaire/form/_history/7: QuestionnaireResponse [questionnaire http://acme.org/Questionnaire/form/_history/7] = false, <nil>; want true
+        review_round3_test.go:32: http://acme.org/Questionnaire/form/_history/7|7: QuestionnaireResponse [questionnaire http://acme.org/Questionnaire/form/_history/7] = true, <nil>; want false
+    --- FAIL: TestReviewRound3/R5 (0.02s)
+        review_round3_test.go:17: active=|true returned true, <nil>
+        review_round3_test.go:23: stored <=5 vs gt5 = false <nil>
+        review_round3_test.go:23: stored <=5 vs eq5 = false <nil>
+        review_round3_test.go:23: stored <=5 vs lt5 = true <nil>
+        review_round3_test.go:25: <=5 mg: Observation [value-quantity ge5||mg] = true, <nil>; want false
+        review_round3_test.go:23: stored >=5 vs gt5 = true <nil>
+        review_round3_test.go:23: stored >=5 vs eq5 = false <nil>
+        review_round3_test.go:23: stored >=5 vs lt5 = false <nil>
+        review_round3_test.go:25: >=5 mg: Observation [value-quantity le5||mg] = true, <nil>; want false
+        review_round3_test.go:32: http://acme.org/Questionnaire/form/_history/7: QuestionnaireResponse [questionnaire http://acme.org/Questionnaire/form/_history/7] = false, <nil>; want true
+        review_round3_test.go:32: http://acme.org/Questionnaire/form/_history/7|7: QuestionnaireResponse [questionnaire http://acme.org/Questionnaire/form/_history/7] = true, <nil>; want false
+        review_round3_test.go:40: absent boolean: active:in returned false <nil>
+        review_round3_test.go:44: [active:in http://example.org/fhir/ValueSet/europe-languages gender female] returned false, <nil>
+        review_round3_test.go:44: [gender female active:in http://example.org/fhir/ValueSet/europe-languages] returned false, <nil>
+        review_round3_test.go:40: absent boolean: active:not-in returned true <nil>
+        review_round3_test.go:44: [active:not-in http://example.org/fhir/ValueSet/europe-languages gender female] returned false, <nil>
+        review_round3_test.go:44: [gender female active:not-in http://example.org/fhir/ValueSet/europe-languages] returned false, <nil>
+        review_round3_test.go:52: identifier:in on an MRN returned false, <nil>
+        review_round3_test.go:52: identifier:not-in on an MRN returned true, <nil>
+        review_round3_test.go:63: /a/: ValueSet [url:below http://acme.org/a//] = true, <nil>; want false
+        review_round3_test.go:63: /a//: ValueSet [url:above http://acme.org/a/] = true, <nil>; want false
+        review_round3_test.go:63: /a/b?lang=en: ValueSet [url:below http://acme.org/a?lang=en] = false, <nil>; want true
+        review_round3_test.go:63: /a?lang=en: ValueSet [url:above http://acme.org/a/b?lang=en] = false, <nil>; want true
+--- FAIL: TestReviewCanonicalURL (0.00s)
+    review_round3_test.go:72: "http://:80/path?x" accepted as canonical, version ""
+    review_round3_test.go:72: "1://host?x|2" accepted as canonical, version "2"
+    review_round3_test.go:72: "http:///path?x|2" accepted as canonical, version "2"
+FAIL
+FAIL	github.com/gofhir/searchindex/query	0.454s
+FAIL

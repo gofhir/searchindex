@@ -1,0 +1,51 @@
+package query
+
+// Las reglas de Match que la especificación define en prosa y que cambian
+// entre versiones (plan 010, D7 y D8; ADR-010 y ADR-011). Son datos por
+// familia de versiones, nunca una rama por versión en el código. Excepción a
+// la regla 5 con su ADR, como rules.go.
+
+// matchRules son las reglas de una familia.
+type matchRules struct {
+	// notNegatesSet: :not con varios valores niega el conjunto, «ninguno de los
+	// valores» (R4 §3.1.1.4.10). Falso es la unión de las negaciones de cada
+	// valor (R5 §3.2.1.5.5.10). Solo de :not: el texto de :not-in (R4
+	// §3.1.1.4.10: «tests whether the coding is not in the specified value set»)
+	// no habla del conjunto, y su OR sigue la regla general (R4 §3.1.1.5).
+	notNegatesSet bool
+	// unversionedMatchesVersioned: una referencia de consulta relativa sin
+	// versión casa con una referencia versionada (R5 §3.2.1.5.11, TU). R4 no
+	// lo dice.
+	unversionedMatchesVersioned bool
+	// assignerInText: :text de un Identifier también busca en
+	// Identifier.assigner.display (R5 §3.2.1.5.5.13).
+	assignerInText bool
+	// inNeedsValueSet: :in y :not-in solo se permiten sobre tokens que apuntan a
+	// un value set; boolean es solo el ejemplo del texto (R5 §3.2.1.5.5.7 y
+	// §3.2.1.5.5.11). R4 y R4B no lo restringen.
+	inNeedsValueSet bool
+	// pipeForbiddenOnID: la forma con «|» tampoco se permite sobre un token de
+	// tipo id (R5 §3.2.1.5.13); la lista de R4 es ContactPoint, uri y boolean
+	// (§3.1.1.4.10), y R5 le suma id. Los nombres de tipo están en adr001.go.
+	pipeForbiddenOnID bool
+	// uriBySegments: :above y :below de uri comparan por segmentos de ruta
+	// (R5 §3.2.1.5.5.1.4 y §3.2.1.5.5.2.4). R4 §3.1.1.4.9 dice que la consulta
+	// «left-matches» el valor, o al revés: un prefijo de texto.
+	uriBySegments bool
+}
+
+var matchRulesByFamily = map[family]matchRules{
+	familyR4: {notNegatesSet: true},
+	familyR5: {unversionedMatchesVersioned: true, assignerInText: true, uriBySegments: true, inNeedsValueSet: true, pipeForbiddenOnID: true},
+}
+
+// comparatorShape es el intervalo que una cantidad con comparator dice que
+// tiene su valor real (datatypes.html, Quantity.comparator: «how to understand
+// the value»): «<5» es todo lo menor que 5. Un comparator que no está aquí
+// («ad» en R5) no se sabe leer: Match da ErrIndeterminate.
+var comparatorShape = map[string]struct{ loInf, hiInf, closed bool }{
+	"<":  {loInf: true},
+	"<=": {loInf: true, closed: true},
+	">":  {hiInf: true},
+	">=": {hiInf: true, closed: true},
+}

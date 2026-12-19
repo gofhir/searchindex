@@ -31,7 +31,8 @@ const (
 	wantRangeNoBound      = "Range without low or high value"
 	wantRangeBoundNoValue = "Range bound without value"
 	wantRangeUnits        = "Range bounds with different units"
-	wantSampledNoData     = "SampledData without readable data"
+	wantSampledNoData     = "SampledData without values"
+	wantSampledUnreadable = "SampledData with data or factor that is not a decimal"
 	wantSampledNoOrigin   = "SampledData origin without value"
 )
 
@@ -327,7 +328,7 @@ func TestQuantity(t *testing.T) {
 				want: []searchindex.Quantity{rng(ucumSystem, "mV", "mV", bound("8", ucumSystem, "mV", "mV"), bound("16", ucumSystem, "mV", "mV"))}},
 			{name: "SampledData with a code where only decimals are allowed", versions: "R4,R4B", param: "value-quantity",
 				res:   observation("valueSampledData", sampledData(v, `"origin":{"value":10,"unit":"mV","system":"`+ucumSystem+`","code":"mV"},"factor":2,"dimensions":1,"data":"1 ARTIFACT 3 -1"`)),
-				warns: []string{wantSampledNoData}},
+				warns: []string{wantSampledUnreadable}},
 			{name: "SampledData origin without value", param: "value-quantity",
 				res:   observation("valueSampledData", sampledData(v, `"origin":{"unit":"mV","system":"`+ucumSystem+`","code":"mV"},"dimensions":1,"data":"1 2"`)),
 				warns: []string{wantSampledNoOrigin}},

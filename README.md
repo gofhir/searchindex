@@ -119,6 +119,7 @@ _, err = midnight.Range(santiago) // errors.Is(err, searchindex.ErrNoLocalTime)
 - **Zona del tenant.** `loc` es la zona en que se leen las fechas sin zona horaria. Con `nil` se usa UTC: quien la olvide indexa los días en UTC.
 - **Error, advertencia o `Unsupported`.** `Extract` solo falla si el JSON no es un objeto o si `resourceType` no coincide. Los problemas del dato van a `Result.Warnings`; los de la definición (parámetro o tipo de valor que no se sabe indexar), a `Extractor.Unsupported()`, una vez por par. Nada se descarta en silencio.
 - **`VersionedModel`.** `Config.Model` es obligatorio, tiene que implementar `fhirpath.ElementOrder` y, si implementa `fhirpath.VersionedModel`, ser de la misma versión que las definiciones; `New` lo rechaza si no.
+- **Recursos contenidos (plan 011a, [ADR-012](docs/adr/012-busqueda-entre-recursos.md)).** `Result.Contained` trae, por id local, cada recurso de `contained` indexado con los parámetros de su propio tipo (`ContainedResource{Type, Index, Warnings}`), y `Result.ContainedIndexed` es verdadero cuando `Extract` los indexó. Los contenidos no están en `Result.Index`: no son resultados de búsqueda. **Cambia el contrato de escritura:** quien guarda el `Result` tiene que guardar los dos campos, y sobre un `Result` guardado antes (sin ellos) una cadena que sigue `#id` es `ErrIndeterminate`, nunca un `false`.
 - **`Quantities` es opcional.** Sin canonicalizador, `Quantity.Canonical` queda en `nil`. El subpaquete [`ucum`](ucum/) da uno exacto sobre `gofhir/ucum`.
 
 ## Cargar packages en tiempo de ejecución
@@ -144,7 +145,7 @@ Una guía puede traer un `SearchParameter` con otra URL pero el mismo `code` que
 
 - Hashes, combos ni el formato de almacenamiento ([DESIGN](docs/DESIGN.md) §9, decisión 4).
 - Parsear consultas ni comparar valores: eso es del buscador que consuma el índice.
-- Leer recursos referenciados: no hace I/O.
+- Leer recursos referenciados: no hace I/O. Las cadenas, `_has` y compartimentos de `query.Match` reciben los otros recursos por la interfaz `query.Resources` ([ADR-012](docs/adr/012-busqueda-entre-recursos.md)).
 
 ## Referencias de corrección
 

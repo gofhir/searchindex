@@ -13,9 +13,12 @@ import (
 type MatchOption func(*matchConfig)
 
 type matchConfig struct {
-	ctx   context.Context
-	term  Terminology
-	canon searchindex.QuantityCanonicalizer
+	ctx       context.Context
+	term      Terminology
+	canon     searchindex.QuantityCanonicalizer
+	ident     *identity
+	resources Resources
+	notes     func(Note)
 }
 
 // WithTerminology entrega la terminología que :in, :not-in, :above y :below
@@ -39,6 +42,14 @@ type matcher struct {
 	base  []string
 	rules matchRules
 	cfg   matchConfig
+	// self es la identidad del recurso que se juzga; nil si no se dio
+	// (Identity) o no tiene (ADR-012, D4).
+	self *identity
+	// container es el recurso que contiene al juzgado, o el juzgado mismo si no
+	// es un contenido: desde él se resuelve `#id` (D5b).
+	container *container
+	// current: solo versiones actuales, la regla de los compartimentos (D7).
+	current bool
 }
 
 // Match dice si un recurso, ya extraído, casa con la consulta (plan 010, D8):
@@ -68,6 +79,13 @@ func Match(res searchindex.Result, q Query, opts ...MatchOption) (bool, error) {
 	if m.cfg.ctx == nil {
 		m.cfg.ctx = context.Background()
 	}
+	if id := m.cfg.ident; id != nil {
+		if id.typ != q.ResourceType {
+			return false, fmt.Errorf("%w: Identity is %s/%s and the query is on %s", ErrInvalidQuery, id.typ, id.id, q.ResourceType)
+		}
+		m.self = id
+	}
+	m.container = &container{typ: q.ResourceType, res: res, self: m.self}
 	// La validez de la consulta no depende del orden de los filtros ni del
 	// cortocircuito del AND: se juzgan todos antes de evaluar ninguno.
 	for _, f := range q.Filters {
@@ -78,6 +96,15 @@ func Match(res searchindex.Result, q Query, opts ...MatchOption) (bool, error) {
 	var errs []error
 	for _, f := range q.Filters {
 		ok, err := m.filter(f)
+		switch {
+		case err != nil:
+			errs = append(errs, err)
+		case !ok:
+			return false, nil
+		}
+	}
+	if q.Compartment != nil {
+		ok, err := m.compartment(q.Compartment)
 		switch {
 		case err != nil:
 			errs = append(errs, err)
@@ -149,6 +176,11 @@ func terminologyModifier(f Filter) bool {
 // Token.Kind). Un recurso sin entradas del parámetro no se puede juzgar y no se
 // rechaza (límite conocido, ADR-010).
 func (m *matcher) validate(f Filter) error {
+	if f.Chain != nil || f.Has != nil {
+		// Los filtros de lo que sigue se juzgan contra el recurso al que llega la
+		// cadena, cuando se llega (matcher.eval).
+		return nil
+	}
 	if f.Missing != nil {
 		return nil
 	}
@@ -184,6 +216,12 @@ func (m *matcher) validate(f Filter) error {
 }
 
 func (m *matcher) filter(f Filter) (bool, error) {
+	switch {
+	case f.Chain != nil:
+		return m.chain(f)
+	case f.Has != nil:
+		return m.has(f)
+	}
 	if err := m.complete(f.Code); err != nil {
 		return false, err
 	}
@@ -517,6 +555,21 @@ func (m *matcher) local(r searchindex.Reference) (locator, bool) {
 	return locator{}, false
 }
 
+// entryLocator es local para una entrada del índice, más el contenedor: un `#`
+// sin id es el recurso que contiene (R5 §2.1.3.0.10, plan D5b), con el tipo y
+// el id del contenedor. Un `#x` es un hermano contenido, que no es un recurso
+// de este servidor y nunca es el dueño de nada.
+func (m *matcher) entryLocator(e searchindex.Reference) (locator, bool) {
+	if e.Kind == searchindex.KindContained && e.ID == "" {
+		c := m.container
+		if c == nil || c.self == nil || c.self.contained || c.typ == "" || c.self.id == "" {
+			return locator{}, false
+		}
+		return locator{typ: c.typ, id: c.self.id}, true
+	}
+	return m.local(e)
+}
+
 func (m *matcher) reference(mod, typeMod string, e searchindex.Reference, v Value) bool {
 	switch mod {
 	case modIdentifier:
@@ -541,7 +594,7 @@ func (m *matcher) reference(mod, typeMod string, e searchindex.Reference, v Valu
 	ql, qLocal := m.local(q)
 	qRelative := qLocal && q.Kind != searchindex.KindAbsolute
 	if qLocal {
-		if el, ok := m.local(e); ok && m.sameResource(ql, qRelative, el, typeMod) {
+		if el, ok := m.entryLocator(e); ok && m.sameResource(ql, qRelative, el, typeMod) {
 			return true
 		}
 	}
@@ -581,5 +634,7 @@ func (m *matcher) sameResource(q locator, qRelative bool, e locator, typeMod str
 	case e.version == "":
 		return true
 	}
-	return m.rules.unversionedMatchesVersioned && qRelative
+	// La pertenencia a un compartimento compara tipo e id: la versión de la
+	// referencia no importa (plan 011a, D7; ADR-012).
+	return m.current || (m.rules.unversionedMatchesVersioned && qRelative)
 }

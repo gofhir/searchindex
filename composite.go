@@ -78,7 +78,7 @@ func (x *Extractor) checkComposites() {
 	}
 }
 
-func (x *Extractor) composite(doc *fhirpath.Document, sp SearchParameter, loc *time.Location, res *Result) {
+func (x *Extractor) composite(doc *fhirpath.Document, sp SearchParameter, loc *time.Location, res *Result, evalOpts []fhirpath.EvalOption) {
 	def, ok := x.composites[sp.URL]
 	if !ok {
 		// Una definición que AllSearchParameters no lista.
@@ -99,7 +99,7 @@ func (x *Extractor) composite(doc *fhirpath.Document, sp SearchParameter, loc *t
 		}
 		exprs[i] = expr
 	}
-	col, ok := x.evaluate(doc, sp, res)
+	col, ok := x.evaluate(doc, sp, res, evalOpts)
 	if !ok {
 		return
 	}
@@ -110,7 +110,7 @@ func (x *Extractor) composite(doc *fhirpath.Document, sp SearchParameter, loc *t
 	warn := func(expr, reason, value string) {
 		warnings = append(warnings, newWarning(sp.Code, expr, reason, value))
 	}
-	opts := slices.Clip(x.opts)
+	opts := slices.Clip(evalOpts)
 	for _, el := range col {
 		if el.Type() == typeUnresolved {
 			warn(sp.Expression, reasonUnresolved(typeUnresolved), rawValue(el))

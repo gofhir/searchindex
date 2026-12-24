@@ -1,12 +1,14 @@
 package searchindex
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -134,7 +136,7 @@ func (x *Extractor) Extract(resourceType string, resource []byte, loc *time.Loca
 	if err != nil {
 		return Result{}, fmt.Errorf("searchindex: %w", err)
 	}
-	rt, ok := types.NewObjectValue(resource).ReadString("resourceType")
+	rt, ok := types.NewObjectValue(resource).ReadString(resourceTypeKey)
 	if !ok {
 		return Result{}, errors.New("searchindex: resource is not an object with resourceType")
 	}
@@ -144,22 +146,92 @@ func (x *Extractor) Extract(resourceType string, resource []byte, loc *time.Loca
 
 	var res Result
 	for _, sp := range x.defs.SearchParameters(resourceType) {
-		x.extractParam(doc, sp, loc, &res)
+		x.extractParam(doc, sp, loc, &res, x.opts)
 	}
+	x.extractContained(resource, resourceType, loc, &res)
 	return res, nil
 }
 
-func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, loc *time.Location, res *Result) {
+// extractContained indexa cada recurso contenido con los parámetros de su
+// tipo, por su id local (plan 011, D5b). Un contenido sin id no se puede
+// referir y no se guarda; con un id repetido (inválido) queda el primero. Un
+// contenedor sin contenidos es la mayoría de los recursos: se evita leer su
+// JSON de nuevo.
+//
+// Una referencia `#x` dentro de un contenido nombra a un hermano suyo, y `#` al
+// contenedor (R5 references.html §2.1.3.0.10): el contenido se evalúa solo, sin
+// sus hermanos, así que el resolvedor de esa evaluación los conoce (D5b).
+func (x *Extractor) extractContained(resource []byte, resourceType string, loc *time.Location, res *Result) {
+	res.ContainedIndexed = true
+	// Un tipo sin el elemento (el modelo no lo conoce) no tiene contenidos: se
+	// sale sin leer el recurso, que puede pesar decenas de MB.
+	if x.model.TypeOf(containedPath(resourceType)) == "" {
+		return
+	}
+	// La clave puede venir escapada («cont\u0061ined»): con un escape en el JSON
+	// el atajo no prueba que no haya contenidos, y se lee el objeto.
+	if !bytes.Contains(resource, containedKey) && !bytes.Contains(resource, jsonEscape) {
+		return
+	}
+	// Se lee la clave de nivel superior sobre los bytes del recurso, sin copiarlo:
+	// cada elemento es una porción del JSON original.
+	top := types.NewObjectValue(resource)
+	type item struct {
+		raw     []byte
+		id, typ string
+	}
+	var found []item
+	containedTypes := map[string]string{}
+	for _, v := range top.GetCollection(containedElement) {
+		obj, ok := v.(*types.ObjectValue)
+		if !ok {
+			continue
+		}
+		id, hasID := obj.ReadString(idElement)
+		typ, hasType := obj.ReadString(resourceTypeKey)
+		if !hasID || !hasType {
+			continue
+		}
+		if _, dup := containedTypes[id]; dup {
+			continue
+		}
+		containedTypes[id] = typ
+		found = append(found, item{obj.Data(), id, typ})
+	}
+	if len(found) == 0 {
+		return
+	}
+	// El id del contenedor (puede faltar: un recurso aún sin id): `#` resuelve a
+	// su tipo y su id (R5 §2.1.3.0.10; R4: «the reference is "#"»).
+	containerID, _ := top.ReadString(idElement)
+	opts := append(slices.Clip(x.opts), fhirpath.WithResolver(&containedResolver{base: x.resolver, container: resourceType, containerID: containerID, contained: containedTypes}))
+	for _, it := range found {
+		doc, err := fhirpath.NewDocument(it.raw)
+		if err != nil {
+			continue
+		}
+		var sub Result
+		for _, sp := range x.defs.SearchParameters(it.typ) {
+			x.extractParam(doc, sp, loc, &sub, opts)
+		}
+		if res.Contained == nil {
+			res.Contained = map[string]ContainedResource{}
+		}
+		res.Contained[it.id] = ContainedResource{Type: it.typ, Index: sub.Index, Warnings: sub.Warnings}
+	}
+}
+
+func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, loc *time.Location, res *Result, opts []fhirpath.EvalOption) {
 	switch sp.Type {
 	case paramToken, paramString, paramURI, paramReference, paramDate, paramNumber, paramQuantity, paramSpecial:
 	case paramComposite:
-		x.composite(doc, sp, loc, res)
+		x.composite(doc, sp, loc, res, opts)
 		return
 	default:
 		x.unsupport(sp, "", "parameter type not implemented yet")
 		return
 	}
-	col, ok := x.evaluate(doc, sp, res)
+	col, ok := x.evaluate(doc, sp, res, opts)
 	if !ok {
 		return
 	}
@@ -203,7 +275,7 @@ func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, loc
 
 // evaluate evalúa la expresión del parámetro. Lo que no se puede evaluar va a
 // Unsupported (de la definición) o a las advertencias (del dato).
-func (x *Extractor) evaluate(doc *fhirpath.Document, sp SearchParameter, res *Result) (types.Collection, bool) {
+func (x *Extractor) evaluate(doc *fhirpath.Document, sp SearchParameter, res *Result, opts []fhirpath.EvalOption) (types.Collection, bool) {
 	if sp.Expression == "" {
 		x.unsupport(sp, "", "SearchParameter without expression")
 		return nil, false
@@ -213,7 +285,7 @@ func (x *Extractor) evaluate(doc *fhirpath.Document, sp SearchParameter, res *Re
 		x.unsupport(sp, "", "expression does not compile: "+err.Error())
 		return nil, false
 	}
-	col, err := doc.EvaluateWithOptions(expr, x.opts...)
+	col, err := doc.EvaluateWithOptions(expr, opts...)
 	if err != nil {
 		res.warn(sp, reasonEvaluationPrefix+err.Error())
 		return nil, false
@@ -414,6 +486,34 @@ func (x *Extractor) parse(ref string) Reference { return ParseReference(ref, x.m
 // para que where(resolve() is Patient) filtre por tipo. Una referencia sin
 // tipo reconocible no se resuelve.
 type resolver struct{ isResource func(string) bool }
+
+// containedResolver es el resolvedor de la evaluación de un recurso contenido:
+// `#x` es un hermano suyo y `#` el contenedor (D5b), que el contenido, evaluado
+// solo, no ve. Lo demás lo resuelve base.
+type containedResolver struct {
+	base        *resolver
+	container   string
+	containerID string
+	contained   map[string]string // id → tipo de cada contenido del contenedor
+}
+
+func (r *containedResolver) Resolve(ctx context.Context, reference string) ([]byte, error) {
+	frag, ok := strings.CutPrefix(reference, "#")
+	if !ok {
+		return r.base.Resolve(ctx, reference)
+	}
+	typ, id := r.container, r.containerID
+	if frag != "" {
+		if typ, ok = r.contained[frag]; !ok {
+			return nil, fmt.Errorf("searchindex: cannot resolve %s", reference)
+		}
+		id = frag
+	}
+	return json.Marshal(struct {
+		ResourceType string `json:"resourceType"`
+		ID           string `json:"id,omitempty"`
+	}{typ, id})
+}
 
 func (r *resolver) Resolve(_ context.Context, reference string) ([]byte, error) {
 	ref := ParseReference(reference, r.isResource)

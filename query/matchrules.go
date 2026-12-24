@@ -32,11 +32,23 @@ type matchRules struct {
 	// (R5 §3.2.1.5.5.1.4 y §3.2.1.5.5.2.4). R4 §3.1.1.4.9 dice que la consulta
 	// «left-matches» el valor, o al revés: un prefijo de texto.
 	uriBySegments bool
+	// linkedPatients: los registros de un paciente enlazado a otro están en el
+	// compartimento del destino del enlace (R4 §5.6.2 y R4B: «When a patient is
+	// linked to another patient, all the records associated with the linked
+	// patient are in the compartment associated with the target of the link»).
+	// R5 lo cambió: «the records associated with the linked patient resource
+	// will not be returned as part of the compartment search» (plan 011, D7).
+	linkedPatients bool
+	// implicitRoot: «A compartment implicitly always includes the resource that
+	// is a 'root' of the compartment» (R5 §5.7.4.3): el recurso C/id es del
+	// compartimento de C/id aunque la fila de C no tenga `{def}`. R4 y R4B no
+	// tienen ese texto: ahí manda la fila (plan 011a, D7; ADR-012).
+	implicitRoot bool
 }
 
 var matchRulesByFamily = map[family]matchRules{
-	familyR4: {notNegatesSet: true},
-	familyR5: {unversionedMatchesVersioned: true, assignerInText: true, uriBySegments: true, inNeedsValueSet: true, pipeForbiddenOnID: true},
+	familyR4: {notNegatesSet: true, linkedPatients: true},
+	familyR5: {implicitRoot: true, unversionedMatchesVersioned: true, assignerInText: true, uriBySegments: true, inNeedsValueSet: true, pipeForbiddenOnID: true},
 }
 
 // comparatorShape es el intervalo que una cantidad con comparator dice que

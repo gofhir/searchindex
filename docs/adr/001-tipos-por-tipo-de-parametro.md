@@ -29,11 +29,17 @@ La tabla del plan 001 §2.3 se programa en un único archivo, `adr001.go`. Es el
 
 **Fila `token`, `:in`/`:not-in` y la forma con `|` (plan 010, rondas 2 y 3 de la 010b):** R5 §3.2.1.5.5.7 y §3.2.1.5.5.11: «only tokens targeting value sets are allowed (e.g., a boolean token parameter target is not allowed)»; boolean es solo el ejemplo. De los tipos de la tabla de tokens (R5 §3.2.1.5.13: Coding, CodeableConcept, Identifier, ContactPoint, code, boolean, id, uri, string) apuntan a un value set Coding, CodeableConcept y code (y CodeableReference, que indexa su `concept`); `Match` rechaza `:in` y `:not-in` en R5 cuando una entrada tiene otro `Token.Kind` (`TokenTargetsValueSet`, el único lugar con esos nombres); R4 y R4B no lo restringen. Además, R4 §3.1.1.4.10: «For token parameters on elements of type ContactPoint, uri, or boolean, the presence of the pipe symbol SHALL NOT be used - only the [parameter]=[code] form is allowed»; R5 §3.2.1.5.13 le suma `id`. `Match` rechaza cualquier valor con `|` (`|code`, `sys|code`, `sys|`) sobre una entrada de esos tipos (`TokenPipeForbidden`; `id` solo en R5, un dato por familia en `matchrules.go`). Son los tipos exactos: un subtipo de uri (`url`, `canonical`...) no está en la lista del texto y no se rechaza.
 
+**Compartimentos y recursos contenidos (plan 011a, [ADR-012](012-busqueda-entre-recursos.md) D10).** Los únicos nombres de FHIR nuevos, todos en `adr001.go`:
+- `CompartmentDefinition`, el tipo de recurso que `cmd/gendefs` lee de los packages (R4 §5.6, R5 `compartmentdefinition.html`), y `{def}`, el valor de los packages para «el recurso que define el compartimento» (no aparece en el texto de la especificación; se lee de las instancias).
+- `http://hl7.org/fhir/CompartmentDefinition/patient`, el canonical del compartimento Patient núcleo, del que depende la regla de los pacientes enlazados de R4 y R4B (R4 §5.6.2: «When a patient is linked to another patient, all the records associated with the linked patient are in the compartment associated with the target of the link»; en R5 no). La regla va por el canonical y no por el `Code` ni la forma de las filas, porque no se puede deducir de los datos.
+- `contained`, `id` y `resourceType`, para indexar los recursos contenidos (R4 §3.1.1.5.5, R5 §3.2.1.7.8.4: las cadenas se evalúan dentro de ellos).
+
 Los subtipos (`url` → `uri`, `code` → `string`) se reconocen con el modelo (`Model.IsSubtype`), y los hijos de tipo `string` de un tipo complejo salen del modelo (`ElementOrder` + `TypeOf`).
 
 ## Verificación
 
 - `extractor_test.go`: un test por fila, en R4, R4B y R5. La fila `date`, en `date_test.go` y `TestDateParamTypesCovered` (ADR-008).
+- Plan 011a: `TestSpecCompartmentLinkedRuleFollowsTheCanonical`, `TestSpecCompartmentSelf` y `TestExtractContainedIndexesEachContained` (ver ADR-012).
 - `composite_special_test.go` (`near`) y `composite_*_test.go` (composites), con `TestSourceValues` para las coordenadas.
 - `normalize_test.go` y `FuzzNormalizeString`.
 - `make check-packages` (`TestOfficialExamples*`): dorado, cobertura y metamórficos sobre los ejemplos oficiales.

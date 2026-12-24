@@ -90,6 +90,7 @@ func (e *Extractor) Extract(resourceType string, resource []byte, loc *time.Loca
 - `Warning.Value` lleva el JSON del valor.
 - `Extractor.Unsupported()` reporta los problemas de definición una vez por extractor. Las entradas de un conflicto sin resolver (planes 006 y 009) llevan `ResourceTypes` y `URLs` (omitidos en el JSON si están vacíos) y `URL` vacío, una por código y conjunto de URL.
 - `NormalizeString` está exportada, para el query builder.
+- **Plan 011a (ADR-012):** `Result.Contained` (por id local, con `Type`, `Index` y `Warnings` de cada recurso contenido, indexado con los parámetros de su propio tipo) y `Result.ContainedIndexed` (verdadero si `Extract` los indexó, falso en un `Result` guardado antes). Los contenidos no están en `Result.Index`. Cambia el contrato de escritura: quien guarda el `Result` tiene que guardar los dos campos. `Definitions` no cambia, pero el `Set` embebido (formato 4) y `FromSet` traen las `CompartmentDefinition` (`CompartmentDefinition` en `definitions.go`).
 
 ```go
 type Result struct {
@@ -172,6 +173,7 @@ type Coordinates struct{ Latitude, Longitude decimal.Decimal } // near, con la e
 | `definitions` | Implementación de `Definitions` que carga `search-parameters.json` y `StructureDefinition` desde un package FHIR (R4, R4B, R5). La usan los tests, `paitodb` y quien no tenga `fhircontext` |
 | `ucum` | `QuantityCanonicalizer` sobre `gofhir/ucum` v4.3.0, con la conversión exacta (`CanonicalRat`): el centro redondeado half-even a `Digits` = 34 cifras y `Exact`, y `Bounds` para que la búsqueda convierta los límites hacia afuera (plan 003, D1). Una unidad sin conversión racional (`[pH]`, logaritmos) no tiene forma canónica |
 | `query` | Plan 010: `query.Parse` (modificadores por tipo y versión, prefijos desde `comparator`; ADR-010 y ADR-011) y `query.Match`, que juzga un recurso ya extraído contra una `Query` con la misma aritmética que `Extract` (intervalos, rango implícito, cantidades canónicas) y una `Terminology` inyectada para `:in`, `:not-in`, `:above` y `:below` de token. `query/escape` son los escapes de valores, tomados de `server`. Las reglas que cambian entre R4, R4B y R5 son datos por familia (`matchrules.go`, `queryrules.go`) |
+| `query` (011a) | Plan 011a (ADR-012): cadenas (`ref[:Type].param`), `_has` anidado, recursos contenidos y compartimentos (`InCompartment`). `Match` recibe `Identity`, `WithResources` (la interfaz `Resources`, con `MemoryResources` para tests) y `WithNotes`. `chain.go` y `compartment.go` parsean; `matchchain.go` juzga; `resources.go` es la interfaz |
 | `datebounds` | Límites de fecha que usan los *query builders* (`LocalDayBounds`, `LocalDaysBounds`, `MinuteBounds`, `ApproximateDateMargin`). Deben coincidir con la extracción, por eso viven junto a ella. El 002 trae los límites del día: la envolvente de los instantes con esa fecha local, que cubre las fechas que retroceden (ADR-008). `StartOfLocalDay` de `server` no se toma: con una fecha local que retrocede, el inicio de un día no es el fin del anterior. `MinuteBounds` y `ApproximateDateMargin` llegan con la migración de `server` |
 
 ## 5. Qué se toma del Extractor de server
@@ -188,6 +190,10 @@ type Coordinates struct{ Latitude, Longitude decimal.Decimal } // near, con la e
   - **Se tomó:** los escapes de `internal/search/escape`, con sus tests y su fuzzing, y los casos borde del legacy: `|code`, `sys|` y `code`; `:not` con OR como «ninguno de» en R4 y R4B.
   - **Se mejoró:** el parser, independiente del motor, con los modificadores por tipo y por versión y los prefijos leídos de `comparator` (ADR-010 y ADR-011), sin las tres copias del parseo de valores.
   - **Se descartó:** el matcher de suscripciones (vuelve a evaluar FHIRPath, compara fechas y números como texto, `:exact` en minúsculas, solo `coding[0]`, referencias por sufijo) y la tabla de modificadores de R4 aplicada a R5. `query.Match` trabaja sobre el índice de la escritura.
+- **Cadenas, `_has` y compartimentos (plan 011a §1.1).** Revisado `internal/storage/search` de `server`.
+  - **Se mejoró:** `server` resuelve las cadenas con `JOIN`s del motor SQL; aquí `Match` las juzga sobre índices ya extraídos con una interfaz `Resources` inyectada, sin motor. Las cadenas valen también dentro de los recursos contenidos, que `Extract` indexa (`Result.Contained`).
+  - **Se mejoró:** los compartimentos salen de las `CompartmentDefinition` de los packages (datos embebidos), con la regla de los pacientes enlazados por versión (R4 y R4B sí, R5 no), `{def}` y las filas encadenadas, y se validan al parsear.
+  - **Se descartó:** el tope de profundidad y la elección de destinos por `SearchParameter.chain` (no restringe: ADR-012).
 **Qué NO se toma:**
 - Los hashes, los combos y `ExpressionRoot`: son esquema de almacenamiento y se quedan en `server` (§8).
 - `ComboExtractor` y los hashes de combos viejos: código muerto.

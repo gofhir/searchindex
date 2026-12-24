@@ -44,6 +44,7 @@ var contexts sync.Map // string → *onceContext
 
 type onceContext struct {
 	once sync.Once
+	set  *fhirpkg.Set
 	c    *fhirpkg.Context
 	err  error
 }
@@ -71,12 +72,22 @@ func openContext(t testing.TB, lockName string, sels []fhirpkg.Selection) *fhirp
 		if sels != nil {
 			opts = append(opts, fhirpkg.WithSelection(sels))
 		}
+		o.set = set
 		o.c, o.err = fhirpkg.NewContext(set, opts...)
 	})
 	if o.err != nil {
 		t.Fatal(o.err)
 	}
 	return o.c
+}
+
+// openSet es openContext más el fhirpkg.Set del que sale: lo necesitan
+// DataFromSet y FromSet, que agregan las CompartmentDefinition.
+func openSet(t testing.TB, lockName string) (*fhirpkg.Set, *fhirpkg.Context) {
+	t.Helper()
+	c := openContext(t, lockName, nil)
+	v, _ := contexts.Load(fmt.Sprintf("%s/%v", lockName, []fhirpkg.Selection(nil)))
+	return v.(*onceContext).set, c
 }
 
 // serverSelections son los pares (tipo, definition) de un CapabilityStatement

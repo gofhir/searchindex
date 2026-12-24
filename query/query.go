@@ -40,15 +40,29 @@ var (
 	// ErrUnsupportedParameter: el parámetro no tiene expression, el extractor
 	// lo dejó en Unsupported, o es de un tipo que el 010 no consulta (special).
 	ErrUnsupportedParameter = errors.New("query: parameter is not supported")
-	// ErrNotInThisIncrement: cadenas, _has, parámetros de control y lo que
-	// necesita otros recursos van al plan 011 (ADR-010).
-	ErrNotInThisIncrement = errors.New("query: not supported in this increment (plan 011)")
+	// ErrNotInThisIncrement: los parámetros de control de resultado
+	// (_include, _revinclude, _sort...) y lo que sigue necesitando otros
+	// recursos (:above, :below con versión parcial) van a la 011b (ADR-010).
+	// Las cadenas y _has ya son de la 011a (ADR-012).
+	ErrNotInThisIncrement = errors.New("query: not supported in this increment (plan 011b)")
+	// ErrInvalidCompartment: InCompartment no se puede aplicar: un param de la
+	// fila del tipo no resuelve, no puede apuntar al tipo del compartimento,
+	// o el id no es un id de FHIR (ADR-012, D7).
+	ErrInvalidCompartment = errors.New("query: invalid compartment")
+	// ErrNotInCompartment: el tipo consultado no tiene param en el
+	// compartimento: ningún recurso suyo pertenece a él (ADR-012, D7).
+	ErrNotInCompartment = errors.New("query: the resource type is not in the compartment")
 	// ErrAmbiguous: el código tiene definiciones en conflicto sin resolver
 	// (Definitions.Conflicts, ConflictUnresolved).
 	ErrAmbiguous = errors.New("query: search parameter code is ambiguous")
 )
 
-// KeyError es el error de un parámetro de la entrada.
+// compartmentKey es la clave de un KeyError de InCompartment, que no viene de
+// ningún parámetro de la entrada (Pos -1).
+const compartmentKey = "(compartment)"
+
+// KeyError es el error de un parámetro de la entrada. Pos -1 es el de
+// InCompartment.
 type KeyError struct {
 	Pos int // posición en params
 	Key string
@@ -81,6 +95,25 @@ type Query struct {
 	Errors  []KeyError
 	// Base son las URL base del servidor (opción Base), sin barra final.
 	Base []string
+	// Compartment es la restricción de InCompartment (plan 011a, D7): un AND
+	// más con los Filters. Nil si no se pidió.
+	Compartment *Compartment
+}
+
+// Compartment es la pertenencia de un recurso al compartimento de C/id
+// (R4 §3.1.1.2, R5 §3.2.1.2.3): alguno de los param de la fila de su tipo
+// referencia a C/id, o la fila trae {def} y el recurso es C/id (ADR-012, D7).
+type Compartment struct {
+	// Def es la CompartmentDefinition con que se pidió, con su canonical.
+	Def searchindex.CompartmentDefinition
+	// ID es el id del recurso que define el compartimento: C/ID, con C = Def.Code.
+	ID string
+	// Self: la fila del tipo consultado trae {def}.
+	Self bool
+	// Filters son los param de la fila, cada uno leído como un parámetro de
+	// referencia con el valor C/ID (una cadena si el param lo es). Se
+	// combinan con OR.
+	Filters []Filter
 }
 
 // Filter es un parámetro de la búsqueda: sus Values se combinan con OR.
@@ -97,6 +130,37 @@ type Filter struct {
 	// Missing es el valor de :missing; con él, Values está vacío.
 	Missing *bool
 	Values  []Value
+	// Chain y Has son los otros dos contenidos de un filtro (plan 011a, D1):
+	// una cadena (Param es la referencia) y un _has (Code es "_has"). Son
+	// excluyentes entre sí y con Values y Missing.
+	Chain *Chain
+	Has   *Has
+}
+
+// Chain es una cadena `ref[:Type].resto`: el parámetro es una referencia y la
+// condición se aplica a su destino (R4 §3.1.1.4.15, R5 §3.2.1.6.5).
+type Chain struct {
+	// Targets son los tipos destino que definen lo que sigue (D-3.3): uno solo
+	// con :Type; sin él, cada destino de la referencia que define el código
+	// siguiente. Nunca está vacío.
+	Targets []ChainTarget
+}
+
+// ChainTarget es la condición de una cadena sobre un tipo destino.
+type ChainTarget struct {
+	ResourceType string
+	// Next es la condición sobre ese tipo: un filtro simple, otra cadena o un _has.
+	Next Filter
+}
+
+// Has es un `_has:Type:param:resto` (R4 §3.1.1.4.16, R5 §3.2.1.6.6): los
+// recursos de ResourceType cuyo Param referencia al recurso consultado y
+// cumplen Next.
+type Has struct {
+	ResourceType string
+	// Param es la referencia de ResourceType que apunta al tipo consultado.
+	Param searchindex.SearchParameter
+	Next  Filter
 }
 
 // StringValue es un valor de string, de texto de token o de referencia.
@@ -149,10 +213,11 @@ type Value struct {
 type ParseOption func(*parseConfig)
 
 type parseConfig struct {
-	loc    *time.Location
-	now    time.Time
-	hasNow bool
-	base   []string
+	compartment *compartmentRequest
+	loc         *time.Location
+	now         time.Time
+	hasNow      bool
+	base        []string
 }
 
 // Location es la zona del tenant, en que se leen las fechas sin zona (ADR-008).

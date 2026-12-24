@@ -1,6 +1,6 @@
 // Command gendefs genera los datos embebidos del paquete definitions desde un
 // lock de fhirpkg y la carpeta con sus packages (.tgz): abre el lock, arma el
-// fhirpkg.Context y escribe su Data (definitions.DataFromContext). Es el mismo
+// fhirpkg.Context y escribe su Data (definitions.DataFromSet: DataFromContext más las CompartmentDefinition). Es el mismo
 // camino que usa quien carga definiciones en tiempo de ejecución.
 //
 // Uso: go run ./cmd/gendefs -lock definitions/locks/r4.lock -dir .cache/packages -out definitions/data/r4.json.gz
@@ -43,7 +43,7 @@ func run(lockFile, dir, out string) error {
 	if err != nil {
 		return err
 	}
-	d, err := definitions.DataFromContext(c)
+	d, err := definitions.DataFromSet(set, c)
 	if err != nil {
 		return err
 	}
@@ -55,7 +55,7 @@ func run(lockFile, dir, out string) error {
 	if err := d.Encode(f); err != nil {
 		return err
 	}
-	fmt.Printf("%s: FHIR %s, %d SearchParameters in the catalog, %d types with parameters, %d conflicts, %d types with repeating paths, %d binding systems (%v)\n",
-		out, d.FHIRVersion, len(d.SearchParameters), len(d.Params), len(d.Conflicts), len(d.ArrayPaths), len(d.BindingSystems), d.Packages)
+	fmt.Printf("%s: FHIR %s, %d SearchParameters in the catalog, %d types with parameters, %d conflicts, %d types with repeating paths, %d binding systems, %d compartments (%v)\n",
+		out, d.FHIRVersion, len(d.SearchParameters), len(d.Params), len(d.Conflicts), len(d.ArrayPaths), len(d.BindingSystems), len(d.Compartments), d.Packages)
 	return nil
 }

@@ -154,15 +154,25 @@ func lookupModifier(f family, paramType, modifier string) (modifierRow, bool) {
 
 // controlParameters son los parámetros de control de la búsqueda, que no son
 // filtros sobre un recurso y van al 011: los de resultado y paginación
-// (R4 search.html §3.1.2 y R5 su capítulo equivalente), el formato y _has
-// (R4 §3.1.1.4.16).
+// (R4 search.html §3.1.2 y R5 su capítulo equivalente) y el formato. _has dejó
+// de serlo en la 011a: es un filtro (ADR-012).
 var controlParameters = map[string]bool{
 	"_count": true, "_sort": true, "_include": true, "_revinclude": true,
 	"_summary": true, "_elements": true, "_total": true, "_contained": true,
-	"_containedType": true, "_has": true, "_format": true, "_pretty": true,
+	"_containedType": true, "_format": true, "_pretty": true,
 	// R5 search.html «Modifying Search Results».
 	"_graph": true, "_maxresults": true, "_score": true,
 }
+
+// Gramática de las cadenas y de _has (R4 §3.1.1.4.15 y §3.1.1.4.16, R5
+// §3.2.1.6.5 y §3.2.1.6.6), excepción a la regla 5 con la ADR-012: el
+// separador de una cadena, el separador de las partes de un _has y la palabra
+// que lo abre.
+const (
+	chainSeparator = "."
+	hasKeyword     = "_has"
+	hasSeparator   = ":"
+)
 
 // allResourceParameters son los «parameters for all resources» de R4
 // search.html §3.1.1.4 (R5 §3.2.1.5) que algunas versiones no traen en su

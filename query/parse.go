@@ -43,7 +43,8 @@ func Parse(defs searchindex.Definitions, unsupported []searchindex.Unsupported, 
 		return q, joinErrors(q.Errors)
 	}
 	p := &parser{defs: defs, unsupported: unsupported, rt: resourceType, version: version, fam: fam, cfg: cfg,
-		sps: defs.SearchParameters(resourceType)}
+		spCache: map[string][]searchindex.SearchParameter{}}
+	p.sps = p.params(resourceType)
 	for i, prm := range params {
 		f, unk, err := p.param(i, prm)
 		switch {
@@ -54,6 +55,14 @@ func Parse(defs searchindex.Definitions, unsupported []searchindex.Unsupported, 
 		default:
 			q.Filters = append(q.Filters, *f)
 		}
+	}
+	if cfg.compartment != nil {
+		c, err := p.compartment(cfg.compartment)
+		if err != nil {
+			// Sin posición en la entrada: no es un parámetro (Pos -1).
+			q.Errors = append(q.Errors, KeyError{Pos: -1, Key: compartmentKey, Err: err})
+		}
+		q.Compartment = c
 	}
 	return q, joinErrors(q.Errors)
 }
@@ -77,32 +86,72 @@ type parser struct {
 	fam         family
 	cfg         parseConfig
 	sps         []searchindex.SearchParameter
+	// spCache guarda los parámetros de cada tipo ya leídos en este Parse: las
+	// Definitions los copian en cada llamada, y una cadena con muchos destinos
+	// los pediría una vez por eslabón (plan 011a, §6.7). Se comparte con los
+	// parsers hijos y vive solo durante el Parse.
+	spCache map[string][]searchindex.SearchParameter
+	// reach, si no está vacío, es el tipo del compartimento: una fila solo
+	// cuenta por las ramas cuya referencia final puede apuntarle, y las demás
+	// se descartan antes de leer su valor (hallazgo 2 del code review 2).
+	reach string
+}
+
+// params son los SearchParameter de un tipo, leídos una vez por Parse.
+func (p *parser) params(rt string) []searchindex.SearchParameter {
+	sps, ok := p.spCache[rt]
+	if !ok {
+		sps = p.defs.SearchParameters(rt)
+		p.spCache[rt] = sps
+	}
+	return sps
 }
 
 // param lleva un parámetro a un filtro, a Unknown o a un error.
 func (p *parser) param(pos int, prm Param) (*Filter, *Unknown, error) {
 	code, mod, _ := strings.Cut(prm.Key, ":")
+	// _has antes que la búsqueda del código: no es un código, y en R4B y R5 el
+	// package trae uno sin expresión que no cambia la gramática (ADR-012, D2).
+	if code == hasKeyword {
+		return p.has(pos, prm)
+	}
+	if i := strings.Index(prm.Key, chainSeparator); i >= 0 {
+		return p.chain(pos, prm, i)
+	}
 	if controlParameters[code] {
 		return nil, nil, fmt.Errorf("%w: %s", ErrNotInThisIncrement, code)
 	}
-	sp, ok := p.find(code)
-	if !ok {
-		for _, c := range p.defs.Conflicts() {
-			if c.ResourceType == p.rt && c.Code == code && c.Rule == searchindex.ConflictUnresolved {
-				return nil, nil, fmt.Errorf("%w: %s", ErrAmbiguous, code)
-			}
-		}
-		// Después de los conflictos: uno sin resolver conserva ErrAmbiguous (D4).
-		if allResourceParameters[code] {
-			return nil, nil, fmt.Errorf("%w: %s has no definition in this FHIR version", ErrUnsupportedParameter, code)
-		}
-		if strings.Contains(prm.Key, ".") {
-			return nil, nil, fmt.Errorf("%w: chained parameter %s", ErrNotInThisIncrement, prm.Key)
-		}
-		return nil, &Unknown{Pos: pos, Key: prm.Key, Code: code, Modifier: mod, Value: prm.Value}, nil
+	sp, unk, err := p.lookup(pos, prm, code, mod)
+	if sp == nil {
+		return nil, unk, err
 	}
-	if strings.Contains(mod, ".") {
-		return nil, nil, fmt.Errorf("%w: chained parameter %s", ErrNotInThisIncrement, prm.Key)
+	return p.leaf(pos, prm, code, mod, *sp)
+}
+
+// lookup busca el código entre los parámetros del tipo. Sin él, el parámetro
+// es un error (conflicto sin resolver, parámetro de todos los recursos sin
+// definición) o Unknown.
+func (p *parser) lookup(pos int, prm Param, code, mod string) (*searchindex.SearchParameter, *Unknown, error) {
+	sp, ok := p.find(code)
+	if ok {
+		return &sp, nil, nil
+	}
+	for _, c := range p.defs.Conflicts() {
+		if c.ResourceType == p.rt && c.Code == code && c.Rule == searchindex.ConflictUnresolved {
+			return nil, nil, fmt.Errorf("%w: %s", ErrAmbiguous, code)
+		}
+	}
+	// Después de los conflictos: uno sin resolver conserva ErrAmbiguous (D4).
+	if allResourceParameters[code] {
+		return nil, nil, fmt.Errorf("%w: %s has no definition in this FHIR version", ErrUnsupportedParameter, code)
+	}
+	return nil, &Unknown{Pos: pos, Key: prm.Key, Code: code, Modifier: mod, Value: prm.Value}, nil
+}
+
+// leaf lee un parámetro simple: con su modificador y sus valores.
+func (p *parser) leaf(pos int, prm Param, code, mod string, sp searchindex.SearchParameter) (*Filter, *Unknown, error) {
+	if p.reach != "" && !(sp.Type == tReference && slices.Contains(sp.Targets, p.reach)) {
+		return nil, nil, fmt.Errorf("%w: %s.%s cannot reference %s", errNotReaching, p.rt, code, p.reach)
 	}
 	if err := p.supported(sp); err != nil {
 		return nil, nil, err
@@ -154,10 +203,22 @@ func (p *parser) param(pos int, prm Param) (*Filter, *Unknown, error) {
 func (p *parser) find(code string) (searchindex.SearchParameter, bool) {
 	for _, sp := range p.sps {
 		if sp.Code == code {
-			return sp, true
+			return ownedSP(sp), true
 		}
 	}
 	return searchindex.SearchParameter{}, false
+}
+
+// ownedSP copia las listas de un SearchParameter del caché del Parse: cada hoja
+// de la consulta es dueña de las suyas, y cambiar una no cambia a otra ni a las
+// que lee el resto del Parse (Param.Targets, Components, etc.).
+func ownedSP(sp searchindex.SearchParameter) searchindex.SearchParameter {
+	sp.Base = slices.Clone(sp.Base)
+	sp.Targets = slices.Clone(sp.Targets)
+	sp.Components = slices.Clone(sp.Components)
+	sp.Comparator = slices.Clone(sp.Comparator)
+	sp.Modifier = slices.Clone(sp.Modifier)
+	return sp
 }
 
 // supported rechaza los parámetros que el 010 no consulta: sin expression, en

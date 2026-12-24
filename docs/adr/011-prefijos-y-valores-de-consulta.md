@@ -14,7 +14,7 @@ Los prefijos de comparación (R4 `search.html` §3.1.1.4.5, R5 §3.2.1.5.6) son 
 **`comparator` restringe (D6).**
 - Si el parámetro lo declara, un prefijo que no lista es `ErrInvalidPrefix`.
 - Si **falta**, no se admite ningún prefijo explícito; solo la igualdad implícita. La base es la definición del elemento en `StructureDefinition/SearchParameter` de las tres versiones: «If no comparators are listed, clients should not expect servers to support any comparators».
-- Un `comparator` vacío es «ninguno», no «todos». Las definiciones lo leen del package (`SearchParameter.Comparator`, también `Modifier`) en `FromContext`, en `Data` (formato 3) y en los embebidos.
+- Un `comparator` vacío es «ninguno», no «todos». Las definiciones lo leen del package (`SearchParameter.Comparator`, también `Modifier`) en `FromContext`, en `Data` (formato 4: el 011a agrega las `CompartmentDefinition`, ADR-012) y en los embebidos.
 - Para un componente de un composite rige el `comparator` del `SearchParameter` del componente.
 
 **Número y rango implícito (R4 §3.1.1.4.6, R5 §3.2.1.5.9).** «Searching on decimals involves an implicit range»: `100` es `[99.5, 100.5)` y `2.0`, `[1.95, 2.05)`. El número se lee con la gramática de `decimal` (sin `+`, sin ceros a la izquierda, sin punto final) y con la misma cota de tamaño que `Extract` (`types.InDecimalRange`). Un valor de integer compara exacto: eso es del matcher, que conoce el elemento.

@@ -66,6 +66,8 @@ func DataFromContext(c *fhirpkg.Context) (*Data, error) {
 		ArrayPaths:     map[string][]string{},
 		BindingSystems: map[string]string{},
 	}
+	d.ResourceTypes = c.ResourceTypes()
+	sort.Strings(d.ResourceTypes)
 	types := slices.Concat(c.ResourceTypes(), c.AbstractResourceTypes())
 	sort.Strings(types)
 	packages := map[string]bool{}

@@ -117,6 +117,15 @@ func DataFromSet(set *fhirpkg.Set, c *fhirpkg.Context) (*Data, error) {
 	if err != nil {
 		return nil, err
 	}
+	d.CanonicalTypes, err = canonicalTypesOfSet(set, c)
+	if err != nil {
+		return nil, err
+	}
+	d.Hierarchies, err = hierarchiesOfSet(set, c, d)
+	if err != nil {
+		return nil, err
+	}
+	d.HierarchiesRead = true
 	fp, err := d.ComputeFingerprint()
 	if err != nil {
 		return nil, err

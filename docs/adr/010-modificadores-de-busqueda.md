@@ -12,7 +12,7 @@ Qué modificadores admite cada tipo de `SearchParameter` no está en ninguna def
 **Una fila por modificador, tipo de parámetro y familia de versiones** (R4 y R4B comparten el texto; R5 aparte). Cada fila tiene un estado:
 - **in:** lo resuelve el 010 (`Parse` y `Match`).
 - **terminología:** `Parse` lo acepta; `Match` necesita la interfaz `query.Terminology` y sin ella da `ErrNoTerminology` (plan 010, D9). Son `:in`, `:not-in`, `:above` y `:below` de token.
-- **deferred (011):** necesita otros recursos. `Parse` da `ErrNotInThisIncrement`.
+- **deferred (011):** necesita otros recursos. Ya no existe en el código: la 011b (fase C1) resolvió `:above` y `:below` sobre una referencia y quitó `ErrNotInThisIncrement` ([ADR-013](013-version-de-canonical-near-y-control.md)); esta línea queda como historia del 010.
 - **error:** el resultado lo define la implementación o la especificación se contradice. `Parse` da `ErrUnsupportedModifier`.
 
 Un modificador que no tiene fila para el tipo es `ErrInvalidModifier`. Solo se admite uno por parámetro (R5 §3.2.1.5.5; en R4 y R4B, la sintaxis `code:modifier`).
@@ -25,13 +25,13 @@ Un modificador que no tiene fila para el tipo es `ErrInvalidModifier`. Solo se a
 | reference | `missing`, `identifier`, `[type]`, `below` sobre un canonical sin versión; `above` es **011** | igual, más `text` (TU, in) y `code-text` (TU, in); `text-advanced` es **error**; `not-in` es **error** |
 | uri | `missing`, `above`, `below` (URL, no URN) | igual, más `contains` (TU) |
 | composite | ninguno (§3.1.1.4.17) | ninguno (§3.2.1.5.16) |
-| special | ninguno: `near` es **error** (D10) | ninguno |
+| special | ninguno: `near` es **error** (D10); desde la 011b `near` se parsea y se juzga ([ADR-013](013-version-de-canonical-near-y-control.md)) | ninguno |
 
 **`[type]`.** El modificador de una referencia es un tipo de recurso; no está en la tabla, y se valida con los `target` del `SearchParameter` (que sale del package). Con él, el valor es solo el id (`subject:Patient=123`); un valor con otro tipo es un error. `Filter.TypeModifier` conserva el tipo, y `Match` restringe a él.
 
 **`:below` sobre una referencia (R4 §3.1.1.4.13 y §3.1.1.4.14, R5 §3.2.1.6.2).** Lo decide el valor, en dos filas:
 - una URL absoluta **sin versión** casa con todas las versiones de ese canonical; no necesita el esquema de versiones y entra en el 010;
-- con una **versión parcial** (`url|1`), la comparación depende del esquema de versiones del recurso destino (R5 §3.2.1.5.5.2.2) y conocerlo exige leer otro recurso: va al 011 con un resolvedor. En el 010 da `ErrNotInThisIncrement`, que cumple «SHALL be either ignored or rejected».
+- con una **versión parcial** (`url|1`), la comparación depende del esquema de versiones del recurso destino (R5 §3.2.1.5.5.2.2) y conocerlo exige leer otro recurso: va al 011 con un resolvedor. En el 010 da `ErrNotInThisIncrement`, que cumple «SHALL be either ignored or rejected». Desde la 011b se resuelve con una regla propia ([ADR-013](013-version-de-canonical-near-y-control.md)): no necesita otros recursos.
 - un id o una referencia relativa es la jerarquía circular de §3.1.1.4.14: va al 011.
 
 **`:not` con varios valores (D7), por versión.**
@@ -44,7 +44,7 @@ Un modificador que no tiene fila para el tipo es `ErrInvalidModifier`. Solo se a
 
 **`:missing`** (R4 §3.1.1.4.18, R5 §3.2.1.5.5.9): el valor es `true` o `false`; cualquier otro es `ErrInvalidMissing`, no un `false`. Admite todos los tipos menos composite y special. Sin OR: un valor con coma es un error.
 
-**Parámetros de control** (R4 §3.1.2 y el capítulo equivalente de R5; `_has`, R4 §3.1.1.4.16): `_count`, `_sort`, `_include`, `_revinclude`, `_summary`, `_elements`, `_total`, `_contained`, `_containedType`, `_has`, `_format` y `_pretty` no son filtros sobre un recurso. Una cadena (`subject.name`) tampoco es un filtro de un recurso. `_has` y las cadenas pasaron al 011a ([ADR-012](012-busqueda-entre-recursos.md)): se parsean a `Filter.Has` y `Filter.Chain`. Los demás dan `ErrNotInThisIncrement` y van a la 011b. En R5 también `_graph`, `_maxresults` y `_score` (R5 search.html, «Modifying Search Results»). Los «parameters for all resources» (R4 §3.1.1.4: `_type`, `_list`, `_text`, `_content`, `_query`, `_filter`) a veces no están en el catálogo de una versión (en R4 `_type` y `_list` no tienen SearchParameter; en R4B `_type` es un token y en R5 es special). Solo cuando el catálogo no define el código, dan `ErrUnsupportedParameter` en vez de `Unknown` (lista en `query/rules.go`); si el package lo define, se sigue el package.
+**Parámetros de control** (R4 §3.1.2 y el capítulo equivalente de R5; `_has`, R4 §3.1.1.4.16): `_count`, `_sort`, `_include`, `_revinclude`, `_summary`, `_elements`, `_total`, `_contained`, `_containedType`, `_has`, `_format` y `_pretty` no son filtros sobre un recurso. Una cadena (`subject.name`) tampoco es un filtro de un recurso. `_has` y las cadenas pasaron al 011a ([ADR-012](012-busqueda-entre-recursos.md)): se parsean a `Filter.Has` y `Filter.Chain`. Los de presentación van a `Query.Control`, `_contained` y `_containedType` se validan ([ADR-013](013-version-de-canonical-near-y-control.md)), y `_sort`, `_include` y `_revinclude` siguen dando `ErrNotInThisIncrement` hasta las fases B y C de la 011b. En R5 también `_graph`, `_maxresults` y `_score` (R5 search.html, «Modifying Search Results»). Los «parameters for all resources» (R4 §3.1.1.4: `_type`, `_list`, `_text`, `_content`, `_query`, `_filter`) a veces no están en el catálogo de una versión (en R4 `_type` y `_list` no tienen SearchParameter; en R4B `_type` es un token y en R5 es special). Solo cuando el catálogo no define el código, dan `ErrUnsupportedParameter` en vez de `Unknown` (lista en `query/rules.go`); si el package lo define, se sigue el package.
 
 **Destino de cada clave (D4).** Cada parámetro de la entrada termina en un `Filter`, en `Query.Unknown` (el código no existe para el tipo; se conserva para que el núcleo informe lo ignorado), o en un error tipado: `ErrInvalidValue`, `ErrInvalidModifier`, `ErrUnsupportedModifier`, `ErrInvalidPrefix`, `ErrInvalidMissing`, `ErrUnsupportedParameter` (sin `expression`, en `Unsupported` del extractor, o `special`), `ErrNotInThisIncrement` y `ErrAmbiguous` (un código con definiciones en conflicto sin resolver, `Definitions.Conflicts`). `Parse` procesa todas las claves y devuelve un `KeyError` por cada una que falló, y `errors.Join` de ellos.
 

@@ -99,3 +99,45 @@ type CompartmentDefinition struct {
 	// pertenece al compartimento y no tiene entrada.
 	Params map[string][]string `json:"params,omitempty"`
 }
+
+// Hierarchy es una jerarquía estricta de un tipo de recurso consigo mismo
+// (plan 011b, D7; ADR-013): un elemento Reference cuyo tipo lleva la extensión
+// structuredefinition-hierarchy con valor true, y que puede apuntar al mismo
+// tipo («whether the relationship must be a strict one-way hierarchy»). Sobre
+// una referencia que apunta a ese tipo, `:above` y `:below` recorren esta
+// relación (R4 §3.1.1.4.14, R5 §3.2.1.6.3).
+type Hierarchy struct {
+	// ResourceType es el tipo del recurso que lleva el elemento y al que
+	// apunta.
+	ResourceType string `json:"resourceType"`
+	// Path es la ruta del elemento (p. ej. la del padre de un tipo).
+	Path string `json:"path"`
+	// Param es el código del parámetro de referencia de ResourceType cuya
+	// expresión es ese elemento; vacío si el tipo no lo expone, y entonces la
+	// relación no se puede recorrer en el índice.
+	Param string `json:"param,omitempty"`
+}
+
+// HierarchyProvider es la interfaz opcional de Definitions que publica las
+// jerarquías estrictas (definitions.Set las trae embebidas). Una Definitions
+// que no la implementa no las adivina: `:above` y `:below` sobre una
+// referencia dan ErrUnsupportedModifier.
+type HierarchyProvider interface {
+	// Hierarchies son las jerarquías de un tipo de recurso, ordenadas por ruta;
+	// vacío si el tipo no tiene ninguna.
+	Hierarchies(resourceType string) []Hierarchy
+	// HierarchiesRead dice si las jerarquías se leyeron de los packages. Si es
+	// falso, un tipo sin jerarquías puede tenerlas: no se sabe, y quien consulta
+	// no concluye que no hay (ErrUnsupportedModifier, no ErrInvalidModifier).
+	HierarchiesRead() bool
+}
+
+// ResourceTypesProvider es la interfaz opcional de Definitions que lista los
+// tipos de recurso concretos (no los abstractos: Resource, DomainResource),
+// ordenados. `_include=*` y `_revinclude=*` sin un tipo origen los enumeran,
+// cada uno con los parámetros que SearchParameters le da, heredados incluidos.
+// Una Definitions que no la implementa no los adivina: esas directivas dan
+// ErrUnsupportedParameter.
+type ResourceTypesProvider interface {
+	ResourceTypes() []string
+}

@@ -73,7 +73,7 @@ func FuzzParseChains(f *testing.F) {
 			for _, x := range q.Errors {
 				seen[x.Pos]++
 			}
-			if len(seen) != len(params) {
+			if len(seen)+controlCount(q) != len(params) {
 				t.Fatalf("%s: %d of %d keys accounted for", name, len(seen), len(params))
 			}
 			for pos, n := range seen {

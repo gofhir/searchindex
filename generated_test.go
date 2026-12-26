@@ -606,6 +606,16 @@ func (run oracleRun) check(t *testing.T, gi generatedInstance) {
 		if w.Kind == "" {
 			fail("%s %s: warning without Kind: %q", in.Name, w.Param, w.Reason)
 		}
+		switch w.Reason {
+		case oracleReasonIncomplete:
+			if w.Kind != searchindex.WarningIncomplete {
+				fail("%s %s: %q is %q, want incomplete", in.Name, w.Param, w.Reason, w.Kind)
+			}
+		case oracleReasonOutOfRange:
+			if w.Kind != searchindex.WarningNoValue {
+				fail("%s %s: %q is %q, want no-value", in.Name, w.Param, w.Reason, w.Kind)
+			}
+		}
 	}
 	lv := newLeaves(in.Nodes)
 	lv.sampledCodes = run.v.name == "R5"

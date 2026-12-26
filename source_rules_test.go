@@ -313,9 +313,9 @@ func refCandidates(o rawNode) []searchindex.Reference {
 	}
 	if o.prim != nil {
 		text := *o.prim
-		url, version, _ := strings.Cut(text, "|")
 		if o.canonical {
-			return []searchindex.Reference{{Kind: searchindex.KindCanonical, URL: url, Version: version}}
+			url, version, fragment := canonicalSource(text)
+			return []searchindex.Reference{{Kind: searchindex.KindCanonical, URL: url, Version: version, Fragment: fragment}}
 		}
 		return []searchindex.Reference{readReference(text, "", isResource)}
 	}
@@ -515,4 +515,26 @@ func filter[T any](xs []T, keep func(T) bool) []T {
 		}
 	}
 	return out
+}
+
+// canonicalSource separa url|versión#fragmento de un canonical (references.html
+// §2.3.0.5 y «Canonical Reference and Fragments»; plan 011b, D6): la versión
+// no incluye el fragmento y la URL tampoco. El fragmento va después de la
+// versión; antes del «|» (que la especificación no escribe así) se separa
+// también. Un «#» sin nada detrás no es un fragmento.
+func canonicalSource(text string) (url, version, fragment string) {
+	url, version, hasVersion := strings.Cut(text, "|")
+	trim := func(s string) (string, string) {
+		if i := strings.Index(s, "#"); i >= 0 && i < len(s)-1 {
+			return s[:i], s[i+1:]
+		}
+		return s, ""
+	}
+	if hasVersion {
+		if v, f := trim(version); f != "" {
+			return url, v, f
+		}
+	}
+	url, fragment = trim(url)
+	return url, version, fragment
 }

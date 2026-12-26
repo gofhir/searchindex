@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"regexp"
 	"slices"
 	"sort"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/gofhir/fhirpath"
 	"github.com/gofhir/fhirpath/types"
+	"github.com/shopspring/decimal"
 
 	"github.com/gofhir/searchindex"
 	"github.com/gofhir/searchindex/internal/gen"
@@ -440,18 +442,42 @@ func (lv leaves) missedLeaves(elementLocs []string, valueLocs [][][]string, path
 	return ""
 }
 
+// Los motivos de las advertencias de near, escritos aparte de la librería, y su
+// clase: una posición sin latitud o sin longitud no se puede leer (incomplete);
+// una fuera del rango de WGS84 no tiene nada perdido (no-value; plan 011b, D5).
+const (
+	oracleReasonIncomplete = "position without latitude or longitude"
+	oracleReasonOutOfRange = "position out of range (latitude -90..90, longitude -180..180)"
+)
+
+// oracleWGS84Range: la latitud va de -90 a 90 y la longitud de -180 a 180
+// (R4 §3.1.1.4.21, «using the WGS84 datum»), con los límites incluidos y
+// escritos aquí con big.Rat, sin la función de la librería.
+func oracleWGS84Range(lat, lon decimal.Decimal) bool {
+	in := func(d decimal.Decimal, limit int64) bool {
+		r := d.Rat()
+		return r.Cmp(big.NewRat(-limit, 1)) >= 0 && r.Cmp(big.NewRat(limit, 1)) <= 0
+	}
+	return in(lat, 90) && in(lon, 180)
+}
+
 // expectedCoordinates: near sobre Location.position, desde las hojas de gen.
-func expectedCoordinates(lv leaves, loc string) (entries []string, warned bool) {
+// reason es la advertencia que espera la posición, vacía si ninguna.
+func expectedCoordinates(lv leaves, loc string) (entries []string, reason string) {
 	lat, lon := lv.get(loc+".latitude"), lv.get(loc+".longitude")
 	if lat == "" || lon == "" {
-		return nil, true
+		return nil, oracleReasonIncomplete
 	}
 	la, err1 := oracleDecimal(lat)
 	lo, err2 := oracleDecimal(lon)
 	if err1 != nil || err2 != nil {
-		return []string{"invalid coordinates " + lat + " " + lon}, false
+		return []string{"invalid coordinates " + lat + " " + lon}, ""
 	}
-	return []string{entryKey(coordinatesKey{exactDecimal(la), exactDecimal(lo)})}, false
+	entry := entryKey(coordinatesKey{exactDecimal(la), exactDecimal(lo)})
+	if !oracleWGS84Range(la, lo) {
+		return []string{entry}, oracleReasonOutOfRange
+	}
+	return []string{entry}, ""
 }
 
 // checkCompositeOrSpecial compara el Index de un composite o de un special con
@@ -518,9 +544,9 @@ func (run oracleRun) checkCompositeOrSpecial(in gen.Instance, lv leaves, doc *fh
 				}
 				continue
 			}
-			entries, warned := expectedCoordinates(lv, o.Location())
-			if warned {
-				reasons = append(reasons, "position without latitude or longitude")
+			entries, reason := expectedCoordinates(lv, o.Location())
+			if reason != "" {
+				reasons = append(reasons, reason)
 			}
 			want = append(want, entries...)
 		}

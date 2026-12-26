@@ -154,7 +154,8 @@ func (x *Extractor) Extract(resourceType string, resource []byte, loc *time.Loca
 
 // extractContained indexa cada recurso contenido con los parámetros de su
 // tipo, por su id local (plan 011, D5b). Un contenido sin id no se puede
-// referir y no se guarda; con un id repetido (inválido) queda el primero. Un
+// referir, pero sí buscar (plan 011b, D8): se guarda por su posición en
+// Result.ContainedAt; con un id repetido (inválido) queda el primero. Un
 // contenedor sin contenidos es la mayoría de los recursos: se evita leer su
 // JSON de nuevo.
 //
@@ -163,6 +164,7 @@ func (x *Extractor) Extract(resourceType string, resource []byte, loc *time.Loca
 // sus hermanos, así que el resolvedor de esa evaluación los conoce (D5b).
 func (x *Extractor) extractContained(resource []byte, resourceType string, loc *time.Location, res *Result) {
 	res.ContainedIndexed = true
+	res.ContainedByPosition = true
 	// Un tipo sin el elemento (el modelo no lo conoce) no tiene contenidos: se
 	// sale sin leer el recurso, que puede pesar decenas de MB.
 	if x.model.TypeOf(containedPath(resourceType)) == "" {
@@ -179,24 +181,29 @@ func (x *Extractor) extractContained(resource []byte, resourceType string, loc *
 	type item struct {
 		raw     []byte
 		id, typ string
+		pos     int
 	}
 	var found []item
 	containedTypes := map[string]string{}
-	for _, v := range top.GetCollection(containedElement) {
+	for pos, v := range top.GetCollection(containedElement) {
 		obj, ok := v.(*types.ObjectValue)
 		if !ok {
 			continue
 		}
 		id, hasID := obj.ReadString(idElement)
 		typ, hasType := obj.ReadString(resourceTypeKey)
-		if !hasID || !hasType {
+		if !hasType {
+			continue
+		}
+		if !hasID {
+			found = append(found, item{obj.Data(), "", typ, pos})
 			continue
 		}
 		if _, dup := containedTypes[id]; dup {
 			continue
 		}
 		containedTypes[id] = typ
-		found = append(found, item{obj.Data(), id, typ})
+		found = append(found, item{obj.Data(), id, typ, pos})
 	}
 	if len(found) == 0 {
 		return
@@ -214,10 +221,18 @@ func (x *Extractor) extractContained(resource []byte, resourceType string, loc *
 		for _, sp := range x.defs.SearchParameters(it.typ) {
 			x.extractParam(doc, sp, loc, &sub, opts)
 		}
+		cr := ContainedResource{Type: it.typ, Index: sub.Index, Warnings: sub.Warnings}
+		if it.id == "" {
+			if res.ContainedAt == nil {
+				res.ContainedAt = map[int]ContainedResource{}
+			}
+			res.ContainedAt[it.pos] = cr
+			continue
+		}
 		if res.Contained == nil {
 			res.Contained = map[string]ContainedResource{}
 		}
-		res.Contained[it.id] = ContainedResource{Type: it.typ, Index: sub.Index, Warnings: sub.Warnings}
+		res.Contained[it.id] = cr
 	}
 }
 

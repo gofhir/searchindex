@@ -9,6 +9,7 @@ import (
 	"math/rand"
 	"regexp"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"sort"
 	"strconv"
@@ -39,6 +40,11 @@ import (
 //   - cadena por un contenido (`containedChains`): el destino de una arista se
 //     reescribe como recurso contenido del origen (`#c1`), con un servidor vacío,
 //     y el esperado sale del JSON resultante (hallazgo 11);
+//   - búsqueda de contenidos (`containedSearch`, plan 011b D8): cada recurso se
+//     arma como contenido de otro (con id y sin id) junto a uno de otro tipo, y
+//     `MatchContained` con `_contained=true` y `both` devuelve ese contenido, con
+//     su contenedor y su lugar, si las consultas del JSON del contenido lo dan;
+//     con `false` nada;
 //   - compartimento: la pertenencia directa por los param de la fila, y los
 //     pacientes enlazados en R4 y R4B (R4 §5.6.2; un solo nivel).
 //
@@ -54,11 +60,18 @@ type cEdge struct {
 	id    string
 }
 
+type cCanon struct{ param, url, version string }
+
 type cNode struct {
 	in       oracleInput
 	typ, id  string
 	edges    []cEdge // locales, relativas y sin versión
 	versions []cEdge // locales con versión (el compartimento las admite)
+	// canons son las referencias canónicas (plan 011b: las sigue _include, no las
+	// cadenas): el parámetro, la URL y la versión, sin el fragmento.
+	canons []cCanon
+	// url y version son los de un recurso canónico, del JSON (plan 011b).
+	url, version string
 	// tainted: por parámetro, hay una referencia que el oráculo de cadenas no
 	// juzga (absoluta, contenida, con versión...).
 	tainted map[string]string
@@ -90,11 +103,15 @@ func (w *chainWorld) load(t *testing.T, srcs []oracleInput) {
 	t.Helper()
 	w.nodes, w.dups, w.byType, w.into = map[string]*cNode{}, map[string]bool{}, map[string][]string{}, map[string][]cEdgeFrom{}
 	for _, in := range srcs {
-		var head struct{ ID string }
-		if json.Unmarshal(in.raw, &head) != nil || head.ID == "" {
+		var head struct{ ID, URL, Version string }
+		var top map[string]json.RawMessage
+		if json.Unmarshal(in.raw, &top) != nil || json.Unmarshal(top["id"], &head.ID) != nil || head.ID == "" {
 			continue
 		}
-		n := &cNode{in: in, typ: in.rt, id: head.ID, tainted: map[string]string{}}
+		// url y version solo si son texto: un elemento con otro tipo no es del recurso canónico.
+		_ = json.Unmarshal(top["url"], &head.URL)
+		_ = json.Unmarshal(top["version"], &head.Version)
+		n := &cNode{in: in, typ: in.rt, id: head.ID, url: head.URL, version: head.Version, tainted: map[string]string{}}
 		if _, ok := w.nodes[n.key()]; ok || w.dups[n.key()] {
 			w.dups[n.key()] = true
 			delete(w.nodes, n.key())
@@ -133,6 +150,9 @@ func (w *chainWorld) load(t *testing.T, srcs []oracleInput) {
 				case r.Kind == searchindex.KindRelative && r.ID != "":
 					n.versions = append(n.versions, cEdge{sp.Code, r.Type, r.ID})
 					n.tainted[sp.Code] = "versioned"
+				case r.Kind == searchindex.KindCanonical:
+					u, ver, _ := r.CanonicalParts()
+					n.canons = append(n.canons, cCanon{sp.Code, u, ver})
 				case r.Kind == searchindex.KindAbsolute:
 					n.tainted[sp.Code] = "absolute"
 				case r.Kind == searchindex.KindContained:
@@ -935,6 +955,211 @@ func (w *chainWorld) leavesOf(typ string, container *cNode) func() leaves {
 	return func() leaves { return leaves{} }
 }
 
+// containedSearchCases es el tope de recursos buscados como contenidos, por versión.
+const containedSearchCases = 600
+
+// containerOf arma el JSON del contenedor o con los hijos dados en `contained`,
+// en ese orden. Ni o ni los hijos pueden traer su propio `contained` (dom-2).
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func containerOf(o *cNode, children ...json.RawMessage) ([]byte, bool) {
+	var om map[string]json.RawMessage
+	if hasContainedKey(o.in.raw) || json.Unmarshal(o.in.raw, &om) != nil {
+		return nil, false
+	}
+	items := make([]string, len(children))
+	for i, c := range children {
+		items[i] = string(c)
+	}
+	om["contained"] = json.RawMessage("[" + strings.Join(items, ",") + "]")
+	b, err := json.Marshal(om)
+	return b, err == nil
+}
+
+// childOf es el JSON de tg como recurso contenido, con el id dado o sin id.
+func childOf(tg *cNode, id string) (json.RawMessage, bool) {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(tg.in.raw, &m) != nil {
+		return nil, false
+	}
+	if id == "" {
+		delete(m, "id")
+	} else {
+		m["id"] = json.RawMessage(strconv.Quote(id))
+	}
+	b, err := json.Marshal(m)
+	return b, err == nil
+}
+
+// containedSearch (plan 011b, D8): cada recurso tg se arma de nuevo como un
+// contenido de otro recurso, con id (`#c1`) y sin id (por posición), junto a
+// un contenido de otro tipo; `MatchContained` con `_contained=true` y `both`
+// tiene que devolver exactamente ese contenido cuando el oráculo de la fuente
+// da sí a una consulta de tg, y ninguno cuando da no. Con `false` no se busca.
+// El esperado sale del JSON del contenido con los oráculos de fuente, no de
+// Extract. Un segundo contenedor con el mismo `#c1` es otro resultado.
+func (c *chainChecker) containedSearch(t *testing.T) {
+	w := c.w
+	// La población ya está en memoria: con el GC por defecto el pico del proceso
+	// crece cientos de MB por los contenedores que se extraen y se sueltan.
+	defer debug.SetGCPercent(debug.SetGCPercent(25))
+	count := 0
+	pick := func(tg *cNode, salt string, n int) []*cNode {
+		var out []*cNode
+		start := int(crc32.ChecksumIEEE([]byte(tg.key() + salt)))
+		for i := 0; i < len(w.order) && len(out) < n; i++ {
+			k := w.order[(start+i*7919)%len(w.order)]
+			o := w.nodes[k]
+			if o == nil || o.typ == tg.typ || w.dups[k] || w.v.model.TypeOf(o.typ+".contained") == "" || hasContainedKey(o.in.raw) || slices.ContainsFunc(out, func(x *cNode) bool { return x.typ == o.typ }) {
+				continue
+			}
+			out = append(out, o)
+		}
+		return out
+	}
+	for _, key := range w.order {
+		if count >= containedSearchCases {
+			break
+		}
+		tg := w.nodes[key]
+		if tg == nil || w.dups[key] || hasContainedKey(tg.in.raw) {
+			continue
+		}
+		cs := pick(tg, "o", 3)
+		if len(cs) < 3 {
+			continue
+		}
+		o, o2, decoy := cs[0], cs[1], cs[2]
+		dj, ok := childOf(decoy, "d1")
+		if !ok {
+			continue
+		}
+		count++
+		if count%50 == 0 {
+			runtime.GC() // los contenedores extraídos no se reusan
+		}
+		idJSON, ok := childOf(tg, "c1")
+		if !ok {
+			continue
+		}
+		idChild := &cNode{in: oracleInput{name: tg.in.name + "#c1", rt: tg.typ, raw: idJSON, leaves: tg.in.leaves}, typ: tg.typ, id: tg.id + "~cm", tainted: map[string]string{}}
+		for _, variant := range []struct{ id, label string }{{"c1", "by id"}, {"", "by position"}} {
+			cj, ok := childOf(tg, variant.id)
+			if !ok {
+				continue
+			}
+			child := idChild
+			children := []json.RawMessage{dj, cj}
+			position := 1
+			// Con id: antes del destino; sin id, el destino va primero en el segundo contenedor.
+			build := func(o *cNode, first bool) (searchindex.Result, bool) {
+				cc := children
+				if first {
+					cc = []json.RawMessage{cj, dj}
+				}
+				raw, ok := containerOf(o, cc...)
+				if !ok {
+					return searchindex.Result{}, false
+				}
+				r, err := w.x.Extract(o.typ, raw, nil)
+				if err != nil {
+					t.Fatalf("%s: %v", o.key(), err)
+				}
+				return r, true
+			}
+			r1, ok1 := build(o, false)
+			var r2 searchindex.Result
+			ok2 := true
+			if variant.id != "" { // el segundo contenedor, con el mismo `#c1`, solo con id
+				r2, ok2 = build(o2, true)
+			}
+			if !ok1 || !ok2 {
+				c.cov.skips["contained search: the container cannot be rebuilt"]++
+				continue
+			}
+			want := func(o *cNode, pos int) query.ContainedRef {
+				ref := query.ContainedRef{ContainerType: o.typ, ContainerID: o.id}
+				if variant.id != "" {
+					ref.ID = variant.id
+				} else {
+					ref.Position = pos
+				}
+				return ref
+			}
+			bucket := "contained search " + variant.label + " " + tg.typ
+			// Las consultas de un contenido se generan una vez por recurso (con su id):
+			// el contenido sin id las comparte, salvo las de `_id`, que dependen de él.
+			picked := w.pickQueries(idChild, 5, tg.key()+variant.label)
+			picked = slices.DeleteFunc(picked, func(gq genQuery) bool {
+				return variant.id == "" && strings.HasPrefix(gq.params[0].Key, "_id")
+			})
+			if len(picked) > 4 {
+				picked = picked[:4]
+			}
+			for _, gq := range picked {
+				params := append(slices.Clone(gq.params), query.Param{Key: "_contained", Value: "true"})
+				base, err := query.Parse(w.defs, w.x.Unsupported(), tg.typ, params, query.Location(time.UTC), query.Now(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)))
+				if err != nil {
+					c.cov.skipped[bucket]++
+					c.cov.skips["contained search: "+errClass(err)]++
+					continue
+				}
+				for _, mode := range []string{"true", "both", "false"} {
+					q := base
+					q.Contained = query.ContainedMode(mode)
+					expected := func(o *cNode, pos int) []query.ContainedRef {
+						if gq.exp != triYes || mode == "false" {
+							return nil
+						}
+						return []query.ContainedRef{want(o, pos)}
+					}
+					for i, cc := range []struct {
+						o   *cNode
+						r   searchindex.Result
+						pos int
+					}{{o, r1, position}, {o2, r2, 0}}[:1+boolInt(variant.id != "")] {
+						got, err := query.MatchContained(cc.r, q, query.Identity(cc.o.typ, cc.o.id), query.WithResources(query.NewMemoryResources()))
+						if errors.Is(err, query.ErrIndeterminate) {
+							c.cov.unknown[bucket]++
+							continue
+						}
+						if err != nil {
+							c.fail("contained search %s %v: %v", child.key(), params, err)
+							continue
+						}
+						exp := expected(cc.o, cc.pos)
+						var refs []query.ContainedRef
+						for _, m := range got {
+							refs = append(refs, m.ContainedRef)
+							if m.Type != tg.typ {
+								c.fail("contained search %s: a %s was returned for a %s query", child.key(), m.Type, tg.typ)
+							}
+						}
+						if !slices.Equal(refs, exp) {
+							c.fail("contained search %s %v (container %d): got %v, the oracle says %v", child.key(), params, i, refs, exp)
+							continue
+						}
+						if mode == "true" && i == 0 {
+							if gq.exp == triYes {
+								c.cov.yes[bucket]++
+							} else {
+								c.cov.no[bucket]++
+							}
+						}
+					}
+				}
+			}
+		}
+		// Las consultas del contenido no se guardan: son muchas y no se reusan.
+		delete(w.genned, idChild.key())
+	}
+}
+
 // containedChains (plan 011a, criterio 2, «contenidos incluidos»): cada origen
 // de un destino presente por un parámetro se arma de nuevo con ese destino como
 // recurso contenido, y la cadena por ese parámetro tiene que seguir el `#id` y
@@ -1080,7 +1305,7 @@ func TestChainOracle(t *testing.T) {
 				}
 			}
 			t.Logf("%s: %d resources (%d repeated ids dropped), %d local edges from %d resources, read in %s", v.name, len(w.nodes), len(w.dups), edges, withEdges, time.Since(start).Round(time.Millisecond))
-			for _, kind := range []string{"chains", "has", "contained", "compartments"} {
+			for _, kind := range []string{"chains", "has", "contained", "contained search", "compartments"} {
 				cov := newChainCoverage()
 				c := &chainChecker{t: t, w: w, cov: cov}
 				start := time.Now()
@@ -1091,6 +1316,8 @@ func TestChainOracle(t *testing.T) {
 					c.has(t)
 				case "contained":
 					c.containedChains(t)
+				case "contained search":
+					c.containedSearch(t)
 				case "compartments":
 					c.compartments(t)
 					c.chainedCompartments(t)
@@ -1111,11 +1338,12 @@ func TestChainOracle(t *testing.T) {
 // Medido el 20-12-2026 (R4 / R4B / R5): cadenas 5052/5119/5707 y 5594/5673/6333;
 // _has 1070/1080/1288 y 748/756/920; compartimentos (con los 400 sintéticos encadenados) 475/478/561 y 2329/2328/3345.
 // Medido el 21-12-2026, `contained` (cadenas por un destino contenido, §6.8 y §6.11, con señuelos y sin destinos que ya tienen `contained`) 3448/3448, 3498/3501 y 3946/3950.
+// Medido el 24-12-2026, `contained search` (`MatchContained`, plan 011b D8; 600 recursos por versión, con y sin id): 2191/2587, 2189/2598 y 2184/2611.
 // Los pisos son cerca del 80 % de lo medido.
 var chainFloors = map[string]map[string][2]int{
-	"R4":  {"chains": {4000, 4400}, "has": {850, 600}, "contained": {2800, 2800}, "compartments": {380, 1800}},
-	"R4B": {"chains": {4000, 4500}, "has": {850, 600}, "contained": {2850, 2850}, "compartments": {380, 1800}},
-	"R5":  {"chains": {4500, 5000}, "has": {1000, 700}, "contained": {3250, 3250}, "compartments": {450, 2600}},
+	"R4":  {"chains": {4000, 4400}, "has": {850, 600}, "contained": {2800, 2800}, "contained search": {1750, 2050}, "compartments": {380, 1800}},
+	"R4B": {"chains": {4000, 4500}, "has": {850, 600}, "contained": {2850, 2850}, "contained search": {1750, 2050}, "compartments": {380, 1800}},
+	"R5":  {"chains": {4500, 5000}, "has": {1000, 700}, "contained": {3250, 3250}, "contained search": {1750, 2050}, "compartments": {450, 2600}},
 }
 
 func reportChainCoverage(t *testing.T, version, kind string, c *chainCoverage, d time.Duration) {

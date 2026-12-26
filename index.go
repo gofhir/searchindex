@@ -1,6 +1,7 @@
 package searchindex
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -22,6 +23,17 @@ type Result struct {
 	// prueba que el recurso no tenga contenidos y una referencia `#id` es
 	// indeterminada, no falsa.
 	ContainedIndexed bool
+	// ContainedAt son los contenidos sin id, por su posición (desde 0) en el
+	// arreglo `contained` del recurso (plan 011b, D8): el ejemplo oficial trae un
+	// recurso contenido sin id que referencia `#`, y también es buscable
+	// (_contained). Es un espacio de claves aparte de Contained: ningún `#x` lo
+	// resuelve, porque un contenido sin id no se puede referir.
+	ContainedAt map[int]ContainedResource
+	// ContainedByPosition dice que Extract también indexó los contenidos sin id
+	// (ContainedAt). Un Result de la 011a no lo tiene: sin él, la ausencia de un
+	// contenido en ContainedAt no prueba que no exista, y MatchContained es
+	// indeterminado (ErrIndeterminate), no un falso negativo, hasta reextraer.
+	ContainedByPosition bool
 }
 
 // ContainedResource es un recurso contenido, indexado como cualquier otro
@@ -212,6 +224,18 @@ func (p Precision) String() string {
 // MarshalText escribe el nombre de la precisión, para el dorado.
 func (p Precision) MarshalText() ([]byte, error) { return []byte(p.String()), nil }
 
+// UnmarshalText lee el nombre que escribe MarshalText: sin ella, un Result con
+// fechas serializado a JSON no se podía leer de vuelta.
+func (p *Precision) UnmarshalText(b []byte) error {
+	for i, n := range precisionNames {
+		if string(b) == n {
+			*p = Precision(i)
+			return nil
+		}
+	}
+	return fmt.Errorf("searchindex: invalid granularity name %q", b)
+}
+
 // ReferenceKind es la clase de una referencia (Reference.Kind).
 type ReferenceKind string
 
@@ -230,11 +254,16 @@ const (
 // Reference es un valor de un SearchParameter reference (R4 search.html
 // §3.1.1.4.12).
 type Reference struct {
-	Kind             ReferenceKind
-	Type             string
-	ID               string
-	Version          string // Patient/1/_history/2 → 2; canonical|2.0 → 2.0
-	URL              string // el texto original (sin |versión en un canonical)
+	Kind    ReferenceKind
+	Type    string
+	ID      string
+	Version string // Patient/1/_history/2 → 2; canonical|2.0 → 2.0
+	URL     string // el texto original (sin |versión ni #fragmento en un canonical)
+	// Fragment es el fragmento de un canonical, sin el «#»: `url|1.0#vs1` es
+	// URL url, Version 1.0 y Fragment vs1 (references.html, «Canonical
+	// Reference and Fragments»; plan 011b, D6). Antes de la 011b el fragmento
+	// quedaba dentro de URL o de Version: CanonicalParts lee las dos formas.
+	Fragment         string `json:",omitempty"`
 	IdentifierSystem string // Reference.identifier, para :identifier
 	IdentifierValue  string
 	// Display es Reference.display, que :text de R5 busca (§3.2.1.5.5.13;

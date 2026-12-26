@@ -157,7 +157,8 @@ func TestSpecHasValidation(t *testing.T) {
 			{"missing parts", "_has:Observation:patient", query.ErrInvalidValue},
 			{"missing everything", "_has", query.ErrInvalidValue},
 			{"an empty part", "_has::patient:code", query.ErrInvalidValue},
-			{"a control parameter inside", "_has:Observation:patient:_sort", query.ErrNotInThisIncrement},
+			{"a control parameter inside", "_has:Observation:patient:_sort", query.ErrInvalidValue},
+			{"an include inside", "_has:Observation:patient:_include", query.ErrInvalidValue},
 			{"a bad value inside (an unknown prefix)", "_has:Observation:patient:date", query.ErrInvalidPrefix},
 		} {
 			q, err := parse(t, defs, "Patient", c.key, "zz")

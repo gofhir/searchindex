@@ -13,12 +13,17 @@ import (
 type MatchOption func(*matchConfig)
 
 type matchConfig struct {
-	ctx       context.Context
-	term      Terminology
-	canon     searchindex.QuantityCanonicalizer
-	ident     *identity
-	resources Resources
-	notes     func(Note)
+	ctx   context.Context
+	term  Terminology
+	canon searchindex.QuantityCanonicalizer
+	ident *identity
+	// identVersion es la versión del contenedor (IdentityVersion).
+	identVersion string
+	resources    Resources
+	notes        func(Note)
+	// incIter e incRes son los topes de WithIncludeLimit.
+	incIter, incRes int
+	hasIncLimit     bool
 }
 
 // WithTerminology entrega la terminología que :in, :not-in, :above y :below
@@ -50,6 +55,9 @@ type matcher struct {
 	container *container
 	// current: solo versiones actuales, la regla de los compartimentos (D7).
 	current bool
+	// hcache guarda el recorrido de una jerarquía por valor, dentro de un Match
+	// (plan 011b, D7).
+	hcache map[hierarchyKey]*hierarchySet
 }
 
 // Match dice si un recurso, ya extraído, casa con la consulta (plan 010, D8):
@@ -86,36 +94,14 @@ func Match(res searchindex.Result, q Query, opts ...MatchOption) (bool, error) {
 		m.self = id
 	}
 	m.container = &container{typ: q.ResourceType, res: res, self: m.self}
+	if q.Contained == ContainedTrue {
+		// «true: search and return only contained resources» (R4 §3.1.1.5.5,
+		// R5 §3.2.1.7.8.4): un recurso que no es contenido no se devuelve.
+		return false, nil
+	}
 	// La validez de la consulta no depende del orden de los filtros ni del
 	// cortocircuito del AND: se juzgan todos antes de evaluar ninguno.
-	for _, f := range q.Filters {
-		if err := m.validate(f); err != nil {
-			return false, err
-		}
-	}
-	var errs []error
-	for _, f := range q.Filters {
-		ok, err := m.filter(f)
-		switch {
-		case err != nil:
-			errs = append(errs, err)
-		case !ok:
-			return false, nil
-		}
-	}
-	if q.Compartment != nil {
-		ok, err := m.compartment(q.Compartment)
-		switch {
-		case err != nil:
-			errs = append(errs, err)
-		case !ok:
-			return false, nil
-		}
-	}
-	if len(errs) > 0 {
-		return false, errors.Join(errs...)
-	}
-	return true, nil
+	return m.judge(q)
 }
 
 // complete da ErrIndeterminate si el parámetro tiene una advertencia que no
@@ -154,6 +140,8 @@ func (m *matcher) present(f Filter) bool {
 		return len(ix.Quantities[f.Code]) > 0
 	case tComposite:
 		return len(ix.Composites[f.Code]) > 0
+	case tSpecial:
+		return len(ix.Coordinates[f.Code]) > 0
 	}
 	return false
 }
@@ -225,11 +213,22 @@ func (m *matcher) filter(f Filter) (bool, error) {
 	if err := m.complete(f.Code); err != nil {
 		return false, err
 	}
+	if f.VersionParam != nil {
+		if err := m.complete(f.VersionParam.Code); err != nil {
+			return false, err
+		}
+	}
 	if f.Missing != nil {
 		return m.present(f) != *f.Missing, nil
 	}
 	if terminologyModifier(f) && m.cfg.term == nil {
 		return false, fmt.Errorf("%w: %s", ErrNoTerminology, f.Key)
+	}
+	var near []searchindex.Coordinates
+	if f.Param.Type == tSpecial {
+		// Una posición fuera de rango no casa y da un Note, con el índice
+		// escrito antes o después de que Extract la advirtiera (D5).
+		near = m.nearEntries(f)
 	}
 	negated := f.Param.Type == tToken && (f.Modifier == modNot || f.Modifier == modNotIn)
 	// Cada valor se evalúa en positivo; :not y :not-in lo niegan según la
@@ -237,7 +236,13 @@ func (m *matcher) filter(f Filter) (bool, error) {
 	var anyTrue, anyFalse bool
 	var errs []error
 	for _, v := range f.Values {
-		ok, err := m.value(f, v)
+		var ok bool
+		var err error
+		if f.Param.Type == tSpecial {
+			ok = nearAny(near, v)
+		} else {
+			ok, err = m.value(f, v)
+		}
 		switch {
 		case err != nil:
 			errs = append(errs, err)
@@ -284,13 +289,22 @@ func (m *matcher) value(f Filter, v Value) (bool, error) {
 	case tString:
 		return m.anyEntry(len(ix.Strings[f.Code]), func(i int) (bool, error) { return str(f.Modifier, ix.Strings[f.Code][i], v), nil })
 	case tURI:
-		return m.anyEntry(len(ix.URIs[f.Code]), func(i int) (bool, error) { return m.uri(f.Modifier, ix.URIs[f.Code][i], v), nil })
+		return m.anyEntry(len(ix.URIs[f.Code]), func(i int) (bool, error) {
+			if !m.uri(f.Modifier, ix.URIs[f.Code][i], v) {
+				return false, nil
+			}
+			// url=X|v es url=X AND el parámetro de la versión (D6).
+			return v.CanonicalVersion == nil || m.hasVersion(f, *v.CanonicalVersion), nil
+		})
 	case tReference:
 		typeMod := ""
 		if f.TypeModifier {
 			typeMod = f.Modifier
 		}
 		return m.anyEntry(len(ix.References[f.Code]), func(i int) (bool, error) {
+			if len(f.Hierarchy) > 0 && (f.Modifier == modAbove || f.Modifier == modBelow) {
+				return m.hierarchical(f, ix.References[f.Code][i], v)
+			}
 			return m.reference(f.Modifier, typeMod, ix.References[f.Code][i], v), nil
 		})
 	case tDate:
@@ -584,10 +598,33 @@ func (m *matcher) reference(mod, typeMod string, e searchindex.Reference, v Valu
 		return false
 	}
 	q := v.Reference.Reference
+	qu, qv, qf := q.URL, "", ""
+	switch {
+	case q.Kind == searchindex.KindCanonical:
+		qu, qv, qf = q.CanonicalParts()
+	case q.Kind == searchindex.KindURN:
+		// Una URN es un URI, y un canonical puede llevar `#fragmento` (datatypes,
+		// canonical): `urn:oid:1.2.3#q` se separa como Extract guarda un
+		// canonical. Contra una entrada que no es canonical sigue la forma
+		// literal de la URN (e.URL con el fragmento), abajo.
+		qu, qv, qf = q.CanonicalParts()
+	case q.Kind == searchindex.KindContained && q.ID != "":
+		// `#x` es también un canonical que es solo un fragmento (references.html,
+		// «Canonical Reference and Fragments»): casa con la entrada `#x`.
+		qu, qf = "", q.ID
+	}
 	if mod == modBelow {
 		// R4 §3.1.1.4.13 y R5 §3.2.1.6.2: un canonical sin versión casa con
-		// todas las versiones de esa URL.
-		return (e.Kind == searchindex.KindCanonical || e.Kind == searchindex.KindAbsolute) && e.URL == q.URL
+		// todas las versiones de esa URL; con una versión, con las que ella
+		// cubre (`|1` casa con 1.0 y 1.1), en las tres versiones de FHIR.
+		switch e.Kind {
+		case searchindex.KindCanonical:
+			eu, ev, ef := e.CanonicalParts()
+			return eu == qu && ef == qf && (qv == "" || searchindex.CanonicalVersionCovers(qv, ev))
+		case searchindex.KindAbsolute:
+			return e.URL == qu && qv == "" && qf == ""
+		}
+		return false
 	}
 	// Una referencia de consulta relativa, o un id solo, es de este servidor
 	// por definición; una absoluta lo es si su base es una de Base.
@@ -607,11 +644,8 @@ func (m *matcher) reference(mod, typeMod string, e searchindex.Reference, v Valu
 		// De un canonical solo `|` da versión (R4 §3.1.1.4.13, R5 §3.2.1.6.2):
 		// un `_history/N` que ParseReference leyó en la consulta es parte de la
 		// URL, como Extract la guarda.
-		version := ""
-		if q.Kind == searchindex.KindCanonical {
-			version = q.Version
-		}
-		return e.URL == q.URL && e.Version == version
+		eu, ev, ef := e.CanonicalParts()
+		return eu == qu && ef == qf && m.sameVersion(qv, ev)
 	case searchindex.KindAbsolute, searchindex.KindURN:
 		return e.URL == q.URL && e.Version == q.Version
 	}
@@ -637,4 +671,42 @@ func (m *matcher) sameResource(q locator, qRelative bool, e locator, typeMod str
 	// La pertenencia a un compartimento compara tipo e id: la versión de la
 	// referencia no importa (plan 011a, D7; ADR-012).
 	return m.current || (m.rules.unversionedMatchesVersioned && qRelative)
+}
+
+// sameVersion compara la versión de un canonical de la consulta con la del
+// índice: exacta, o con la regla de la versión parcial donde la
+// especificación la define (matchRules.partialCanonicalVersion, plan 011b, D6).
+// Una consulta sin versión solo casa con una entrada sin ella.
+func (m *matcher) sameVersion(q, e string) bool {
+	if m.rules.partialCanonicalVersion {
+		return searchindex.CanonicalVersionCovers(q, e)
+	}
+	return q == e
+}
+
+// hasVersion dice si el recurso tiene una versión de negocio que casa con la
+// de `url=X|v`: alguna entrada del parámetro de la versión (D6).
+func (m *matcher) hasVersion(f Filter, q string) bool {
+	if f.VersionParam == nil {
+		return false
+	}
+	for _, t := range m.res.Index.Tokens[f.VersionParam.Code] {
+		if m.sameVersion(q, t.Code) {
+			return true
+		}
+	}
+	return false
+}
+
+// nearAny: alguna posición válida del recurso casa con el valor de near.
+func nearAny(entries []searchindex.Coordinates, v Value) bool {
+	if v.Near == nil {
+		return false
+	}
+	for _, c := range entries {
+		if nearMatches(c, v.Near) {
+			return true
+		}
+	}
+	return false
 }

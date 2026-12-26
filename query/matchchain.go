@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/gofhir/searchindex"
 )
@@ -86,7 +85,7 @@ func (m *matcher) follow(key string, e searchindex.Reference, wanted func(typ st
 	if e.Kind == searchindex.KindContained {
 		return m.followContained(e)
 	}
-	if frag, ok := strings.CutPrefix(e.URL, "#"); ok && e.Kind == searchindex.KindCanonical {
+	if frag, ok := canonicalContained(e); ok {
 		// «Canonical references may include a fragment when the reference is to
 		// a contained resource» (references.html, R4 y R5): Extract la guarda
 		// como canonical, y se sigue como un contenido. Un canonical por URL
@@ -240,7 +239,24 @@ func (m *matcher) hasInContainer(f Filter) (bool, error) {
 		ce := c.res.Contained[id]
 		cands = append(cands, candidate{searchindex.Result{Index: ce.Index, Warnings: ce.Warnings}, &identity{typ: ce.Type, id: id, contained: true}})
 	}
+	// Los contenidos sin id también pueden referirse al juzgado (D8).
+	var positions []int
+	for pos, ce := range c.res.ContainedAt {
+		if ce.Type == h.ResourceType {
+			positions = append(positions, pos)
+		}
+	}
+	slices.Sort(positions)
+	for _, pos := range positions {
+		ce := c.res.ContainedAt[pos]
+		cands = append(cands, candidate{searchindex.Result{Index: ce.Index, Warnings: ce.Warnings}, &identity{typ: ce.Type, contained: true}})
+	}
 	var errs []error
+	if !c.res.ContainedByPosition {
+		// Un contenido sin id, que un Result anterior no indexó, podría ser el
+		// referente: un true lo prueba, un false no (D8).
+		errs = append(errs, fmt.Errorf("%w: the Result was indexed without its contained resources by position", ErrIndeterminate))
+	}
 	for _, x := range cands {
 		sub := m.sub(x.res, x.self, c)
 		refersToSelf := false
@@ -248,8 +264,9 @@ func (m *matcher) hasInContainer(f Filter) (bool, error) {
 			// La misma arista que sigue la cadena directa (follow): un
 			// canonical con fragmento a un contenido también es una referencia
 			// (references.html, R4 y R5).
-			if e.Kind == searchindex.KindContained && e.ID == m.self.id ||
-				e.Kind == searchindex.KindCanonical && e.URL == "#"+m.self.id {
+			// Un contenido sin id no se puede referir: `#` es el contenedor.
+			if m.self.id != "" && (e.Kind == searchindex.KindContained && e.ID == m.self.id ||
+				canonicalContainedIs(e, m.self.id)) {
 				refersToSelf = true
 				break
 			}
@@ -321,7 +338,9 @@ func (m *matcher) compartment(c *Compartment) (bool, error) {
 // inCompartment es la pertenencia directa al compartimento de C/id: `{def}`
 // con la identidad C/id, o algún param que referencia a C/id.
 func (m *matcher) inCompartment(c *Compartment, id string) (bool, error) {
-	if c.Self && m.self.typ == c.Def.Code && m.self.id == id {
+	// Un contenido `#p` no es `Patient/p`: no tiene identidad en el servidor
+	// (plan 011b, D8).
+	if c.Self && !m.self.contained && m.self.typ == c.Def.Code && m.self.id == id {
 		return true, nil
 	}
 	var errs []error
@@ -364,4 +383,23 @@ func retarget(f Filter, ref string) (Filter, error) {
 	}
 	f.Values = []Value{{Reference: &rv}}
 	return f, nil
+}
+
+// canonicalContained: un canonical que es solo un fragmento (`#q`) apunta a un
+// contenido. El fragmento está en su campo desde la 011b y dentro de URL antes
+// (CanonicalParts).
+func canonicalContained(e searchindex.Reference) (id string, ok bool) {
+	if e.Kind != searchindex.KindCanonical {
+		return "", false
+	}
+	url, version, fragment := e.CanonicalParts()
+	if url != "" || version != "" || fragment == "" {
+		return "", false
+	}
+	return fragment, true
+}
+
+func canonicalContainedIs(e searchindex.Reference, id string) bool {
+	frag, ok := canonicalContained(e)
+	return ok && frag == id
 }

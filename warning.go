@@ -59,6 +59,7 @@ var reasonKinds = map[string]WarningKind{
 	reasonSampledNoOrigin:   WarningNoValue,
 	// special near (plan 004)
 	reasonPositionIncomplete: WarningIncomplete,
+	reasonPositionOutOfRange: WarningNoValue, // fuera de WGS84: no casa, no hay nada perdido (plan 011b, D5)
 }
 
 // kindOfReason clasifica un motivo. Los motivos con una parte variable (el

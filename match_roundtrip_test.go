@@ -103,6 +103,9 @@ func roundTripQueries(version string, ix searchindex.Index, sp searchindex.Searc
 				if r.Kind == searchindex.KindCanonical && r.Version != "" {
 					text += "|" + escQ(r.Version)
 				}
+				if r.Fragment != "" {
+					text += "#" + r.Fragment
+				}
 				qs = append(qs, rtQuery{"", "url", text})
 			case r.IdentifierValue != "":
 				text := escQ(r.IdentifierValue)

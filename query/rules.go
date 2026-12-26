@@ -18,8 +18,6 @@ const (
 	stateIn state = iota
 	// stateTerminology: Parse lo acepta y Match pide la interfaz Terminology (D9).
 	stateTerminology
-	// stateDeferred: necesita otros recursos; va al 011 (ErrNotInThisIncrement).
-	stateDeferred
 	// stateError: el resultado lo define la implementación o la especificación
 	// se contradice (ErrUnsupportedModifier).
 	stateError
@@ -112,9 +110,10 @@ func buildTable() []modifierRow {
 	add(familyR4, stateIn, "§3.1.1.4.10", false, one(tToken), modText, modNot, modOfType)
 	add(familyR4, stateTerminology, "§3.1.1.4.10", false, one(tToken), modIn, modNotIn, modAbove, modBelow)
 	add(familyR4, stateIn, "§3.1.1.4.12", false, one(tReference), modIdentifier)
-	add(familyR4, stateDeferred, "§3.1.1.4.14", false, one(tReference), modAbove)
-	// below sobre una referencia: un canonical sin versión es del 010 (§3.1.1.4.13);
-	// la jerarquía circular y la versión parcial, del 011. Lo decide el valor.
+	// :above y :below sobre una referencia: un canonical es la versión
+	// (§3.1.1.4.13, fase A de la 011b) y lo demás la jerarquía del tipo
+	// destino (§3.1.1.4.14, fase C1; ADR-013). Lo decide el valor.
+	add(familyR4, stateIn, "§3.1.1.4.14", false, one(tReference), modAbove)
 	add(familyR4, stateIn, "§3.1.1.4.13 y §3.1.1.4.14", false, one(tReference), modBelow)
 	add(familyR4, stateIn, "§3.1.1.4.9", false, one(tURI), modAbove, modBelow)
 
@@ -135,7 +134,7 @@ func buildTable() []modifierRow {
 	add(familyR5, stateError, "§3.2.1.5.5 contra §3.2.1.5.5.11", true, one(tReference), modNotIn)
 	add(familyR5, stateIn, "§3.2.1.5.5.6", false, one(tReference), modIdentifier)
 	add(familyR5, stateIn, "§3.2.1.5.5.13", true, one(tReference), modText)
-	add(familyR5, stateDeferred, "§3.2.1.5.6.1", false, one(tReference), modAbove)
+	add(familyR5, stateIn, "§3.2.1.5.6.1", false, one(tReference), modAbove)
 	add(familyR5, stateIn, "§3.2.1.6.2", false, one(tReference), modBelow)
 	add(familyR5, stateIn, "§3.2.1.5.5.1 y §3.2.1.5.5.2", false, one(tURI), modAbove, modBelow)
 	add(familyR5, stateIn, "§3.2.1.5.5.4", true, one(tURI), modContains)
@@ -153,15 +152,30 @@ func lookupModifier(f family, paramType, modifier string) (modifierRow, bool) {
 }
 
 // controlParameters son los parámetros de control de la búsqueda, que no son
-// filtros sobre un recurso y van al 011: los de resultado y paginación
-// (R4 search.html §3.1.2 y R5 su capítulo equivalente) y el formato. _has dejó
-// de serlo en la 011a: es un filtro (ADR-012).
+// filtros sobre un recurso: los de resultado y paginación (R4 search.html
+// §3.1.2 y R5 su capítulo equivalente) y el formato. _has dejó de serlo en la
+// 011a: es un filtro (ADR-012). Desde la fase A de la 011b, Parse entrega los
+// de presentación en Query.Control, _contained y _containedType en su campo,
+// _sort en Query.Sort y _include y _revinclude en Query.Includes (ADR-013).
 var controlParameters = map[string]bool{
 	"_count": true, "_sort": true, "_include": true, "_revinclude": true,
 	"_summary": true, "_elements": true, "_total": true, "_contained": true,
 	"_containedType": true, "_format": true, "_pretty": true,
 	// R5 search.html «Modifying Search Results».
 	"_graph": true, "_maxresults": true, "_score": true,
+}
+
+// Los nombres de los parámetros de control que cambian qué se busca
+// (_contained, _containedType; R4 §3.1.1.5.5, R5 §3.2.1.7.8.4), excepción a la
+// regla 5 con la ADR-013.
+const (
+	paramContained     = "_contained"
+	paramContainedType = "_containedType"
+)
+
+// cutKey separa código[:modificador] de la clave de un parámetro.
+func cutKey(key string) (code, mod string, hasMod bool) {
+	return strings.Cut(key, ":")
 }
 
 // Gramática de las cadenas y de _has (R4 §3.1.1.4.15 y §3.1.1.4.16, R5

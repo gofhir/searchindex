@@ -29,8 +29,8 @@ var wantRows = []string{
 	"R5 text token in", "R5 not token in", "R5 of-type token in", "R5 in token terminology", "R5 not-in token terminology", "R5 above token terminology", "R5 below token terminology",
 	"R5 code-text token in", "R5 text-advanced token error",
 	// reference
-	"R4 identifier reference in", "R4 above reference deferred", "R4 below reference in",
-	"R5 identifier reference in", "R5 above reference deferred", "R5 below reference in",
+	"R4 identifier reference in", "R4 above reference in", "R4 below reference in",
+	"R5 identifier reference in", "R5 above reference in", "R5 below reference in",
 	"R5 text reference in", "R5 code-text reference in", "R5 text-advanced reference error", "R5 not-in reference error",
 	// uri
 	"R4 above uri in", "R4 below uri in", "R5 above uri in", "R5 below uri in", "R5 contains uri in",
@@ -111,7 +111,9 @@ func TestModifierMatrix(t *testing.T) {
 			case r.ParamType == "reference" && r.Modifier == "below":
 				val = "http://example.org/Questionnaire/q"
 			case r.ParamType == "reference" && r.Modifier == "above":
-				val = "123"
+				// La jerarquía es del tipo destino (plan 011b, D7): Procedure.location
+				// apunta a un tipo con jerarquía en las tres versiones.
+				s, val = struct{ rt, code string }{"Procedure", "location"}, "123"
 			}
 			_, err := parse(t, defs, s.rt, s.code+":"+r.Modifier, val)
 			switch r.State {
@@ -120,11 +122,10 @@ func TestModifierMatrix(t *testing.T) {
 				if err != nil {
 					t.Errorf("%s %s %s: %v", r.Family, r.Modifier, r.ParamType, err)
 				}
-				matchRow(t, envFor(t, v, defs), r)
-			case "deferred":
-				if !errors.Is(err, query.ErrNotInThisIncrement) {
-					t.Errorf("%s %s %s: %v, want ErrNotInThisIncrement", r.Family, r.Modifier, r.ParamType, err)
+				if r.Modifier == "above" && r.ParamType == "reference" {
+					continue // la jerarquía la prueban TestSpecHierarchy*
 				}
+				matchRow(t, envFor(t, v, defs), r)
 			case "error":
 				if !errors.Is(err, query.ErrUnsupportedModifier) {
 					t.Errorf("%s %s %s: %v, want ErrUnsupportedModifier", r.Family, r.Modifier, r.ParamType, err)
@@ -155,9 +156,25 @@ func TestModifierMatrix(t *testing.T) {
 func TestControlParametersAreNotFilters(t *testing.T) {
 	eachVersion(t, func(t *testing.T, _ ver, defs searchindex.Definitions) {
 		for code := range query.ControlParameters {
-			_, err := parse(t, defs, "Patient", code, "x")
-			if !errors.Is(err, query.ErrNotInThisIncrement) {
-				t.Errorf("%s: %v", code, err)
+			val := "x"
+			switch code {
+			case "_contained":
+				val = "both"
+			case "_containedType":
+				val = "contained"
+			case "_sort":
+				val = "family"
+			}
+			q, err := parse(t, defs, "Patient", code, val)
+			if code == "_include" || code == "_revinclude" {
+				// Tienen su propio campo (plan 011b, D1): una directiva mal escrita es un error.
+				if !errors.Is(err, query.ErrInvalidValue) {
+					t.Errorf("%s=x: %v, want ErrInvalidValue", code, err)
+				}
+				continue
+			}
+			if err != nil || len(q.Filters) != 0 || len(q.Unknown) != 0 || controlCount(q) != 1 {
+				t.Errorf("%s: %v, %+v: a control parameter is neither a filter nor an error (011b, D8)", code, err, q)
 			}
 		}
 	})
@@ -171,8 +188,9 @@ func TestControlParametersR5Results(t *testing.T) {
 			return
 		}
 		for _, code := range []string{"_graph", "_maxresults", "_score"} {
-			if _, err := parse(t, defs, "Patient", code, "x"); !errors.Is(err, query.ErrNotInThisIncrement) {
-				t.Errorf("%s: %v", code, err)
+			q, err := parse(t, defs, "Patient", code, "x")
+			if err != nil || len(q.Control) != 1 || q.Control[0].Key != code {
+				t.Errorf("%s: %v, %+v", code, err, q.Control)
 			}
 		}
 	})

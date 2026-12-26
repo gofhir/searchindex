@@ -1,7 +1,6 @@
 package query_test
 
 import (
-	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -455,11 +454,7 @@ func TestSpecMatchCanonicalBelow(t *testing.T) {
 		} {
 			e.want(t, k.name, k.ok, "QuestionnaireResponse", k.res, k.key, k.value)
 		}
-		// Con una versión parcial, :below va al 011.
-		q, err := parse(t, defs, "QuestionnaireResponse", "questionnaire:below", url+"|1")
-		if !errors.Is(err, query.ErrNotInThisIncrement) || len(q.Filters) != 0 {
-			t.Errorf("below with a partial version: %v", err)
-		}
+		// :below con una versión (parcial o no) es de la 011b (canonical_version_spec_test.go).
 	})
 }
 

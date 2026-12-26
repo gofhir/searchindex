@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -49,7 +50,7 @@ func jsonLeaves(raw []byte) (leaves, error) {
 			}
 		case []any:
 			for i, c := range x {
-				walk(fmt.Sprintf("%s[%d]", loc, i), c)
+				walk(loc+"["+strconv.Itoa(i)+"]", c)
 			}
 		case string:
 			nodes = append(nodes, gen.Node{Location: loc, Value: x})

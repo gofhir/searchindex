@@ -320,6 +320,13 @@ func (x *Extractor) uri(v types.Value, add func(string)) outcome {
 
 // --- reference (R4 §3.1.1.4.12-13) ---------------------------------------
 
+// canonicalReference lee el valor de un elemento canonical.
+func canonicalReference(s string) Reference {
+	u, v, hasVersion := strings.Cut(s, "|")
+	url, version, fragment := splitCanonical(u, v, hasVersion)
+	return Reference{Kind: KindCanonical, URL: url, Version: version, Fragment: fragment}
+}
+
 // ref devuelve también una advertencia cuando el texto no es una referencia
 // literal válida (KindUnknown).
 func (x *Extractor) ref(v types.Value, add func(Reference)) (outcome, string) {
@@ -328,9 +335,9 @@ func (x *Extractor) ref(v types.Value, add func(Reference)) (outcome, string) {
 	case types.String:
 		switch {
 		case x.isA(t, typeCanonical):
-			// §3.1.1.4.13: |versión separado; el resto se conserva.
-			url, version, _ := strings.Cut(val.Value(), "|")
-			add(Reference{Kind: KindCanonical, URL: url, Version: version})
+			// §3.1.1.4.13: |versión separado; el fragmento también (plan 011b,
+			// D6); el resto se conserva.
+			add(canonicalReference(val.Value()))
 			return produced, ""
 		case x.isA(t, typeURI):
 			r := x.parse(val.Value())
@@ -912,6 +919,32 @@ const elementPosition = "Location.position"
 // versiones; sin alguna, no hay posición que buscar.
 const reasonPositionIncomplete = "position without latitude or longitude"
 
+// reasonPositionOutOfRange: la latitud o la longitud están fuera del rango del
+// datum WGS84. El índice conserva el valor tal como viene; Match no lo casa
+// (plan 011b, D5).
+const reasonPositionOutOfRange = "position out of range (latitude -90..90, longitude -180..180)"
+
+// Los límites de WGS84 de near (R4 §3.1.1.4.21, R5 §3.2.1.5.15: «using the
+// WGS84 datum»): la latitud va de -90 a 90 y la longitud de -180 a 180.
+var (
+	maxLatitude  = decimal.NewFromInt(90)
+	maxLongitude = decimal.NewFromInt(180)
+)
+
+// IsNearParameter dice si un SearchParameter es `near`: un special cuya
+// expresión es Location.position. Se reconoce por el elemento y no por el
+// código, como la regla de extracción (plan 004 §3, 13).
+func IsNearParameter(sp SearchParameter) bool {
+	return sp.Type == paramSpecial && strings.TrimSpace(sp.Expression) == elementPosition
+}
+
+// ValidCoordinates dice si la latitud y la longitud están en el rango de
+// WGS84. Es la única función de rango: la usan Extract (para advertir) y la
+// consulta de near (para no casar y avisar), plan 011b, D5.
+func ValidCoordinates(lat, lon decimal.Decimal) bool {
+	return lat.Abs().LessThanOrEqual(maxLatitude) && lon.Abs().LessThanOrEqual(maxLongitude)
+}
+
 // coordinates: latitude y longitude exactos, con la escala del texto. altitude
 // no entra: near no la usa. Sin chequeo de rango, que la especificación no
 // pone. contains y section-text (R5) no se indexan todavía (plan 004, D3): sus
@@ -928,6 +961,11 @@ func coordinates(v types.Value, add func(Coordinates), warn func(string)) outcom
 		return reported
 	}
 	add(Coordinates{Latitude: lat, Longitude: lon})
+	if !ValidCoordinates(lat, lon) {
+		// El valor queda en el índice tal como viene; la advertencia es una
+		// ausencia conocida (no-value): Match no lo casa (plan 011b, D5).
+		warn(reasonPositionOutOfRange)
+	}
 	return produced
 }
 

@@ -40,11 +40,6 @@ var (
 	// ErrUnsupportedParameter: el parámetro no tiene expression, el extractor
 	// lo dejó en Unsupported, o es de un tipo que el 010 no consulta (special).
 	ErrUnsupportedParameter = errors.New("query: parameter is not supported")
-	// ErrNotInThisIncrement: los parámetros de control de resultado
-	// (_include, _revinclude, _sort...) y lo que sigue necesitando otros
-	// recursos (:above, :below con versión parcial) van a la 011b (ADR-010).
-	// Las cadenas y _has ya son de la 011a (ADR-012).
-	ErrNotInThisIncrement = errors.New("query: not supported in this increment (plan 011b)")
 	// ErrInvalidCompartment: InCompartment no se puede aplicar: un param de la
 	// fila del tipo no resuelve, no puede apuntar al tipo del compartimento,
 	// o el id no es un id de FHIR (ADR-012, D7).
@@ -98,7 +93,50 @@ type Query struct {
 	// Compartment es la restricción de InCompartment (plan 011a, D7): un AND
 	// más con los Filters. Nil si no se pidió.
 	Compartment *Compartment
+	// Control son los parámetros de presentación o de página (_count,
+	// _summary, _elements, _total, _format, _pretty, _maxresults, _score,
+	// _graph), tal como llegaron: no cambian qué recursos casan y los
+	// interpreta el servidor (plan 011b, D8). Cada parámetro de la entrada
+	// termina en Filters, Unknown, Errors, Control, o es _sort, _contained o
+	// _containedType.
+	Control []Param
+	// Sort es _sort (R4 §3.1.1.5.1, R5 §3.2.1.7.1) en su orden de prioridad:
+	// las claves de los parámetros _sort en el orden de aparición (repetirlo concatena);
+	// una clave desconocida va a Unknown con la posición del parámetro (plan
+	// 011b, D3).
+	Sort []SortKey
+	// Includes son los _include y _revinclude en el orden de la entrada (plan
+	// 011b, D1): Include los evalúa sobre una página de coincidencias.
+	Includes []IncludeSpec
+	// Contained es _contained (R4 §3.1.1.5.5, R5 §3.2.1.7.8.4): false, true o
+	// both. Vacío es que no se pidió, y vale false. Cambia qué se busca:
+	// con true o both también se buscan los recursos contenidos.
+	Contained ContainedMode
+	// ContainedType es _containedType: devolver el contenedor o el contenido.
+	// No cambia qué casa; es del servidor. Vacío es que no se pidió, y vale
+	// container.
+	ContainedType ContainedKind
 }
+
+// ContainedMode es el valor de _contained.
+type ContainedMode string
+
+// Los valores de _contained (R4 §3.1.1.5.5: «false (default) … true … both»).
+const (
+	ContainedFalse ContainedMode = "false"
+	ContainedTrue  ContainedMode = "true"
+	ContainedBoth  ContainedMode = "both"
+)
+
+// ContainedKind es el valor de _containedType.
+type ContainedKind string
+
+// Los valores de _containedType (R4 §3.1.1.5.5: «container (default) …
+// contained»).
+const (
+	ContainedKindContainer ContainedKind = "container"
+	ContainedKindContained ContainedKind = "contained"
+)
 
 // Compartment es la pertenencia de un recurso al compartimento de C/id
 // (R4 §3.1.1.2, R5 §3.2.1.2.3): alguno de los param de la fila de su tipo
@@ -135,6 +173,15 @@ type Filter struct {
 	// excluyentes entre sí y con Values y Missing.
 	Chain *Chain
 	Has   *Has
+	// VersionParam es el parámetro con que se juzga la parte `|versión` de un
+	// `url=X|v` sobre un recurso canónico (el parámetro de la versión de
+	// negocio): `url=X|v` es `url=X` AND ese parámetro con la regla de versión
+	// (plan 011b, D6). Nil si ningún valor trae versión.
+	VersionParam *searchindex.SearchParameter
+	// Hierarchy son las jerarquías de los tipos destino de una referencia con
+	// :above o :below (plan 011b, D7): el recorrido es sobre ellas. Vacío si
+	// el parámetro no tiene ninguna o el valor es un canonical.
+	Hierarchy []searchindex.Hierarchy
 }
 
 // Chain es una cadena `ref[:Type].resto`: el parámetro es una referencia y la
@@ -207,6 +254,11 @@ type Value struct {
 	Quantity  *QuantityValue
 	// Components son los valores de un composite, uno por componente.
 	Components []Value
+	// Near es el valor de `near` (special, plan 011b, D5).
+	Near *NearValue
+	// CanonicalVersion es la versión de un `url=X|v` sobre un recurso
+	// canónico; URI es X (plan 011b, D6).
+	CanonicalVersion *string
 }
 
 // ParseOption configura Parse.
@@ -218,6 +270,9 @@ type parseConfig struct {
 	now         time.Time
 	hasNow      bool
 	base        []string
+	// nearDefault es la distancia de WithNearDefault, en metros.
+	nearDefault    float64
+	hasNearDefault bool
 }
 
 // Location es la zona del tenant, en que se leen las fechas sin zona (ADR-008).

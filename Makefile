@@ -29,7 +29,9 @@ check-packages:
 	scripts/fetch-packages.sh
 	scripts/fetch-packages.sh $(CURDIR)/scripts/hl7-packages.sha256 >/dev/null
 	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -v ./definitions/
-	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -v .
+	# La raíz tarda unos 250-300 s en local y el runner de CI es ~2,2 veces más
+	# lento: el timeout por defecto (10m) no alcanza; 20m deja ~2x de margen.
+	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -timeout 20m -v .
 	SEARCHINDEX_PACKAGES=$(CURDIR)/.cache/packages go test -count=1 -v ./internal/gen/
 
 # Veredictos de HL7 de los generados (plan 001c). check-hl7 no necesita

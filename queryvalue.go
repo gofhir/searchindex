@@ -366,7 +366,12 @@ func ParseReferenceValue(s string, isResource func(string) bool) (ReferenceValue
 		if !validCanonicalURL(parts[0]) {
 			return ReferenceValue{}, invalidf("%q: the url of url|version is not an absolute URL or a URN", s)
 		}
-		return ReferenceValue{Reference: Reference{Kind: KindCanonical, URL: parts[0], Version: parts[1]}}, nil
+		// El fragmento va en su campo, como lo escribe Extract (plan 011b, D6).
+		url, version, fragment := splitCanonical(parts[0], parts[1], true)
+		if url == "" || version == "" {
+			return ReferenceValue{}, invalidf("%q is not url|version", s)
+		}
+		return ReferenceValue{Reference: Reference{Kind: KindCanonical, URL: url, Version: version, Fragment: fragment}}, nil
 	}
 	text := escape.Unescape(s)
 	if validID(text) {
@@ -380,7 +385,8 @@ func ParseReferenceValue(s string, isResource func(string) bool) (ReferenceValue
 		// (datatypes.html, canonical), y Extract lo guarda así (Kind canonical,
 		// la URL tal cual). Casa por la URL exacta, sin versión (ADR-011,
 		// enmienda de la ronda 1 de la 010b).
-		return ReferenceValue{Reference: Reference{Kind: KindCanonical, URL: text}}, nil
+		url, fragment := cutFragment(text)
+		return ReferenceValue{Reference: Reference{Kind: KindCanonical, URL: url, Fragment: fragment}}, nil
 	}
 	if r.Kind == KindUnknown {
 		return ReferenceValue{}, invalidf("%q is not an id, Type/id or an absolute URL", text)

@@ -409,8 +409,8 @@ func TestSpecChainKeyDestinations(t *testing.T) {
 		for _, k := range q.Errors {
 			seen[k.Pos] += "e"
 		}
-		if len(seen) != len(kv)/2 {
-			t.Fatalf("%d of %d keys accounted for: %v", len(seen), len(kv)/2, seen)
+		if len(seen)+controlCount(q) != len(kv)/2 {
+			t.Fatalf("%d of %d keys accounted for: %v", len(seen)+controlCount(q), len(kv)/2, seen)
 		}
 		for pos, s := range seen {
 			if len(s) != 1 {

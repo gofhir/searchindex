@@ -509,8 +509,9 @@ type qRef struct {
 	// relative: la consulta es de la forma Type/id, la única de la que R5
 	// §3.2.1.5.11 dice que casa también con las versiones.
 	relative bool
-	// literal: una URL absoluta, una URN o un canonical, con su versión.
-	url, version string
+	// literal: una URL absoluta, una URN o un canonical, con su versión y su
+	// fragmento (plan 011b, D6).
+	url, version, fragment string
 }
 
 // matchRef: R4 §3.1.1.4.12, R5 §3.2.1.5.11. Sin la opción Base, una
@@ -546,7 +547,7 @@ func matchRef(version string, e searchindex.Reference, q qRef) tri {
 	}
 	switch e.Kind {
 	case searchindex.KindAbsolute, searchindex.KindURN, searchindex.KindCanonical:
-		return triOf(e.URL == q.url && e.Version == q.version)
+		return triOf(e.URL == q.url && e.Version == q.version && e.Fragment == q.fragment)
 	}
 	return triNo
 }
@@ -946,21 +947,35 @@ func (g *queryGen) reference(out *[]genQuery) {
 				g.add(out, ":"+r.Type, ":Type=id", "", r.ID, anyRef(tm))
 			}
 		case r.Kind == searchindex.KindAbsolute || r.Kind == searchindex.KindURN || r.Kind == searchindex.KindCanonical:
-			q := qRef{url: r.URL, version: r.Version}
+			q := qRef{url: r.URL, version: r.Version, fragment: r.Fragment}
 			text := escQ(r.URL)
 			if r.Kind == searchindex.KindCanonical && r.Version != "" {
 				text += "|" + escQ(r.Version)
 			}
+			if r.Fragment != "" {
+				text += "#" + r.Fragment
+			}
 			g.add(out, "", "url", "", text, anyRef(q))
+			if r.URL == "" {
+				// Un canonical que es solo un fragmento (`#x`): no tiene otra URL ni otra versión.
+				break
+			}
 			if r.Kind == searchindex.KindCanonical && r.Version != "" {
 				// Otra versión del mismo canonical (R4 §3.1.1.4.13: url|version).
-				ov := qRef{url: r.URL, version: r.Version + "x"}
-				g.add(out, "", "other-version", "", escQ(r.URL)+"|"+escQ(ov.version), anyRef(ov))
+				ov := qRef{url: r.URL, version: r.Version + "x", fragment: r.Fragment}
+				ovText := escQ(r.URL) + "|" + escQ(ov.version)
+				if r.Fragment != "" {
+					ovText += "#" + r.Fragment
+				}
+				g.add(out, "", "other-version", "", ovText, anyRef(ov))
 			}
-			o := qRef{url: r.URL + "x", version: r.Version}
+			o := qRef{url: r.URL + "x", version: r.Version, fragment: r.Fragment}
 			otext := escQ(r.URL + "x")
 			if r.Kind == searchindex.KindCanonical && r.Version != "" {
 				otext += "|" + escQ(r.Version)
+			}
+			if r.Fragment != "" {
+				otext += "#" + r.Fragment
 			}
 			g.add(out, "", "other-url", "", otext, anyRef(o))
 		}
@@ -1483,6 +1498,25 @@ func (d *memoDefs) SearchParameters(rt string) []searchindex.SearchParameter {
 	sps := d.Definitions.SearchParameters(rt)
 	d.byType[rt] = sps
 	return sps
+}
+
+// Los proveedores opcionales de Definitions (tipos canónicos, tipos de recurso y
+// jerarquías) pasan por el envoltorio: sin ellos `url|versión`, `_include=*` y
+// `:below` no ven lo que los datos embebidos publican.
+func (d *memoDefs) CanonicalResourceTypes() []string {
+	return d.Definitions.(searchindex.CanonicalTypesProvider).CanonicalResourceTypes()
+}
+
+func (d *memoDefs) ResourceTypes() []string {
+	return d.Definitions.(searchindex.ResourceTypesProvider).ResourceTypes()
+}
+
+func (d *memoDefs) Hierarchies(rt string) []searchindex.Hierarchy {
+	return d.Definitions.(searchindex.HierarchyProvider).Hierarchies(rt)
+}
+
+func (d *memoDefs) HierarchiesRead() bool {
+	return d.Definitions.(searchindex.HierarchyProvider).HierarchiesRead()
 }
 
 func TestMatchOracle(t *testing.T) {

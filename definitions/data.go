@@ -14,7 +14,7 @@ import (
 )
 
 // dataFormat es la versión del formato de Data. Load rechaza otra.
-const dataFormat = 4
+const dataFormat = 7
 
 // Data son las definiciones ya decididas de una versión FHIR, en el formato
 // que se embebe (comprimido) y que lee Load. Lo arma DataFromContext desde un
@@ -44,6 +44,24 @@ type Data struct {
 	// D8), una por canonical. DataFromContext no las trae: las agrega
 	// DataFromSet, que es lo que usa cmd/gendefs.
 	Compartments []searchindex.CompartmentDefinition `json:"compartments,omitempty"`
+	// CanonicalTypes son los tipos de recurso concretos que implementan
+	// CanonicalResource por la extensión structuredefinition-implements de los
+	// packages (plan 011b, D6): los de R5; vacío en R4 y R4B, que no la traen.
+	// Los agrega DataFromSet.
+	CanonicalTypes []string `json:"canonicalTypes,omitempty"`
+	// Hierarchies son las jerarquías estrictas de un tipo consigo mismo (plan
+	// 011b, D7), de la extensión structuredefinition-hierarchy de los
+	// packages. Las agrega DataFromSet (formato 6; con HierarchiesRead, el 7).
+	Hierarchies []searchindex.Hierarchy `json:"hierarchies,omitempty"`
+	// ResourceTypes son los tipos de recurso concretos (no abstractos) del
+	// Context, ordenados (formato 7): `_include=*` y `_revinclude=*` los
+	// enumeran con sus parámetros heredados (plan 011b, D2).
+	ResourceTypes []string `json:"resourceTypes,omitempty"`
+	// HierarchiesRead dice que Hierarchies se leyó de los StructureDefinition
+	// de los packages (DataFromSet): vacía es entonces «ninguna», y no «no se
+	// sabe», como con DataFromContext, que no ve los StructureDefinition (el
+	// Context no los lista; formato 7).
+	HierarchiesRead bool `json:"hierarchiesRead,omitempty"`
 	// Fingerprint es el SHA-256 del resto de Data, normalizado (ver
 	// Data.ComputeFingerprint). Load lo verifica.
 	Fingerprint string `json:"fingerprint"`
@@ -64,6 +82,17 @@ func (d *Data) normalized() Data {
 	sort.SliceStable(n.SearchParameters, func(i, j int) bool { return n.SearchParameters[i].URL < n.SearchParameters[j].URL })
 	n.Compartments = slices.Clone(d.Compartments)
 	sort.SliceStable(n.Compartments, func(i, j int) bool { return n.Compartments[i].URL < n.Compartments[j].URL })
+	n.CanonicalTypes = slices.Clone(d.CanonicalTypes)
+	sort.Strings(n.CanonicalTypes)
+	n.ResourceTypes = slices.Clone(d.ResourceTypes)
+	sort.Strings(n.ResourceTypes)
+	n.Hierarchies = slices.Clone(d.Hierarchies)
+	sort.SliceStable(n.Hierarchies, func(i, j int) bool {
+		if n.Hierarchies[i].ResourceType != n.Hierarchies[j].ResourceType {
+			return n.Hierarchies[i].ResourceType < n.Hierarchies[j].ResourceType
+		}
+		return n.Hierarchies[i].Path < n.Hierarchies[j].Path
+	})
 	n.ArrayPaths = make(map[string][]string, len(d.ArrayPaths))
 	for t, paths := range d.ArrayPaths {
 		p := slices.Clone(paths)

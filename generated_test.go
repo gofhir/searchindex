@@ -32,6 +32,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -153,8 +154,10 @@ func expectedRef(literal string) (kind searchindex.ReferenceKind, typ, id, versi
 
 // leaves: las hojas de una instancia por ubicación y por valor.
 type leaves struct {
-	at      map[string]gen.Node
-	byValue map[string][]gen.Node
+	at map[string]gen.Node
+	// byValue se arma al primer uso (solo lo piden los composites): la mayoría
+	// de los oráculos no lo necesita y construirlo es lo más caro de newLeaves.
+	byValue *valueIndex
 	nodes   []gen.Node
 	// sampledCodes: SampledData.data admite códigos además de decimales,
 	// «decimal values or codes» en la definición de R5; R4 y R4B solo
@@ -166,12 +169,33 @@ type leaves struct {
 }
 
 func newLeaves(nodes []gen.Node) leaves {
-	lv := leaves{at: map[string]gen.Node{}, byValue: map[string][]gen.Node{}, nodes: nodes}
+	lv := leaves{at: make(map[string]gen.Node, len(nodes)), byValue: &valueIndex{nodes: nodes}, nodes: nodes}
 	for _, n := range nodes {
 		lv.at[n.Location] = n
-		lv.byValue[n.Value] = append(lv.byValue[n.Value], n)
 	}
 	return lv
+}
+
+// valueIndex indexa las hojas por valor, una sola vez y a pedido.
+type valueIndex struct {
+	once  sync.Once
+	nodes []gen.Node
+	m     map[string][]gen.Node
+}
+
+// withValue son las hojas cuyo valor es v, en el orden de nodes.
+func (lv leaves) withValue(v string) []gen.Node {
+	vi := lv.byValue
+	if vi == nil {
+		return nil
+	}
+	vi.once.Do(func() {
+		vi.m = make(map[string][]gen.Node, len(vi.nodes))
+		for _, n := range vi.nodes {
+			vi.m[n.Value] = append(vi.m[n.Value], n)
+		}
+	})
+	return vi.m[v]
 }
 
 func (lv leaves) get(loc string) string { return lv.at[loc].Value }
@@ -237,7 +261,7 @@ func kindOf(t string) string {
 // misma expectativa completa; si no, el oráculo no elige una y lo marca
 // inválido (plan 001d §4).
 func (lv leaves) primitive(paramType string, v types.Value, isResource func(string) bool) (expectation, int) {
-	nodes := lv.byValue[v.String()]
+	nodes := lv.withValue(v.String())
 	if len(nodes) == 0 {
 		return expectation{}, 0
 	}
@@ -605,6 +629,16 @@ func (run oracleRun) check(t *testing.T, gi generatedInstance) {
 		warned[w.Param] = append(warned[w.Param], w.Reason)
 		if w.Kind == "" {
 			fail("%s %s: warning without Kind: %q", in.Name, w.Param, w.Reason)
+		}
+		switch w.Reason {
+		case oracleReasonIncomplete:
+			if w.Kind != searchindex.WarningIncomplete {
+				fail("%s %s: %q is %q, want incomplete", in.Name, w.Param, w.Reason, w.Kind)
+			}
+		case oracleReasonOutOfRange:
+			if w.Kind != searchindex.WarningNoValue {
+				fail("%s %s: %q is %q, want no-value", in.Name, w.Param, w.Reason, w.Kind)
+			}
 		}
 	}
 	lv := newLeaves(in.Nodes)

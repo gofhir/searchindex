@@ -376,7 +376,8 @@ func TestParseReference(t *testing.T) {
 }
 
 // §3.1.1.4.13 (R4) y §3.2.1.6.2 (R5): questionnaire:below sin versión es del
-// 010; con una versión parcial, un error tipado (va al 011, ADR-010).
+// 010; con una versión, también (011b, D6); una jerarquía circular, todavía
+// un error tipado (fase C, ADR-010).
 func TestParseBelowCanonical(t *testing.T) {
 	eachVersion(t, func(t *testing.T, _ ver, defs searchindex.Definitions) {
 		q, err := parse(t, defs, "QuestionnaireResponse", "questionnaire:below", "http://example.org/Questionnaire/q1")
@@ -384,13 +385,14 @@ func TestParseBelowCanonical(t *testing.T) {
 		if f.Values[0].Reference.Reference.URL != "http://example.org/Questionnaire/q1" {
 			t.Errorf("%+v", f.Values[0])
 		}
-		_, err = parse(t, defs, "QuestionnaireResponse", "questionnaire:below", "http://example.org/Questionnaire/q1|1")
-		if !errors.Is(err, query.ErrNotInThisIncrement) {
-			t.Errorf("partial version: %v", err)
+		q, err = parse(t, defs, "QuestionnaireResponse", "questionnaire:below", "http://example.org/Questionnaire/q1|1")
+		f = mustOne(t, q, err)
+		if r := f.Values[0].Reference.Reference; r.URL != "http://example.org/Questionnaire/q1" || r.Version != "1" {
+			t.Errorf("partial version: %+v", r)
 		}
 		_, err = parse(t, defs, "QuestionnaireResponse", "questionnaire:below", "q1")
-		if !errors.Is(err, query.ErrNotInThisIncrement) {
-			t.Errorf("circular hierarchy: %v", err)
+		if !errors.Is(err, query.ErrInvalidModifier) {
+			t.Errorf("Questionnaire is not a hierarchy: %v", err)
 		}
 	})
 }
@@ -464,7 +466,7 @@ func TestParseKeyDestinations(t *testing.T) {
 			"general-practitioner.name", "x", // cadena (011a)
 			"_has:Observation:patient:code", "x", // _has (011a)
 			"_count", "10", // control
-			"_sort", "family", // control
+			"_sort", "family", // fase B: queda en Sort
 			"gender:bogus", "male", // modificador
 			"birthdate", "zz2020", // prefijo/valor
 			"family", "Jones", // AND: un segundo filtro
@@ -484,8 +486,8 @@ func TestParseKeyDestinations(t *testing.T) {
 		for _, e := range q.Errors {
 			seen[e.Pos] += "e"
 		}
-		if len(seen) != n {
-			t.Fatalf("%d of %d keys accounted for: %v", len(seen), n, seen)
+		if len(seen)+controlCount(q) != n {
+			t.Fatalf("%d of %d keys accounted for: %v", len(seen)+controlCount(q), n, seen)
 		}
 		for pos, s := range seen {
 			if len(s) != 1 {
@@ -493,14 +495,14 @@ func TestParseKeyDestinations(t *testing.T) {
 			}
 		}
 		// La cadena y el _has son filtros desde la 011a (ADR-012).
-		if len(q.Filters) != 5 || len(q.Unknown) != 1 || len(q.Errors) != 5 {
-			t.Errorf("filters %d unknown %d errors %d", len(q.Filters), len(q.Unknown), len(q.Errors))
+		if len(q.Filters) != 5 || len(q.Unknown) != 1 || len(q.Errors) != 3 || len(q.Control) != 1 || len(q.Sort) != 1 {
+			t.Errorf("filters %d unknown %d errors %d control %d", len(q.Filters), len(q.Unknown), len(q.Errors), len(q.Control))
 		}
 		if q.Unknown[0].Code != "nonexistent" || q.Unknown[0].Value != "x" {
 			t.Errorf("unknown %+v", q.Unknown[0])
 		}
 		// El error es el Join de los de cada clave (errors.Is los ve a todos).
-		for _, want := range []error{query.ErrInvalidMissing, query.ErrNotInThisIncrement, query.ErrInvalidModifier, query.ErrInvalidPrefix} {
+		for _, want := range []error{query.ErrInvalidMissing, query.ErrInvalidModifier, query.ErrInvalidPrefix} {
 			if !errors.Is(err, want) {
 				t.Errorf("joined error does not wrap %v", want)
 			}
@@ -535,8 +537,8 @@ func TestParseAmbiguousAndUnsupported(t *testing.T) {
 		if _, err := query.Parse(defs, un, "Patient", []query.Param{{Key: "family", Value: "x"}}); err != nil {
 			t.Errorf("value-level unsupported: %v", err)
 		}
-		// Sin expression (_filter) y special (near, D10).
-		for _, c := range []struct{ rt, key string }{{"Patient", "_filter"}, {"Location", "near"}} {
+		// Sin expression (_filter). near es del 011b (near_spec_test.go).
+		for _, c := range []struct{ rt, key string }{{"Patient", "_filter"}} {
 			// _filter tiene varias definiciones en R4B y R5: sin resolver es ambiguo.
 			if _, err := parse(t, defs, c.rt, c.key, "x"); !errors.Is(err, query.ErrUnsupportedParameter) && !errors.Is(err, query.ErrAmbiguous) {
 				t.Errorf("%s: %v", c.key, err)

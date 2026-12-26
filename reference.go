@@ -88,3 +88,46 @@ func validID(s string) bool {
 	}
 	return true
 }
+
+// cutFragment separa el fragmento de un canonical: «url|1.0#vs1» → («url|1.0»,
+// «vs1»). Un «#» sin nada detrás no es un fragmento y se conserva (plan 011b,
+// D6).
+func cutFragment(s string) (rest, fragment string) {
+	if i := strings.IndexByte(s, '#'); i >= 0 && i < len(s)-1 {
+		return s[:i], s[i+1:]
+	}
+	return s, ""
+}
+
+// splitCanonical separa url, versión y fragmento de `url|versión#fragmento`
+// (references.html §2.3.0.5 y «Canonical Reference and Fragments»). Un
+// fragmento antes del «|» (`url#f|versión`, que la especificación no escribe
+// así) también se separa: el índice nunca guarda un «#» dentro de URL ni de
+// versión.
+func splitCanonical(urlPart, versionPart string, hasVersion bool) (url, version, fragment string) {
+	if hasVersion {
+		if v, f := cutFragment(versionPart); f != "" {
+			return urlPart, v, f
+		}
+		u, f := cutFragment(urlPart)
+		return u, versionPart, f
+	}
+	url, fragment = cutFragment(urlPart)
+	return url, "", fragment
+}
+
+// CanonicalParts da la URL, la versión y el fragmento de una referencia
+// canonical sin importar cómo se escribió el índice: desde la 011b el
+// fragmento tiene su campo; un Result anterior lo trae dentro de URL
+// (`U#x`) o de Version (`v#x`), y se lee igual (plan 011b, D6).
+func (r Reference) CanonicalParts() (url, version, fragment string) {
+	url, version, fragment = r.URL, r.Version, r.Fragment
+	if fragment != "" {
+		return
+	}
+	if v, f := cutFragment(version); f != "" {
+		return url, v, f
+	}
+	url, fragment = cutFragment(url)
+	return
+}

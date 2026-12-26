@@ -83,7 +83,8 @@ func TestExtractContainedWithoutContained(t *testing.T) {
 	})
 }
 
-// Un contenido sin id no se puede referir y no se guarda; con un id repetido
+// Un contenido sin id no se puede referir y se guarda por su posición (plan
+// 011b, D8; TestExtractContainedByPosition); con un id repetido
 // (inválido) queda el primero; uno de un tipo sin parámetros queda con su tipo y
 // un índice vacío.
 func TestExtractContainedEdgeCases(t *testing.T) {
@@ -346,6 +347,127 @@ func TestExtractContainedAbsentFromType(t *testing.T) {
 		  {"resourceType":"Patient","id":"p","active":true}]}`)
 		if !r.ContainedIndexed || r.Contained["p"].Type != "Patient" {
 			t.Errorf("Observation: indexed %v, contained %+v", r.ContainedIndexed, r.Contained)
+		}
+	})
+}
+
+// Plan 011b, D8: un contenido sin id es buscable (_contained). El ejemplo
+// oficial (R4 y R4B references §2.3.0.8, R5 §2.1.3.0.10) trae un Provenance sin
+// id que referencia `#`. Se guarda por su posición en `contained`, en un
+// espacio de claves aparte (ContainedAt) que ningún `#x` resuelve, y Extract
+// marca ContainedByPosition.
+func TestExtractContainedByPosition(t *testing.T) {
+	forEachVersion(t, func(t *testing.T, v version, e *searchindex.Extractor) {
+		r := extract(t, e, `{"resourceType":"Patient","id":"p","contained":[
+		  {"resourceType":"Organization","id":"o","name":"Org"},
+		  {"resourceType":"Provenance","target":[{"reference":"#"}],"recorded":"2020-01-01T00:00:00Z"},
+		  {"resourceType":"Organization","name":"Anon"},
+		  {"id":"notype"},
+		  {"resourceType":"Organization","id":"","name":"EmptyID"}]}`)
+		if !r.ContainedByPosition || !r.ContainedIndexed {
+			t.Fatalf("marks: byPosition %v, indexed %v", r.ContainedByPosition, r.ContainedIndexed)
+		}
+		if len(r.Contained) != 1 || r.Contained["o"].Type != "Organization" {
+			t.Errorf("by id: %v", r.Contained)
+		}
+		if len(r.ContainedAt) != 3 {
+			t.Fatalf("by position: %v", r.ContainedAt)
+		}
+		if p := r.ContainedAt[1]; p.Type != "Provenance" || len(p.Index.References["target"]) != 1 || p.Index.References["target"][0].Kind != searchindex.KindContained || p.Index.References["target"][0].ID != "" {
+			t.Errorf("the Provenance at 1: %+v", p)
+		}
+		if a := r.ContainedAt[2]; a.Type != "Organization" || len(a.Index.Strings["name"]) != 1 || a.Index.Strings["name"][0].Normalized != "anon" {
+			t.Errorf("the Organization at 2: %+v", a)
+		}
+		if a := r.ContainedAt[4]; a.Type != "Organization" || len(a.Index.Strings["name"]) != 1 {
+			t.Errorf("an empty id is no id: %+v", a)
+		}
+		// Un contenido sin id no está en el espacio de los `#x`.
+		for id := range r.Contained {
+			if id == "" {
+				t.Error("an empty key in Contained")
+			}
+		}
+		// Sin contenidos, la marca está igual: no hay nada que buscar.
+		none := extract(t, e, `{"resourceType":"Patient","id":"p"}`)
+		if !none.ContainedByPosition || len(none.ContainedAt) != 0 {
+			t.Errorf("without contained: %v %v", none.ContainedByPosition, none.ContainedAt)
+		}
+	})
+}
+
+// resultBefore011b es la forma de Result de la 011a: con Contained y
+// ContainedIndexed, sin ContainedAt ni ContainedByPosition.
+type resultBefore011b struct {
+	Index            searchindex.Index
+	Warnings         []searchindex.Warning
+	Contained        map[string]searchindex.ContainedResource
+	ContainedIndexed bool
+}
+
+// Plan 011b, D8: la ida y vuelta de lo nuevo, en gob y en JSON, y la lectura de
+// un Result de la 011a, que MatchContained trata como indeterminado.
+func TestResultRoundTripContainedByPosition(t *testing.T) {
+	forEachVersion(t, func(t *testing.T, v version, e *searchindex.Extractor) {
+		defs, err := v.defs()
+		if err != nil {
+			t.Fatal(err)
+		}
+		js := `{"resourceType":"Patient","id":"p","contained":[
+		  {"resourceType":"Provenance","target":[{"reference":"#"}],"recorded":"2020-01-01T00:00:00Z"},
+		  {"resourceType":"Organization","id":"o","name":"Org"}]}`
+		fresh := extract(t, e, js)
+		q, err := query.Parse(defs, e.Unsupported(), "Provenance", []query.Param{{Key: "target", Value: "Patient/p"}, {Key: "_contained", Value: "true"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		gobTrip := func(in any) searchindex.Result {
+			var buf bytes.Buffer
+			if err := gob.NewEncoder(&buf).Encode(in); err != nil {
+				t.Fatal(err)
+			}
+			var out searchindex.Result
+			if err := gob.NewDecoder(&buf).Decode(&out); err != nil {
+				t.Fatal(err)
+			}
+			return out
+		}
+		jsonTrip := func(in any) searchindex.Result {
+			b, err := json.Marshal(in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out searchindex.Result
+			if err := json.Unmarshal(b, &out); err != nil {
+				t.Fatal(err)
+			}
+			return out
+		}
+		for name, trip := range map[string]func(any) searchindex.Result{"gob": gobTrip, "json": jsonTrip} {
+			got := trip(fresh)
+			if !got.ContainedByPosition || !reflect.DeepEqual(got.ContainedAt, fresh.ContainedAt) || !reflect.DeepEqual(got.Contained, fresh.Contained) {
+				t.Errorf("%s: the new Result after a round trip: %+v", name, got)
+			}
+			m, err := query.MatchContained(got, q, query.Identity("Patient", "p"))
+			if err != nil || len(m) != 1 || !m[0].ByPosition() || m[0].Position != 0 {
+				t.Errorf("%s: MatchContained after a round trip: %v, %v", name, m, err)
+			}
+			// Un Result de la 011a (sin los dos campos nuevos) se lee, y es indeterminado.
+			old := trip(resultBefore011b{Index: fresh.Index, Warnings: fresh.Warnings, Contained: fresh.Contained, ContainedIndexed: true})
+			if old.ContainedByPosition || len(old.ContainedAt) != 0 || !old.ContainedIndexed || len(old.Contained) != 1 {
+				t.Fatalf("%s: a 011a Result: %+v", name, old)
+			}
+			if _, err := query.MatchContained(old, q, query.Identity("Patient", "p")); !errors.Is(err, query.ErrIndeterminate) {
+				t.Errorf("%s: a 011a Result: %v; want ErrIndeterminate", name, err)
+			}
+		}
+		// El JSON de un Result de la 011a, escrito a mano: sin ninguno de los dos campos.
+		var old searchindex.Result
+		if err := json.Unmarshal([]byte(`{"Index":{},"ContainedIndexed":true,"Contained":{"o":{"Type":"Organization"}}}`), &old); err != nil {
+			t.Fatal(err)
+		}
+		if old.ContainedByPosition || old.ContainedAt != nil || len(old.Contained) != 1 {
+			t.Errorf("hand-written JSON: %+v", old)
 		}
 	})
 }

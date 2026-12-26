@@ -286,9 +286,11 @@ func TestParseReferenceValue(t *testing.T) {
 		{"urn:uuid:9d4f3c2a-1b2c-4d5e-8f90-123456789abc", searchindex.Reference{Kind: searchindex.KindURN, URL: "urn:uuid:9d4f3c2a-1b2c-4d5e-8f90-123456789abc"}, false},
 		// datatypes.html (canonical): «may also have #fragment references»; R4 §3.1.1.4.12: se busca por su URL.
 		{"http://snomed.info/sct?fhir_vs", searchindex.Reference{Kind: searchindex.KindCanonical, URL: "http://snomed.info/sct?fhir_vs"}, false},
-		{"http://x.org/StructureDefinition/x#part", searchindex.Reference{Kind: searchindex.KindCanonical, URL: "http://x.org/StructureDefinition/x#part"}, false},
+		{"http://x.org/StructureDefinition/x#part", searchindex.Reference{Kind: searchindex.KindCanonical, URL: "http://x.org/StructureDefinition/x", Fragment: "part"}, false},
+		// «url|versión#fragmento» (references.html «Canonical Reference and Fragments»; plan 011b, D6).
+		{"http://x.org/Q|1.0#vs1", searchindex.Reference{Kind: searchindex.KindCanonical, URL: "http://x.org/Q", Version: "1.0", Fragment: "vs1"}, false},
 		{"a+b-c.1://x.org/Q?a=b", searchindex.Reference{Kind: searchindex.KindCanonical, URL: "a+b-c.1://x.org/Q?a=b"}, false},
-		{"http://x.org/Q?a=b#c|2", searchindex.Reference{Kind: searchindex.KindCanonical, URL: "http://x.org/Q?a=b#c", Version: "2"}, false},
+		{"http://x.org/Q?a=b#c|2", searchindex.Reference{Kind: searchindex.KindCanonical, URL: "http://x.org/Q?a=b", Version: "2", Fragment: "c"}, false},
 		// RFC 3986 §3.2: el host es la autoridad sin userinfo@ ni :puerto.
 		{"http://user@x.org:80/Q?a=b", searchindex.Reference{Kind: searchindex.KindCanonical, URL: "http://user@x.org:80/Q?a=b"}, false},
 		{"http://[::1]:80/Q?a=b", searchindex.Reference{Kind: searchindex.KindCanonical, URL: "http://[::1]:80/Q?a=b"}, false},

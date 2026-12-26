@@ -46,6 +46,12 @@ func Parse(defs searchindex.Definitions, unsupported []searchindex.Unsupported, 
 		spCache: map[string][]searchindex.SearchParameter{}}
 	p.sps = p.params(resourceType)
 	for i, prm := range params {
+		if handled, err := p.control(&q, i, prm); handled {
+			if err != nil {
+				q.Errors = append(q.Errors, KeyError{Pos: i, Key: prm.Key, Err: err})
+			}
+			continue
+		}
 		f, unk, err := p.param(i, prm)
 		switch {
 		case err != nil:
@@ -56,6 +62,7 @@ func Parse(defs searchindex.Definitions, unsupported []searchindex.Unsupported, 
 			q.Filters = append(q.Filters, *f)
 		}
 	}
+	checkSortNear(&q)
 	if cfg.compartment != nil {
 		c, err := p.compartment(cfg.compartment)
 		if err != nil {
@@ -119,7 +126,9 @@ func (p *parser) param(pos int, prm Param) (*Filter, *Unknown, error) {
 		return p.chain(pos, prm, i)
 	}
 	if controlParameters[code] {
-		return nil, nil, fmt.Errorf("%w: %s", ErrNotInThisIncrement, code)
+		// Solo llega aquí un parámetro de control dentro de una cadena, un _has
+		// o la fila de un compartimento: los de la entrada los toma control.
+		return nil, nil, fmt.Errorf("%w: %s is a control parameter, it does not filter the target", ErrInvalidValue, code)
 	}
 	sp, unk, err := p.lookup(pos, prm, code, mod)
 	if sp == nil {
@@ -174,8 +183,6 @@ func (p *parser) leaf(pos int, prm Param, code, mod string, sp searchindex.Searc
 		switch {
 		case ok:
 			switch row.State {
-			case stateDeferred:
-				return nil, nil, fmt.Errorf("%w: :%s on %s", ErrNotInThisIncrement, mod, sp.Type)
 			case stateError:
 				return nil, nil, fmt.Errorf("%w: :%s on %s (%s)", ErrUnsupportedModifier, mod, sp.Type, row.Section)
 			}
@@ -188,9 +195,26 @@ func (p *parser) leaf(pos int, prm Param, code, mod string, sp searchindex.Searc
 	if err := escape.Validate(prm.Value); err != nil {
 		return nil, nil, fmt.Errorf("%w: %v", ErrInvalidValue, err)
 	}
+	if sp.Type == tReference && (mod == modAbove || mod == modBelow) {
+		// El recorrido de :above y :below sobre una referencia (D7): las
+		// jerarquías de los tipos destino, si las hay (un `:below` con un
+		// canonical no las necesita y las deja vacías).
+		f.Hierarchy, _ = p.hierarchiesOf(sp)
+	}
 	// Reference con :below y composites no se dividen igual que el resto; el
 	// OR es la coma sin escapar para todos (R4 §3.1.1.7).
 	for _, raw := range escape.SplitOR(prm.Value) {
+		if mod == "" && sp.Type == tURI && sp.Code == searchindex.CanonicalURLCode && escape.HasPipe(raw) {
+			v, vsp, applies, err := p.canonicalURL(raw)
+			if err != nil {
+				return nil, nil, err
+			}
+			if applies {
+				f.VersionParam = vsp
+				f.Values = append(f.Values, v)
+				continue
+			}
+		}
 		v, err := p.value(sp, mod, f.TypeModifier, raw)
 		if err != nil {
 			return nil, nil, err
@@ -225,7 +249,7 @@ func ownedSP(sp searchindex.SearchParameter) searchindex.SearchParameter {
 // Unsupported del extractor, o de tipo special (D10).
 func (p *parser) supported(sp searchindex.SearchParameter) error {
 	switch {
-	case sp.Type == tSpecial:
+	case sp.Type == tSpecial && !searchindex.IsNearParameter(sp):
 		return fmt.Errorf("%w: %s is a special parameter", ErrUnsupportedParameter, sp.Code)
 	case sp.Expression == "":
 		return fmt.Errorf("%w: %s has no expression", ErrUnsupportedParameter, sp.Code)
@@ -260,7 +284,11 @@ func (p *parser) value(sp searchindex.SearchParameter, mod string, typed bool, r
 	case tToken:
 		return p.token(mod, raw)
 	case tReference:
-		return p.reference(mod, typed, raw)
+		return p.reference(sp, mod, typed, raw)
+	case tSpecial:
+		if searchindex.IsNearParameter(sp) {
+			return p.near(raw)
+		}
 	}
 	return Value{}, fmt.Errorf("%w: %s", ErrUnsupportedParameter, sp.Type)
 }
@@ -309,7 +337,7 @@ func isTypeName(s string) bool {
 	return true
 }
 
-func (p *parser) reference(mod string, typed bool, raw string) (Value, error) {
+func (p *parser) reference(sp searchindex.SearchParameter, mod string, typed bool, raw string) (Value, error) {
 	switch {
 	case mod == modIdentifier:
 		t, err := searchindex.ParseTokenValue(raw)
@@ -331,14 +359,47 @@ func (p *parser) reference(mod string, typed bool, raw string) (Value, error) {
 	case typed && !rv.IDOnly:
 		// §3.1.1.4.12: con :[type] el valor es solo el id («subject:Patient=123»).
 		return Value{}, fmt.Errorf("%w: %q: with a type modifier the value is an id", searchindex.ErrInvalidValue, raw)
-	case mod == modBelow && rv.Reference.Kind != searchindex.KindAbsolute && !(rv.Reference.Kind == searchindex.KindCanonical && rv.Reference.Version == ""):
-		// Sin versión y absoluto es el canonical del 010 (§3.1.1.4.13), también el
-		// que lleva consulta o fragmento (ParseReferenceValue); una
-		// versión (parcial o no) o una jerarquía circular necesitan otros
-		// recursos (ADR-010).
-		return Value{}, fmt.Errorf("%w: :below on a reference needs other resources: %q", ErrNotInThisIncrement, raw)
+	case mod == modAbove && matchRulesByFamily[p.fam].aboveCanonicalNeedsScheme && rv.Reference.Kind == searchindex.KindCanonical:
+		// R5 §3.2.1.5.5.1: :above sobre un canonical sería una comparación de
+		// versiones, que exige un esquema de versiones conocido; el índice no
+		// lo guarda (ADR-013).
+		return Value{}, fmt.Errorf("%w: :above on a canonical needs a known version scheme: %q", ErrUnsupportedParameter, raw)
+	case mod == modBelow && p.isLocalAbsolute(rv.Reference):
+		// Una URL absoluta de este servidor es la jerarquía del recurso, igual
+		// que la relativa; sin jerarquías publicadas no se adivina, ni se deja
+		// casar solo por igualdad. Si el parámetro no tiene jerarquía, o la
+		// URL es de otro tipo, es un canonical (fase A): Match lo resuelve.
+		if _, err := p.hierarchiesOf(sp); errors.Is(err, ErrUnsupportedModifier) {
+			return Value{}, fmt.Errorf("%w: :%s on %s: %q", err, mod, sp.Code, raw)
+		}
+	case mod == modAbove,
+		mod == modBelow && rv.Reference.Kind != searchindex.KindAbsolute && rv.Reference.Kind != searchindex.KindCanonical:
+		// Un canonical, con versión (parcial o no) o sin ella, es de la fase A
+		// (R4 §3.1.1.4.13, R5 §3.2.1.6.2); lo demás es la jerarquía del tipo
+		// destino (R4 §3.1.1.4.14, R5 §3.2.1.6.3; plan 011b, D7, ADR-013).
+		hs, err := p.hierarchiesOf(sp)
+		if err != nil {
+			return Value{}, fmt.Errorf("%w: :%s on %s: %q", err, mod, sp.Code, raw)
+		}
+		if t := rv.Reference.Type; t != "" && !slices.ContainsFunc(hs, func(h searchindex.Hierarchy) bool { return h.ResourceType == t }) {
+			return Value{}, fmt.Errorf("%w: :%s on %s: %s is not a hierarchy of %s: %q", ErrInvalidValue, mod, sp.Code, t, sp.Code, raw)
+		}
 	}
 	return Value{Reference: &rv}, nil
+}
+
+// isLocalAbsolute dice si la referencia es una URL absoluta cuya base es una de
+// las del servidor (opción Base): la misma regla de Match.
+func (p *parser) isLocalAbsolute(r searchindex.Reference) bool {
+	if r.Kind != searchindex.KindAbsolute {
+		return false
+	}
+	base := make([]string, len(p.cfg.base))
+	for i, b := range p.cfg.base {
+		base[i] = strings.TrimRight(b, "/")
+	}
+	_, ok := (&matcher{base: base}).local(r)
+	return ok
 }
 
 // allowedPrefix valida el prefijo contra los nueve y contra el comparator del

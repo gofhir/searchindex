@@ -10,7 +10,7 @@ type Row struct {
 func Rows() []Row {
 	var out []Row
 	for _, r := range modifierTable {
-		out = append(out, Row{r.Modifier, r.ParamType, [...]string{"R4", "R5"}[r.Family], [...]string{"in", "terminology", "deferred", "error"}[r.State], r.Section, r.TU})
+		out = append(out, Row{r.Modifier, r.ParamType, [...]string{"R4", "R5"}[r.Family], [...]string{"in", "terminology", "error"}[r.State], r.Section, r.TU})
 	}
 	return out
 }

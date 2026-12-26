@@ -12,6 +12,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 
@@ -34,9 +35,22 @@ type Set struct {
 	bindings    map[string]string // ruta → sistema del binding required
 	// compartments: las CompartmentDefinition por canonical (plan 011, D8).
 	compartments map[string]searchindex.CompartmentDefinition
+	// canonicalTypes: los tipos que implementan CanonicalResource (plan 011b, D6).
+	canonicalTypes []string
+	// hierarchies: las jerarquías estrictas por tipo (plan 011b, D7).
+	hierarchies map[string][]searchindex.Hierarchy
+	// hierarchiesRead: las jerarquías se leyeron de los packages (Data.HierarchiesRead).
+	hierarchiesRead bool
+	// resourceTypes: los tipos de recurso concretos, ordenados (Data.ResourceTypes).
+	resourceTypes []string
 }
 
-var _ searchindex.Definitions = (*Set)(nil)
+var (
+	_ searchindex.Definitions            = (*Set)(nil)
+	_ searchindex.CanonicalTypesProvider = (*Set)(nil)
+	_ searchindex.HierarchyProvider      = (*Set)(nil)
+	_ searchindex.ResourceTypesProvider  = (*Set)(nil)
+)
 
 var (
 	r4, r4b, r5             *Set
@@ -97,6 +111,16 @@ func fromData(d *Data) (*Set, error) {
 		bindings:    maps.Clone(d.BindingSystems),
 
 		compartments: make(map[string]searchindex.CompartmentDefinition, len(d.Compartments)),
+
+		canonicalTypes: slices.Clone(d.CanonicalTypes),
+	}
+	sort.Strings(s.canonicalTypes)
+	s.hierarchiesRead = d.HierarchiesRead
+	s.resourceTypes = slices.Clone(d.ResourceTypes)
+	sort.Strings(s.resourceTypes)
+	s.hierarchies = map[string][]searchindex.Hierarchy{}
+	for _, h := range d.Hierarchies {
+		s.hierarchies[h.ResourceType] = append(s.hierarchies[h.ResourceType], h)
 	}
 	for _, c := range d.Compartments {
 		if _, dup := s.compartments[c.URL]; dup {
@@ -214,7 +238,7 @@ func (s *Set) BindingSystem(path string) (string, bool) {
 
 // Equal informa si dos conjuntos tienen las mismas definiciones y se comportan
 // igual: la versión, los parámetros de cada tipo, los conflictos, el catálogo,
-// las rutas repetibles, los sistemas de bindings, las CompartmentDefinition y los packages.
+// las rutas repetibles, los sistemas de bindings, las CompartmentDefinition, los tipos canónicos, las jerarquías (y si se leyeron), los tipos de recurso y los packages.
 func (s *Set) Equal(o *Set) bool {
 	return s.version == o.version &&
 		slices.Equal(s.packages, o.packages) &&
@@ -224,8 +248,16 @@ func (s *Set) Equal(o *Set) bool {
 		reflect.DeepEqual(s.byURL, o.byURL) &&
 		reflect.DeepEqual(s.arrays, o.arrays) &&
 		reflect.DeepEqual(s.bindings, o.bindings) &&
-		reflect.DeepEqual(s.compartments, o.compartments)
+		reflect.DeepEqual(s.compartments, o.compartments) &&
+		slices.Equal(s.canonicalTypes, o.canonicalTypes) &&
+		reflect.DeepEqual(s.hierarchies, o.hierarchies) &&
+		s.hierarchiesRead == o.hierarchiesRead &&
+		slices.Equal(s.resourceTypes, o.resourceTypes)
 }
+
+// ResourceTypes implementa searchindex.ResourceTypesProvider: los tipos de
+// recurso concretos, ordenados.
+func (s *Set) ResourceTypes() []string { return slices.Clone(s.resourceTypes) }
 
 // Conflicts implementa searchindex.Definitions: cada (tipo concreto, código)
 // con más de una candidata, o bloqueado por un canónico sin resolver, ordenado

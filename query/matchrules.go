@@ -44,11 +44,27 @@ type matchRules struct {
 	// compartimento de C/id aunque la fila de C no tenga `{def}`. R4 y R4B no
 	// tienen ese texto: ahí manda la fila (plan 011a, D7; ADR-012).
 	implicitRoot bool
+	// partialCanonicalVersion: una versión de canonical con uno o dos
+	// segmentos numéricos cubre a las que empiezan con ella (R5 references
+	// §2.1.3.0.7: «|1.2 matches both versions 1.2.1 and 1.2.3-draft»). R4 y R4B
+	// piden coincidencia exacta salvo con :below (§3.1.1.4.13); es una
+	// interpretación de un ejemplo, ADR-013 (plan 011b, D6).
+	partialCanonicalVersion bool
+	// includeWildcard: `_include=*` y `_revinclude=*` (todos los recursos, todos
+	// los parámetros de referencia) solo en R5 (§3.2.1.7.8.1, «TU»); en R4 y R4B
+	// el `*` es solo el nombre del parámetro (§3.1.1.5.4).
+	includeWildcard bool
+	// aboveCanonicalNeedsScheme: `:above` sobre un canonical es una comparación
+	// de versiones («less than» según un esquema conocido, R5 §3.2.1.5.5.1), y
+	// el índice no guarda el esquema: Parse lo rechaza con
+	// ErrUnsupportedParameter (ADR-013). R4 y R4B no definen ese texto para una
+	// referencia: ahí `:above` es la jerarquía del tipo destino (§3.1.1.4.14).
+	aboveCanonicalNeedsScheme bool
 }
 
 var matchRulesByFamily = map[family]matchRules{
 	familyR4: {notNegatesSet: true, linkedPatients: true},
-	familyR5: {implicitRoot: true, unversionedMatchesVersioned: true, assignerInText: true, uriBySegments: true, inNeedsValueSet: true, pipeForbiddenOnID: true},
+	familyR5: {partialCanonicalVersion: true, includeWildcard: true, aboveCanonicalNeedsScheme: true, implicitRoot: true, unversionedMatchesVersioned: true, assignerInText: true, uriBySegments: true, inNeedsValueSet: true, pipeForbiddenOnID: true},
 }
 
 // comparatorShape es el intervalo que una cantidad con comparator dice que

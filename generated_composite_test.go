@@ -166,7 +166,7 @@ func (run oracleRun) expectedComposite(lv leaves, doc *fhirpath.Document, sp sea
 					e = lv.expected(compTypes[ci], val, o.Location(), run.v.model.IsResource)
 				} else if _, isBool := val.(types.Boolean); isBool {
 					e = lv.expected(compTypes[ci], val, "", run.v.model.IsResource)
-				} else if e, _ = lv.primitive(compTypes[ci], val, run.v.model.IsResource); len(lv.byValue[val.String()]) == 0 {
+				} else if e, _ = lv.primitive(compTypes[ci], val, run.v.model.IsResource); len(lv.withValue(val.String())) == 0 {
 					e.invalid = fmt.Sprintf("component %d: value %q is not a generated leaf", ci+1, val.String())
 				}
 				if e.invalid != "" {
@@ -220,7 +220,7 @@ func (lv leaves) locationsUnder(val types.Value, element string) []string {
 	// Como en primitive: si fhirpath da el tipo, descarta las hojas de otro
 	// tipo con el mismo texto (un integer 1 y un code 1).
 	var out, typed []string
-	for _, n := range lv.byValue[val.String()] {
+	for _, n := range lv.withValue(val.String()) {
 		if under(n.Location, element) {
 			out = append(out, n.Location)
 			if n.Type == kindOf(val.Type()) {

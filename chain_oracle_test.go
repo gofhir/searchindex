@@ -75,6 +75,19 @@ type cNode struct {
 	// tainted: por parámetro, hay una referencia que el oráculo de cadenas no
 	// juzga (absoluta, contenida, con versión...).
 	tainted map[string]string
+	// contained memoriza hasContainedKey del JSON del nodo: 0 sin calcular, 1 no, 2 sí.
+	contained int8
+}
+
+// hasContained es hasContainedKey sobre el JSON del nodo, calculado una vez.
+func (n *cNode) hasContained() bool {
+	if n.contained == 0 {
+		n.contained = 1
+		if hasContainedKey(n.in.raw) {
+			n.contained = 2
+		}
+	}
+	return n.contained == 2
 }
 
 func (n *cNode) key() string { return n.typ + "/" + n.id }
@@ -170,7 +183,7 @@ func (w *chainWorld) load(t *testing.T, srcs []oracleInput) {
 }
 
 func (w *chainWorld) result(t *testing.T, n *cNode) searchindex.Result {
-	if len(w.results) > 3000 {
+	if len(w.results) > 8000 {
 		w.results = map[string]searchindex.Result{}
 	}
 	if r, ok := w.results[n.key()]; ok {
@@ -899,7 +912,7 @@ func (w *chainWorld) containedDecoys(o, tg *cNode) []*cNode {
 	start := int(crc32.ChecksumIEEE([]byte(o.key()+tg.key()))) % len(keys)
 	for i := 0; i < len(keys) && len(out) < 2; i++ {
 		n := w.nodes[keys[(start+i)%len(keys)]]
-		if n == nil || n == tg || w.dups[n.key()] || hasContainedKey(n.in.raw) || bytes.Equal(n.in.raw, tg.in.raw) {
+		if n == nil || n == tg || w.dups[n.key()] || n.hasContained() || bytes.Equal(n.in.raw, tg.in.raw) {
 			continue
 		}
 		out = append(out, n)
@@ -969,7 +982,7 @@ func boolInt(b bool) int {
 
 func containerOf(o *cNode, children ...json.RawMessage) ([]byte, bool) {
 	var om map[string]json.RawMessage
-	if hasContainedKey(o.in.raw) || json.Unmarshal(o.in.raw, &om) != nil {
+	if o.hasContained() || json.Unmarshal(o.in.raw, &om) != nil {
 		return nil, false
 	}
 	items := make([]string, len(children))
@@ -1007,18 +1020,27 @@ func (c *chainChecker) containedSearch(t *testing.T) {
 	w := c.w
 	// La población ya está en memoria: con el GC por defecto el pico del proceso
 	// crece cientos de MB por los contenedores que se extraen y se sueltan.
-	defer debug.SetGCPercent(debug.SetGCPercent(25))
+	defer debug.SetGCPercent(debug.SetGCPercent(50))
 	count := 0
+	// Los contenedores solo son el portador de los contenidos: se prefieren los
+	// chicos (Extract del contenedor es lo que más cuesta) y solo si no alcanzan
+	// se admiten los grandes, así la cobertura de tipos no baja.
+	const smallContainer = 3000
 	pick := func(tg *cNode, salt string, n int) []*cNode {
 		var out []*cNode
 		start := int(crc32.ChecksumIEEE([]byte(tg.key() + salt)))
-		for i := 0; i < len(w.order) && len(out) < n; i++ {
-			k := w.order[(start+i*7919)%len(w.order)]
-			o := w.nodes[k]
-			if o == nil || o.typ == tg.typ || w.dups[k] || w.v.model.TypeOf(o.typ+".contained") == "" || hasContainedKey(o.in.raw) || slices.ContainsFunc(out, func(x *cNode) bool { return x.typ == o.typ }) {
-				continue
+		for pass := 0; pass < 2 && len(out) < n; pass++ {
+			for i := 0; i < len(w.order) && len(out) < n; i++ {
+				k := w.order[(start+i*7919)%len(w.order)]
+				o := w.nodes[k]
+				if o != nil && pass == 0 && len(o.in.raw) > smallContainer {
+					continue
+				}
+				if o == nil || slices.Contains(out, o) || o.typ == tg.typ || w.dups[k] || w.v.model.TypeOf(o.typ+".contained") == "" || o.hasContained() || slices.ContainsFunc(out, func(x *cNode) bool { return x.typ == o.typ }) {
+					continue
+				}
+				out = append(out, o)
 			}
-			out = append(out, o)
 		}
 		return out
 	}
@@ -1027,7 +1049,7 @@ func (c *chainChecker) containedSearch(t *testing.T) {
 			break
 		}
 		tg := w.nodes[key]
-		if tg == nil || w.dups[key] || hasContainedKey(tg.in.raw) {
+		if tg == nil || w.dups[key] || tg.hasContained() {
 			continue
 		}
 		cs := pick(tg, "o", 3)
@@ -1049,9 +1071,12 @@ func (c *chainChecker) containedSearch(t *testing.T) {
 		}
 		idChild := &cNode{in: oracleInput{name: tg.in.name + "#c1", rt: tg.typ, raw: idJSON, leaves: tg.in.leaves}, typ: tg.typ, id: tg.id + "~cm", tainted: map[string]string{}}
 		for _, variant := range []struct{ id, label string }{{"c1", "by id"}, {"", "by position"}} {
-			cj, ok := childOf(tg, variant.id)
-			if !ok {
-				continue
+			cj := idJSON // el contenido con id `c1` es el mismo JSON
+			if variant.id == "" {
+				var ok bool
+				if cj, ok = childOf(tg, ""); !ok {
+					continue
+				}
 			}
 			child := idChild
 			children := []json.RawMessage{dj, cj}

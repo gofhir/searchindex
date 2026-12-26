@@ -362,7 +362,9 @@ func (m *MemoryResources) Referencing(_ context.Context, resourceType, param, ta
 		}
 		listed := false
 		for _, e := range cur.Result.Index.References[param] {
-			if l, ok := mt.local(e); ok && l.typ == targetType && l.id == targetID {
+			// `Tipo/id#hijo` nombra al contenido, no al recurso: Referencing no lo
+			// devuelve (pérdida conocida de `_revinclude`, ADR-013).
+			if l, ok := mt.local(e); ok && l.frag == "" && l.typ == targetType && l.id == targetID {
 				if !listed {
 					out.Resources = append(out.Resources, cur)
 					listed = true
@@ -449,7 +451,7 @@ func (m *MemoryResources) ReferencingCanonical(_ context.Context, resourceType, 
 			}
 			eu, ev, frag := e.CanonicalParts()
 			// Una referencia con versión no apunta a un recurso sin ella.
-			if eu != url || ev != "" && (version == "" || ev != version && !(partial && searchindex.CanonicalVersionCovers(ev, version))) {
+			if !canonicalVersionMatches(eu, ev, url, version, partial) {
 				continue
 			}
 			if !listed {

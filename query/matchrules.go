@@ -60,11 +60,19 @@ type matchRules struct {
 	// ErrUnsupportedParameter (ADR-013). R4 y R4B no definen ese texto para una
 	// referencia: ahí `:above` es la jerarquía del tipo destino (§3.1.1.4.14).
 	aboveCanonicalNeedsScheme bool
+	// qualifiedContained: una referencia puede nombrar un contenido de otro
+	// recurso, `Tipo/id#hijo` (R5 references §2.1.3.0.12); el índice la guarda con
+	// Fragment, y un contenido que referencia a su contenedor o a un hermano debe
+	// escribir `#`/`#id` (la forma calificada no se resuelve). R4 y R4B no
+	// entienden la forma (§2.3.0.8). Es el mismo dato que
+	// searchindex.QualifiedContainedReferences, por familia; un test los compara
+	// (plan 012, D3).
+	qualifiedContained bool
 }
 
 var matchRulesByFamily = map[family]matchRules{
 	familyR4: {notNegatesSet: true, linkedPatients: true},
-	familyR5: {partialCanonicalVersion: true, includeWildcard: true, aboveCanonicalNeedsScheme: true, implicitRoot: true, unversionedMatchesVersioned: true, assignerInText: true, uriBySegments: true, inNeedsValueSet: true, pipeForbiddenOnID: true},
+	familyR5: {qualifiedContained: true, partialCanonicalVersion: true, includeWildcard: true, aboveCanonicalNeedsScheme: true, implicitRoot: true, unversionedMatchesVersioned: true, assignerInText: true, uriBySegments: true, inNeedsValueSet: true, pipeForbiddenOnID: true},
 }
 
 // comparatorShape es el intervalo que una cantidad con comparator dice que

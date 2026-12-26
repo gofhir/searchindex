@@ -132,7 +132,7 @@ func (p *parser) includeParams(spec *IncludeSpec, searched string) error {
 		if !spec.Rev {
 			sources = []string{searched}
 		}
-		if spec.Rev && spec.Target != "" && spec.Target != searched {
+		if spec.Rev && spec.Target != "" && spec.Target != searched && !p.canonicalType(searched) {
 			return fmt.Errorf("%w: %s: the target %s is not the searched type %s (use :%s)", ErrInvalidValue, key, spec.Target, searched, modIterate)
 		}
 	}
@@ -157,13 +157,22 @@ func (p *parser) includeParams(spec *IncludeSpec, searched string) error {
 		}
 		var keep []searchindex.SearchParameter
 		for _, sp := range ps {
+			// D4: un canonical con fragmento nombra un hijo contenido en la página,
+			// y el parámetro y `:Target` miran a ese hijo, no a la página.
+			frag := spec.Rev && !spec.Iterate && p.fragmentChild(sp, searched, spec.Target)
+			if spec.Rev && !spec.Iterate && spec.Target != "" && spec.Target != searched && !frag {
+				if spec.Code != includeWildcard {
+					return fmt.Errorf("%w: %s: the target %s is not the searched type %s (use :%s)", ErrInvalidValue, key, spec.Target, searched, modIterate)
+				}
+				continue
+			}
 			if spec.Target != "" && len(sp.Targets) > 0 && !slices.Contains(sp.Targets, spec.Target) {
 				if spec.Code != includeWildcard {
 					return fmt.Errorf("%w: %s: %s is not a target type of %s.%s", ErrInvalidValue, key, spec.Target, src, sp.Code)
 				}
 				continue
 			}
-			if spec.Rev && !spec.Iterate && len(sp.Targets) > 0 && !slices.Contains(sp.Targets, searched) {
+			if spec.Rev && !spec.Iterate && len(sp.Targets) > 0 && !slices.Contains(sp.Targets, searched) && !frag {
 				if spec.Code != includeWildcard && spec.Source != "" {
 					return fmt.Errorf("%w: %s: %s.%s does not reference the searched type %s (use :%s)", ErrInvalidValue, key, src, sp.Code, searched, modIterate)
 				}
@@ -180,6 +189,29 @@ func (p *parser) includeParams(spec *IncludeSpec, searched string) error {
 		return fmt.Errorf("%w: %s: no reference parameter to follow", ErrInvalidValue, key)
 	}
 	return nil
+}
+
+// canonicalType dice si rt es un tipo canónico de la versión.
+func (p *parser) canonicalType(rt string) bool {
+	types, ok := searchindex.CanonicalResourceTypes(p.defs)
+	return ok && slices.Contains(types, rt)
+}
+
+// fragmentChild dice si el parámetro sp puede nombrar, con un canonical con
+// fragmento (`url|v#frag`, R4 §2.3.0.6, R5 §2.1.3.0.8), un hijo contenido en una
+// página de tipo canónico: el hijo es de un tipo canónico que sp declara (todos
+// si no declara ninguno) y que `:Target` deja.
+func (p *parser) fragmentChild(sp searchindex.SearchParameter, searched, target string) bool {
+	if !p.canonicalType(searched) {
+		return false
+	}
+	if target != "" {
+		return p.canonicalType(target) && (len(sp.Targets) == 0 || slices.Contains(sp.Targets, target))
+	}
+	if len(sp.Targets) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(sp.Targets, p.canonicalType)
 }
 
 // canonicalTargets son los tipos que pueden ser el destino de una referencia
@@ -379,21 +411,37 @@ func Include(ctx context.Context, q Query, page []Identified, opts ...MatchOptio
 // sola llamada por nivel.
 type batchGroup struct {
 	gets []GetRequest
-	refs []refReq
+	// frags son los contenidos de otros recursos que nombran las referencias
+	// `Tipo/id#hijo` (R5 §2.1.3.0.12).
+	frags []fragGet
+	refs  []refReq
 	// canon y rcanon son las solicitudes de canonical, directas e inversas.
 	canon  []canonReq
 	rcanon []rcanonReq
 	key    string
 }
 
+// fragGet es la lectura del contenedor de una referencia `Tipo/id#hijo`: solo se
+// incluye si contiene frag de un tipo de child (los destinos del parámetro y de
+// `:Target`; vacío: cualquiera).
+type fragGet struct {
+	req   GetRequest
+	frag  string
+	child []string
+}
+
 // rcanonReq es una solicitud inversa de canonical con el recurso de la página
 // al que apunta: un referente con fragmento (`url|v#frag`) solo lo es si ese
 // recurso contiene frag de un tipo de child (los destinos del parámetro y de
 // `:Target`; vacío: cualquiera).
+//
+// fragOnly: el tipo de la página no es destino del parámetro (o de `:Target`):
+// solo cuentan las referencias con fragmento, cuyo hijo sí lo es.
 type rcanonReq struct {
-	req    CanonicalReferrersRequest
-	target Identified
-	child  []string
+	req      CanonicalReferrersRequest
+	target   Identified
+	child    []string
+	fragOnly bool
 }
 
 // canonReq es una solicitud de canonical de `_include`. Con un fragmento
@@ -490,7 +538,24 @@ func (m *matcher) includeLevel(specs []IncludeSpec, frontier []Identified) ([]Id
 							continue
 						}
 						loc, ok := m.local(e)
-						if !ok || s.Target != "" && loc.typ != s.Target {
+						if !ok {
+							continue
+						}
+						// R5 §2.1.3.0.12: un contenido de la página no referencia a su
+						// contenedor por la forma calificada.
+						if c := r.Contained; c != nil && m.rules.qualifiedContained && loc.typ == c.ContainerType && loc.id == c.ContainerID {
+							continue
+						}
+						if loc.frag != "" {
+							// `Tipo/id#hijo`: el destino es el hijo, de un tipo del parámetro y
+							// de `:Target`; se incluye el contenedor (ADR-012) si lo tiene.
+							// Reference.type lo decide sin leer; si no, se lee al incluir.
+							if child, ok := s.childTargets(sp); ok && (e.TargetType == "" || len(child) == 0 || slices.Contains(child, e.TargetType)) {
+								g.frags = append(g.frags, fragGet{req: GetRequest{Type: loc.typ, ID: loc.id, Version: loc.version}, frag: loc.frag, child: child})
+							}
+							continue
+						}
+						if s.Target != "" && loc.typ != s.Target {
 							continue
 						}
 						g.gets = append(g.gets, GetRequest{Type: loc.typ, ID: loc.id, Version: loc.version})
@@ -500,24 +565,36 @@ func (m *matcher) includeLevel(specs []IncludeSpec, frontier []Identified) ([]Id
 			}
 			for src, ps := range s.Params {
 				for _, sp := range ps {
-					if len(sp.Targets) > 0 && !slices.Contains(sp.Targets, r.Type) || s.Target != "" && r.Type != s.Target {
+					// El tipo de la página es destino del parámetro y de `:Target`
+					// (R4 §3.1.1.4.13). Si no lo es, un canonical con fragmento puede
+					// seguir apuntando al hijo contenido en ella (R4 §2.3.0.6, R5
+					// §2.1.3.0.8): entonces el parámetro y `:Target` miran al hijo y
+					// solo valen las aristas con fragmento (plan 012, D4).
+					direct := (len(sp.Targets) == 0 || slices.Contains(sp.Targets, r.Type)) && (s.Target == "" || r.Type == s.Target)
+					url, version := canonicalOf(r)
+					canonical := url != "" && hasCanonical && slices.Contains(s.CanonicalTypes, r.Type)
+					if !direct && !canonical {
 						continue
 					}
 					g := group(src, sp.Code)
-					g.refs = append(g.refs, refReq{ReferencingRequest{ResourceType: src, Param: sp.Code, TargetType: r.Type, TargetID: r.ID}, r.Version})
-					if url, version := canonicalOf(r); url != "" {
-						switch {
-						case !hasCanonical || len(s.CanonicalTypes) == 0:
-							notifyCanonical(s.Key, url, version)
-						case slices.Contains(s.CanonicalTypes, r.Type):
-							// `:Target` de `_revinclude` es el tipo de la página, no el
-							// del hijo: el hijo es de un tipo del parámetro.
-							g.rcanon = append(g.rcanon, rcanonReq{
-								req:    CanonicalReferrersRequest{ResourceType: src, Param: sp.Code, URL: url, Version: version, Partial: partial},
-								target: r, child: sp.Targets})
-						}
+					if direct {
+						g.refs = append(g.refs, refReq{ReferencingRequest{ResourceType: src, Param: sp.Code, TargetType: r.Type, TargetID: r.ID}, r.Version})
 						// Un tipo que no es canónico (la `url` de un Device es una
 						// dirección) no tiene identidad canónica que buscar.
+						if url != "" && (!hasCanonical || len(s.CanonicalTypes) == 0) {
+							notifyCanonical(s.Key, url, version)
+						}
+					}
+					if canonical {
+						// `:Target` que el parámetro no declara no pasa `Parse`; sin hijo
+						// posible no hay nada que buscar.
+						child, ok := s.childTargets(sp)
+						if !ok {
+							continue
+						}
+						g.rcanon = append(g.rcanon, rcanonReq{
+							req:    CanonicalReferrersRequest{ResourceType: src, Param: sp.Code, URL: url, Version: version, Partial: partial},
+							target: r, child: child, fragOnly: !direct})
 					}
 				}
 			}
@@ -558,6 +635,34 @@ func (m *matcher) runGroup(g *batchGroup, s IncludeSpec, cands map[incKey]Identi
 		}
 		cands[keyOf(f.Resource)] = f.Resource
 	}
+	g.frags = dedupeBy(g.frags, func(f fragGet) string { return fmt.Sprintf("%v|%q|%q", f.req, f.frag, f.child) })
+	if len(g.frags) > 0 {
+		reqs := make([]GetRequest, len(g.frags))
+		for i, f := range g.frags {
+			reqs[i] = f.req
+		}
+		uniq := dedupe(reqs) // reutiliza reqs: solo uniq se lee desde aquí
+		got, err := getMany(ctx, m.cfg.resources, uniq)
+		if err != nil {
+			return err
+		}
+		byReq := make(map[GetRequest]Found, len(uniq))
+		for i, r := range uniq {
+			byReq[r] = got[i]
+		}
+		for _, f := range g.frags {
+			fd := byReq[f.req]
+			if !fd.Exists {
+				continue
+			}
+			if fd.Fallback {
+				m.note(Note{Kind: NoteVersionFallback, Key: g.key, Type: f.req.Type, ID: f.req.ID, Version: f.req.Version})
+			}
+			if ch, ok := fd.Resource.Result.Contained[f.frag]; ok && (len(f.child) == 0 || slices.Contains(f.child, ch.Type)) {
+				cands[keyOf(fd.Resource)] = fd.Resource
+			}
+		}
+	}
 	if canonical != nil {
 		g.canon = dedupeBy(g.canon, canonicalRequestKey)
 		reqs := make([]CanonicalRequest, len(g.canon))
@@ -591,7 +696,7 @@ func (m *matcher) runGroup(g *batchGroup, s IncludeSpec, cands map[incKey]Identi
 			}
 		}
 		g.rcanon = dedupeBy(g.rcanon, func(c rcanonReq) string {
-			return fmt.Sprintf("%v|%v|%q", c.req, keyOf(c.target), c.child)
+			return fmt.Sprintf("%v|%v|%q|%v", c.req, keyOf(c.target), c.child, c.fragOnly)
 		})
 		var rreqs []CanonicalReferrersRequest
 		rindex := map[CanonicalReferrersRequest]int{}
@@ -607,19 +712,40 @@ func (m *matcher) runGroup(g *batchGroup, s IncludeSpec, cands map[incKey]Identi
 		}
 		for _, c := range g.rcanon {
 			for _, e := range rcs[rindex[c.req]].edges() {
-				if e.Fragment != "" {
-					// `url|v#frag` apunta al hijo frag del recurso de la página:
-					// solo es su referente si lo contiene (R4 §2.3.0.6, R5
-					// §2.1.3.0.8).
-					if !c.target.Result.ContainedIndexed {
-						m.note(Note{Kind: NoteCanonicalNotResolved, Key: g.key, URL: c.req.URL, Version: c.req.Version})
-						continue
-					}
-					if ch, ok := c.target.Result.Contained[e.Fragment]; !ok || len(c.child) > 0 && !slices.Contains(c.child, ch.Type) {
-						continue
+				frags, plain := []string{e.Fragment}, false
+				if e.Fragment == "" {
+					// Una arista sin fragmento es ambigua: puede venir de `Edges` nil
+					// (sintetizada) o de un backend que no lo llena. Se verifica con
+					// las referencias del parámetro en el índice del referente.
+					var verified bool
+					frags, plain, verified = canonicalEdgeFragments(e.From, c.req)
+					if !verified {
+						// Sin evidencia en el índice es una referencia sin fragmento: se
+						// admite si la página es destino del parámetro; si solo valen las
+						// de fragmento, no queda nada que verificar y no se admite.
+						plain = true
 					}
 				}
-				cands[keyOf(e.From)] = e.From
+				if plain && !c.fragOnly {
+					cands[keyOf(e.From)] = e.From
+					continue
+				}
+				// `url|v#frag` apunta al hijo frag del recurso de la página: solo es
+				// su referente si lo contiene, de un tipo del parámetro y de
+				// `:Target` (R4 §2.3.0.6, R5 §2.1.3.0.8).
+				for _, f := range frags {
+					if f == "" {
+						continue
+					}
+					if !c.target.Result.ContainedIndexed {
+						m.note(Note{Kind: NoteCanonicalNotResolved, Key: g.key, URL: c.req.URL, Version: c.req.Version})
+						break
+					}
+					if ch, ok := c.target.Result.Contained[f]; ok && (len(c.child) == 0 || slices.Contains(c.child, ch.Type)) {
+						cands[keyOf(e.From)] = e.From
+						break
+					}
+				}
 			}
 		}
 	}
@@ -645,6 +771,36 @@ func (m *matcher) runGroup(g *batchGroup, s IncludeSpec, cands map[incKey]Identi
 		}
 	}
 	return nil
+}
+
+// canonicalEdgeFragments lee, del índice de un referente, las referencias
+// canonical de la solicitud: los fragmentos de las que nombran un hijo, si
+// alguna es sin fragmento (plain) y si hubo evidencia (verified: al menos una
+// referencia que casa con la URL y la versión pedidas).
+func canonicalEdgeFragments(from Identified, req CanonicalReferrersRequest) (frags []string, plain, verified bool) {
+	for _, e := range from.Result.Index.References[req.Param] {
+		if e.Kind != searchindex.KindCanonical {
+			continue
+		}
+		eu, ev, frag := e.CanonicalParts()
+		if !canonicalVersionMatches(eu, ev, req.URL, req.Version, req.Partial) {
+			continue
+		}
+		verified = true
+		if frag == "" {
+			plain = true
+		} else {
+			frags = append(frags, frag)
+		}
+	}
+	return frags, plain, verified
+}
+
+// canonicalVersionMatches dice si una referencia canonical (url y versión) es
+// del recurso `url|version`: una referencia con versión no apunta a un recurso
+// sin ella, y con `partial` (R5) la versión parcial cubre a la completa.
+func canonicalVersionMatches(eu, ev, url, version string, partial bool) bool {
+	return eu == url && (ev == "" || version != "" && (ev == version || partial && searchindex.CanonicalVersionCovers(ev, version)))
 }
 
 // canonicalOf es la URL y la versión de negocio de un recurso canónico, leídas

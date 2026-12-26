@@ -256,7 +256,7 @@ func (r *oracleReader) readSources(res *oracleResource, p oParam, expr *fhirpath
 	if sp.Type == "string" {
 		nodes = stringNodes(jsons)
 	} else {
-		nodes = rawNodes(jsons, r.v.model.IsResource)
+		nodes = rawNodesFor(jsons, r.v.model)
 	}
 	warned := func(i int) bool {
 		return slices.ContainsFunc(warns, func(w searchindex.Warning) bool { return w.Value == results[i].text })

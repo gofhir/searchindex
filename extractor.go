@@ -64,8 +64,10 @@ type Extractor struct {
 	order    fhirpath.ElementOrder
 	cache    *fhirpath.ExpressionCache
 	resolver *resolver
-	opts     []fhirpath.EvalOption
-	canon    QuantityCanonicalizer
+	// qualified: la versión entiende `Tipo/id#hijo` (plan 012, D3).
+	qualified bool
+	opts      []fhirpath.EvalOption
+	canon     QuantityCanonicalizer
 	// composites son los composites de las definiciones, resueltos en New.
 	composites map[string]compositeDef
 
@@ -94,6 +96,7 @@ func New(cfg Config) (*Extractor, error) {
 	if vm, ok := cfg.Model.(fhirpath.VersionedModel); ok && vm.FHIRVersion() != cfg.Definitions.FHIRVersion() {
 		return nil, fmt.Errorf("searchindex: model is FHIR %s but definitions are FHIR %s", vm.FHIRVersion(), cfg.Definitions.FHIRVersion())
 	}
+	qualified := qualifiedContainedFor(cfg.Definitions.FHIRVersion())
 	size := cfg.CacheSize
 	if size <= 0 {
 		size = defaultCacheSize
@@ -103,7 +106,8 @@ func New(cfg Config) (*Extractor, error) {
 		model:       cfg.Model,
 		order:       order,
 		cache:       fhirpath.NewExpressionCache(size),
-		resolver:    &resolver{isResource: cfg.Model.IsResource},
+		resolver:    &resolver{isResource: cfg.Model.IsResource, qualified: qualified},
+		qualified:   qualified,
 		unsupported: map[unsupportedKey]Unsupported{},
 		canon:       cfg.Quantities,
 	}
@@ -145,8 +149,9 @@ func (x *Extractor) Extract(resourceType string, resource []byte, loc *time.Loca
 	}
 
 	var res Result
+	opts, probe := x.evalOptions(nil)
 	for _, sp := range x.defs.SearchParameters(resourceType) {
-		x.extractParam(doc, sp, loc, &res, x.opts)
+		x.extractParam(doc, sp, loc, &res, opts, probe)
 	}
 	x.extractContained(resource, resourceType, loc, &res)
 	return res, nil
@@ -211,7 +216,7 @@ func (x *Extractor) extractContained(resource []byte, resourceType string, loc *
 	// El id del contenedor (puede faltar: un recurso aún sin id): `#` resuelve a
 	// su tipo y su id (R5 §2.1.3.0.10; R4: «the reference is "#"»).
 	containerID, _ := top.ReadString(idElement)
-	opts := append(slices.Clip(x.opts), fhirpath.WithResolver(&containedResolver{base: x.resolver, container: resourceType, containerID: containerID, contained: containedTypes}))
+	opts, probe := x.evalOptions(&containedResolver{container: resourceType, containerID: containerID, contained: containedTypes})
 	for _, it := range found {
 		doc, err := fhirpath.NewDocument(it.raw)
 		if err != nil {
@@ -219,7 +224,7 @@ func (x *Extractor) extractContained(resource []byte, resourceType string, loc *
 		}
 		var sub Result
 		for _, sp := range x.defs.SearchParameters(it.typ) {
-			x.extractParam(doc, sp, loc, &sub, opts)
+			x.extractParam(doc, sp, loc, &sub, opts, probe)
 		}
 		cr := ContainedResource{Type: it.typ, Index: sub.Index, Warnings: sub.Warnings}
 		if it.id == "" {
@@ -236,7 +241,27 @@ func (x *Extractor) extractContained(resource []byte, resourceType string, loc *
 	}
 }
 
-func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, loc *time.Location, res *Result, opts []fhirpath.EvalOption) {
+// evalOptions arma las opciones de una evaluación. Con una versión que entiende
+// `Tipo/id#hijo`, el resolvedor lleva una sonda que anota esas referencias (D3);
+// cr, si no es nil, es el resolvedor de un recurso contenido, sobre el base.
+func (x *Extractor) evalOptions(cr *containedResolver) ([]fhirpath.EvalOption, *fragmentProbe) {
+	var base fhirpath.ReferenceResolver = x.resolver
+	var probe *fragmentProbe
+	if x.qualified {
+		probe = &fragmentProbe{}
+		base = &probingResolver{base: x.resolver, probe: probe}
+	}
+	if cr == nil {
+		if probe == nil {
+			return x.opts, nil
+		}
+		return append(slices.Clip(x.opts), fhirpath.WithResolver(base)), probe
+	}
+	cr.base = base
+	return append(slices.Clip(x.opts), fhirpath.WithResolver(cr)), probe
+}
+
+func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, loc *time.Location, res *Result, opts []fhirpath.EvalOption, probe *fragmentProbe) {
 	switch sp.Type {
 	case paramToken, paramString, paramURI, paramReference, paramDate, paramNumber, paramQuantity, paramSpecial:
 	case paramComposite:
@@ -246,7 +271,7 @@ func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, loc
 		x.unsupport(sp, "", "parameter type not implemented yet")
 		return
 	}
-	col, ok := x.evaluate(doc, sp, res, opts)
+	col, ok := x.evaluate(doc, sp, res, opts, probe)
 	if !ok {
 		return
 	}
@@ -290,7 +315,7 @@ func (x *Extractor) extractParam(doc *fhirpath.Document, sp SearchParameter, loc
 
 // evaluate evalúa la expresión del parámetro. Lo que no se puede evaluar va a
 // Unsupported (de la definición) o a las advertencias (del dato).
-func (x *Extractor) evaluate(doc *fhirpath.Document, sp SearchParameter, res *Result, opts []fhirpath.EvalOption) (types.Collection, bool) {
+func (x *Extractor) evaluate(doc *fhirpath.Document, sp SearchParameter, res *Result, opts []fhirpath.EvalOption, probe *fragmentProbe) (types.Collection, bool) {
 	if sp.Expression == "" {
 		x.unsupport(sp, "", "SearchParameter without expression")
 		return nil, false
@@ -300,10 +325,18 @@ func (x *Extractor) evaluate(doc *fhirpath.Document, sp SearchParameter, res *Re
 		x.unsupport(sp, "", "expression does not compile: "+err.Error())
 		return nil, false
 	}
+	if probe != nil {
+		probe.hit = false
+	}
 	col, err := doc.EvaluateWithOptions(expr, opts...)
 	if err != nil {
 		res.warn(sp, reasonEvaluationPrefix+err.Error())
 		return nil, false
+	}
+	if probe != nil && probe.hit {
+		// El filtro de tipo no pudo decidir el tipo de un hijo contenido de otro
+		// recurso: el índice de este parámetro puede estar incompleto.
+		res.warn(sp, reasonFragmentTarget)
 	}
 	return col, true
 }
@@ -494,19 +527,49 @@ func (ix *Index) addReference(code string, r Reference) {
 }
 
 // parse analiza una referencia con los tipos de recurso del modelo.
-func (x *Extractor) parse(ref string) Reference { return ParseReference(ref, x.model.IsResource) }
+func (x *Extractor) parse(ref string) Reference {
+	return parseReference(ref, x.model.IsResource, x.qualified)
+}
 
 // resolver es el resolvedor sintético de resolve() (plan 001 §2.5): sin acceso
 // al almacenamiento, arma {"resourceType", "id"} desde la referencia literal,
 // para que where(resolve() is Patient) filtre por tipo. Una referencia sin
 // tipo reconocible no se resuelve.
-type resolver struct{ isResource func(string) bool }
+type resolver struct {
+	isResource func(string) bool
+	qualified  bool
+}
+
+// fragmentProbe anota, durante la evaluación de un parámetro, que resolve()
+// recibió una referencia a un contenido de otro recurso. El resolvedor solo ve el
+// texto: el tipo del destino (el hijo) no sale de él, y un parámetro con filtro de
+// tipo (`resolve() is X`) no puede decidirlo (plan 012, D3). Una Extract usa uno
+// y evalúa sus parámetros uno tras otro.
+type fragmentProbe struct{ hit bool }
+
+// probingResolver es el resolvedor de una extracción: lo de base y, además, anota
+// las referencias con fragmento en la sonda.
+type probingResolver struct {
+	base  fhirpath.ReferenceResolver
+	probe *fragmentProbe
+}
+
+func (r *probingResolver) Resolve(ctx context.Context, reference string) ([]byte, error) {
+	b, err := r.base.Resolve(ctx, reference)
+	if err != nil && strings.Contains(reference, "#") && errors.Is(err, errFragmentTarget) {
+		r.probe.hit = true
+	}
+	return b, err
+}
+
+// errFragmentTarget: el tipo del destino de `Tipo/id#hijo` no se conoce por el texto.
+var errFragmentTarget = errors.New("searchindex: the type of a contained resource of another resource is not known from the reference")
 
 // containedResolver es el resolvedor de la evaluación de un recurso contenido:
 // `#x` es un hermano suyo y `#` el contenedor (D5b), que el contenido, evaluado
 // solo, no ve. Lo demás lo resuelve base.
 type containedResolver struct {
-	base        *resolver
+	base        fhirpath.ReferenceResolver
 	container   string
 	containerID string
 	contained   map[string]string // id → tipo de cada contenido del contenedor
@@ -531,7 +594,12 @@ func (r *containedResolver) Resolve(ctx context.Context, reference string) ([]by
 }
 
 func (r *resolver) Resolve(_ context.Context, reference string) ([]byte, error) {
-	ref := ParseReference(reference, r.isResource)
+	ref := parseReference(reference, r.isResource, r.qualified)
+	if ref.Fragment != "" {
+		// El hijo contenido de otro recurso: Type es el del contenedor, no el del
+		// destino; no se resuelve con el tipo equivocado.
+		return nil, fmt.Errorf("%w: %s", errFragmentTarget, reference)
+	}
 	if ref.Type == "" {
 		return nil, fmt.Errorf("searchindex: reference without a type: %s", reference)
 	}

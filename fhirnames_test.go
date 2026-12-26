@@ -255,4 +255,11 @@ var queryLiterals = []string{
 	`"%q: fractional seconds are not part of the date grammar in this FHIR version"`,
 	`"%w: %q: %v"`, `"%w: %q"`, `"%w: %s"`, `"000"`, `"empty token value"`, `"empty uri value"`,
 	`"searchindex: invalid search value"`, `"searchindex: no search rules for this FHIR version"`,
+	// Plan 012, D3: el error del resolvedor de resolve() y el motivo de la
+	// advertencia por una referencia a un contenido de otro recurso, y el «?» que
+	// separa la consulta en una referencia (reference.go); no nombran recursos,
+	// elementos ni parámetros.
+	`"searchindex: the type of a contained resource of another resource is not known from the reference"`,
+	`"reference to a contained resource of another resource: its type is not known from the text, so a type filter cannot decide it"`,
+	`"?"`,
 }

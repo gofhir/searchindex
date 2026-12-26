@@ -22,6 +22,7 @@ import (
 	"testing"
 	"unicode"
 
+	"github.com/gofhir/fhirpath"
 	"golang.org/x/text/runes"
 	"golang.org/x/text/transform"
 	"golang.org/x/text/unicode/norm"
@@ -50,6 +51,27 @@ type rawNode struct {
 	// gramática de una referencia literal (references.html §2.3.0.2). Nil
 	// acepta cualquier nombre de tipo.
 	isResource func(string) bool
+	// r5: la versión entiende `Tipo/id#hijo` (R5 references §2.1.3.0.12), fijado
+	// por rawNodesFor desde el modelo (plan 012, D3).
+	r5 bool
+}
+
+// modelIsR5 dice si el modelo es de R5, que entiende una referencia a un
+// contenido de otro recurso; el parser de producción lo lee de las reglas por
+// versión, y el oráculo del número de versión del modelo.
+func modelIsR5(model fhirpath.Model) bool {
+	vm, ok := model.(fhirpath.VersionedModel)
+	return ok && strings.HasPrefix(vm.FHIRVersion(), "5.")
+}
+
+// rawNodesFor es rawNodes con la gramática de referencias de la versión del modelo.
+func rawNodesFor(values []string, model fhirpath.Model) []rawNode {
+	nodes := rawNodes(values, model.IsResource)
+	r5 := modelIsR5(model)
+	for i := range nodes {
+		nodes[i].r5 = r5
+	}
+	return nodes
 }
 
 // isSource: un objeto de un resultado del que puede salir un valor. Es un
@@ -317,7 +339,7 @@ func refCandidates(o rawNode) []searchindex.Reference {
 			url, version, fragment := canonicalSource(text)
 			return []searchindex.Reference{{Kind: searchindex.KindCanonical, URL: url, Version: version, Fragment: fragment}}
 		}
-		return []searchindex.Reference{readReference(text, "", isResource)}
+		return []searchindex.Reference{readReferenceFor(text, "", isResource, o.r5)}
 	}
 	if rt := str(o.obj, "resourceType"); rt != "" && isResource(rt) {
 		// §3.1.1.4.12: un elemento de tipo Resource.
@@ -328,7 +350,7 @@ func refCandidates(o rawNode) []searchindex.Reference {
 	var r searchindex.Reference
 	switch {
 	case refOK:
-		r = readReference(ref, str(o.obj, "type"), isResource)
+		r = readReferenceFor(ref, str(o.obj, "type"), isResource, o.r5)
 	case str(ident, "system") != "" || str(ident, "value") != "":
 		r = searchindex.Reference{Kind: searchindex.KindLogical}
 		if t := str(o.obj, "type"); isResource(t) {
@@ -350,6 +372,31 @@ func refCandidates(o rawNode) []searchindex.Reference {
 // modelo y la lectura no trae uno, y nunca en contained ni unknown
 // (references.html §2.3.0.1).
 func readReference(text, rtype string, isResource func(string) bool) searchindex.Reference {
+	return readReferenceFor(text, rtype, isResource, false)
+}
+
+// readReferenceFor es readReference con la gramática de R5 si r5: una referencia
+// a un contenido de otro recurso, `[base/]Tipo/id[/_history/v]#hijo` (R5 references
+// §2.1.3.0.12; el hijo con la gramática de id, y `#hijo/_history/v` es inválida).
+// Fragment es el hijo, URL el texto entero, y Reference.type es el tipo del hijo
+// (TargetType), no el del contenedor (plan 012, D3).
+func readReferenceFor(text, rtype string, isResource func(string) bool, r5 bool) searchindex.Reference {
+	if r5 {
+		if head, frag, ok := strings.Cut(text, "#"); ok && head != "" && idGrammar.MatchString(frag) && !strings.Contains(head, "?") {
+			if m := literalRef.FindStringSubmatch(head); m != nil && isResource(m[2]) {
+				r := searchindex.Reference{URL: text, Fragment: frag, Type: m[2], ID: m[3], Version: m[5]}
+				if m[1] == "" {
+					r.Kind = searchindex.KindRelative
+				} else {
+					r.Kind = searchindex.KindAbsolute
+				}
+				if rtype != "" && isResource(rtype) {
+					r.TargetType = rtype
+				}
+				return r
+			}
+		}
+	}
 	r := searchindex.Reference{URL: text, Kind: searchindex.KindUnknown}
 	m := literalRef.FindStringSubmatch(text)
 	literal := m != nil && isResource(m[2])

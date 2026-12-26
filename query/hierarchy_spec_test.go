@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/gofhir/searchindex"
@@ -72,8 +73,14 @@ func TestSpecHierarchyBelowAndAbove(t *testing.T) {
 			var got []string
 			for _, l := range where {
 				ok, err := w.match(t, "Procedure", "at-"+l, procs[l], []query.ParseOption{query.Base("https://example.org/fhir")}, nil, c.key, c.value)
-				if err != nil {
-					t.Errorf("%s at %s: %v", c.name, l, err)
+				// Plan 012 (ADR-014), reemplaza la 011b: `Location/Nowhere` no existe, así
+				// que con `:below` su padre no se puede leer y, si no es la raíz misma
+				// (la igualdad no necesita leer), el resultado es (false, ErrIndeterminate)
+				// y no un false sin error. Con `:above` se lee la cadena de la raíz, que
+				// está completa: (false, nil).
+				wantIndeterminate := l == "Nowhere" && c.key == "location:below" && !strings.Contains(c.value, "Nowhere")
+				if wantIndeterminate != errors.Is(err, query.ErrIndeterminate) || err != nil && !wantIndeterminate {
+					t.Errorf("%s at %s: error %v, want indeterminate=%v", c.name, l, err, wantIndeterminate)
 				}
 				if ok {
 					got = append(got, l)
@@ -282,22 +289,6 @@ func (r incompleteReferrers) Referencing(ctx context.Context, rt, p, tt, tid str
 	return got, err
 }
 
-// Un índice inverso incompleto no puede dar un «no» (nunca un false en su lugar),
-// pero un sí ya alcanzado sigue valiendo.
-func TestSpecHierarchyIncompleteReferrers(t *testing.T) {
-	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
-		w := newWorld(t, envFor(t, v, defs))
-		campus(t, w)
-		w.spy.inner = incompleteReferrers{w.mem}
-		if _, err := w.match(t, "Procedure", "x", procedureAt("x", "Location/B1"), nil, nil, "location:below", "Location/BuildingA"); !errors.Is(err, query.ErrIndeterminate) {
-			t.Errorf("incomplete referrers and no match: %v, want ErrIndeterminate", err)
-		}
-		if ok, err := w.match(t, "Procedure", "x", procedureAt("x", "Location/A101"), nil, nil, "location:below", "Location/BuildingA"); err != nil || !ok {
-			t.Errorf("incomplete referrers but reached: %v %v", ok, err)
-		}
-	})
-}
-
 // Una referencia de la jerarquía a otro tipo no se sigue: la jerarquía es de un
 // tipo consigo mismo (R4 §3.1.1.4.14: «points to another resource of the same type»).
 func TestSpecHierarchyAncestorsStayInTheType(t *testing.T) {
@@ -350,7 +341,13 @@ func TestSpecHierarchyVersionedQueryFollowsOnlyMatchingEdges(t *testing.T) {
 			return out
 		}
 		eq(t, "below root version 2", got("Location/root/_history/2"), []string{"unversioned", "same", "g-plain", "g-same"})
-		eq(t, "below root version 1", got("Location/root/_history/1"), []string{"unversioned", "other", "g-plain", "g-same", "g-of-other"})
+		// Plan 012 (ADR-014), reemplaza la 011b: una arista sin versión se resuelve
+		// contra la versión ACTUAL del padre (política de la librería; R5 §3.2.1.7.8.1
+		// trata del destino de una cadena o de `_include`, no de la clausura
+		// histórica). La actual de `root` es la 2, así que `unversioned` y los que
+		// bajan por él ya no están debajo de `root/_history/1`; la 011b los dejaba
+		// casar con las dos versiones. Casan los que nombran la 1 (other, g-of-other).
+		eq(t, "below root version 1", got("Location/root/_history/1"), []string{"other", "g-of-other"})
 		// Sin versión en la consulta, las aristas no se distinguen por versión.
 		eq(t, "below root", got("Location/root"), []string{"unversioned", "same", "other", "g-plain", "g-same", "g-other", "g-of-other"})
 
@@ -445,81 +442,22 @@ func TestSpecHierarchyAboveVersionedMissingParentIsExcluded(t *testing.T) {
 }
 
 // R5 §3.2.1.7.8.1: «resolving the version named in the reference»: con una
-// consulta `:above=Location/root/_history/2` y solo la versión 1 del servidor, la
-// raíz se resuelve por el respaldo (la actual), pero el conjunto no fija la
-// versión del respaldo: una entrada que nombra `_history/1` no es la raíz que
-// la consulta nombró. Hallazgo 3 de la ronda 3. Los ancestros sí se siguen desde
-// el respaldo, y sin versión en la consulta nada cambia.
-func TestSpecHierarchyAboveVersionedFallbackDoesNotPinTheRootVersion(t *testing.T) {
+// consulta `:above=Location/root/_history/2` y solo la versión 1 en el servidor,
+// la versión nombrada no existe. Plan 012 (ADR-014), reemplaza la 011b: la 011b
+// resolvía la raíz por el respaldo (la actual) y subía desde ella, con lo que
+// `Location/top` casaba; ahora no se leen los padres de otra versión: sin
+// evidencia, la respuesta para lo que no es la raíz es (false, ErrIndeterminate).
+// La igualdad exacta con la versión nombrada no necesita leer, y una entrada que
+// nombra `_history/1` no es la raíz nombrada. Sin versión en la consulta nada
+// cambia.
+func TestSpecHierarchyAboveVersionedFallbackIsIndeterminate(t *testing.T) {
 	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
 		w := newWorld(t, envFor(t, v, defs))
 		w.add(t, "Location", "top", "", res("Location", "top", ""))
 		w.add(t, "Location", "root", "1", res("Location", "root", partOf("Location/top")))
-		got := matching(t, w, "location:above", "Location/root/_history/2",
-			"Location/root/_history/1", "Location/root/_history/2", "Location/top")
-		eq(t, "an entry at the fallback version is not the root named", got,
-			[]string{"Location/root/_history/2", "Location/top"})
-		got = matching(t, w, "location:above", "Location/root", "Location/root/_history/1", "Location/top")
-		eq(t, "unversioned query", got, []string{"Location/root/_history/1", "Location/top"})
-	})
-}
-
-// Hallazgo 2 de la ronda 3: un contenido intermedio en la jerarquía. R4
-// §3.1.1.4.14: «procedures that occurred in locations that are part of
-// location with id 42»; R5 references §2.1.3.0.12: `#id` se resuelve dentro del
-// contenedor. Un Location guardado `R` con `partOf=#ward`, y `ward` contenido
-// en R con `partOf=Location/site`, es hijo de `site` por el contenido. Esa
-// arista no la ve ni el recorrido hacia abajo (la consulta inversa solo ve
-// referencias a recursos del servidor, `Referencing`) ni el recorrido hacia
-// arriba (los padres son referencias locales, sin `#id`): es una pérdida
-// conocida (ADR-013, «Pérdidas conocidas»). Este test fija el comportamiento
-// actual; el esperado de la especificación está en los comentarios de cada caso.
-// Sí se sigue el intermedio cuando la entrada misma es un contenido (caso
-// «through two contained levels» de TestSpecHierarchyFollowsContainedEntries).
-func TestKnownLossHierarchyContainedIntermediate(t *testing.T) {
-	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
-		w := newWorld(t, envFor(t, v, defs))
-		campus(t, w)
-		w.add(t, "Location", "R", "", res("Location", "R", `"partOf":{"reference":"#ward"},"contained":[`+
-			`{"resourceType":"Location","id":"ward","partOf":{"reference":"Location/A101"}}]`))
-		// Según la especificación R es descendiente de A101 y de BuildingA, y
-		// A101 su ancestro; hoy no.
-		if got := matching(t, w, "location:below", "Location/A101", "Location/R"); len(got) != 0 {
-			t.Errorf("below: %v; the loss was fixed, update the test and the ADR (spec: [Location/R])", got)
-		}
-		if got := matching(t, w, "location:above", "Location/R", "Location/A101", "Location/BuildingA"); len(got) != 0 {
-			t.Errorf("above: %v; the loss was fixed, update the test and the ADR (spec: both)", got)
-		}
-		// La entrada contenida sí sigue al intermedio contenido.
-		proc := res("Procedure", "p", `"status":"completed","subject":{"reference":"Patient/p"},"contained":[`+
-			`{"resourceType":"Location","id":"room","partOf":{"reference":"#ward"}},`+
-			`{"resourceType":"Location","id":"ward","partOf":{"reference":"Location/A101"}}],"location":{"reference":"#room"}`)
-		got, err := w.match(t, "Procedure", "p", proc, nil, nil, "location:below", "Location/BuildingA")
-		if err != nil || !got {
-			t.Errorf("a contained entry through a contained intermediate: %v, %v; want true", got, err)
-		}
-	})
-}
-
-// Hallazgo 6 de la ronda 3. R5 §3.2.1.7.8.1: «resolving the version named in
-// the reference»: `room/_history/1` fue hijo de `A/_history/2` y la versión 2
-// de `room` ya no lo es. Una entrada que nombra `room/_history/1` está, por la
-// especificación, debajo de `A/_history/2`. El recorrido hacia abajo pregunta
-// por las referencias que apuntan al recurso (`Referencing`), que solo ven las
-// versiones actuales: el descendiente histórico se pierde. Pérdida conocida
-// (ADR-013, «Pérdidas conocidas»): pide a `Resources` una consulta por versión
-// que su contrato no tiene. Se fija el comportamiento actual.
-func TestKnownLossHierarchyBelowVersionedMissesHistoricalDescendants(t *testing.T) {
-	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
-		w := newWorld(t, envFor(t, v, defs))
-		w.add(t, "Location", "A", "2", res("Location", "A", ""))
-		w.add(t, "Location", "room", "1", res("Location", "room", partOf("Location/A/_history/2")))
-		w.add(t, "Location", "room", "2", res("Location", "room", partOf("Location/B")))
-		// Con la versión actual de room como hijo, sí está.
-		w.add(t, "Location", "room2", "1", res("Location", "room2", partOf("Location/A/_history/2")))
-		got := matching(t, w, "location:below", "Location/A/_history/2", "Location/room2/_history/1", "Location/room/_history/1")
-		// Esperado por la especificación: ambos. Hoy, solo el actual.
-		eq(t, "below a version: the historical descendant is lost", got, []string{"Location/room2/_history/1"})
+		eq(t, "the version named does not exist", verdicts(t, w, "location:above", "Location/root/_history/2",
+			"Location/root/_history/1", "Location/root/_history/2", "Location/top"), []string{"indeterminate", "true", "indeterminate"})
+		eq(t, "unversioned query", verdicts(t, w, "location:above", "Location/root", "Location/root/_history/1", "Location/top"), []string{"true", "true"})
 	})
 }
 

@@ -252,21 +252,22 @@ func TestSpecChainUnfollowableReferences(t *testing.T) {
 	})
 }
 
-// R5 §2.1.3.0.10 (References): «To reference a contained resource in a different
+// R5 §2.1.3.0.12 (References): «To reference a contained resource in a different
 // entry … the reference must include the containing resource. E.g.
-// Observation/123#pat». R4 no tiene ese texto. En la 011a esa forma no se sigue
-// (como una externa): política documentada en la ADR-012, con su soporte en un
-// incremento propio porque cambia la gramática de la ADR-002.
+// Observation/123#pat». R4 y R4B (§2.3.0.8: «References to contained resources
+// are never resolved outside the container resource») no tienen esa forma y no se
+// sigue, sin leer Resources. Plan 012, D3 (fase 2): en R5 sí se sigue al hijo del
+// contenedor (antes de esa fase tampoco; ver TestSpecFragmentChain).
 func TestSpecChainReferenceToAnotherResourcesContained(t *testing.T) {
 	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
 		w := newWorld(t, envFor(t, v, defs))
 		// Observation/123 tiene un Patient contenido #pat que se llama Peter.
 		w.add(t, "Observation", "123", "", res("Observation", "123", `"status":"final","code":{"text":"x"},"contained":[{"resourceType":"Patient","id":"pat","name":[{"family":"Peter"}]}]`))
 		other := res("Observation", "o", `"status":"final","code":{"text":"x"},"subject":{"reference":"Observation/123#pat"}`)
-		w.want(t, "Type/id#x is not followed", false, "Observation", "o", other, "subject:Patient.name", "peter")
+		w.want(t, "Type/id#x is followed only in R5", isR5(v), "Observation", "o", other, "subject:Patient.name", "peter")
 		gets, refs := w.spy.calls()
-		if gets != 0 || refs != 0 {
-			t.Errorf("Resources was called %d/%d times for a reference that is not followed", gets, refs)
+		if wantGets := map[bool]int{true: 1, false: 0}[isR5(v)]; gets != wantGets || refs != 0 {
+			t.Errorf("Resources was called %d/%d times, want %d/0", gets, refs, wantGets)
 		}
 	})
 }

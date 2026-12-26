@@ -971,17 +971,15 @@ func TestKnownLossCanonicalVersionWithoutVersionParameter(t *testing.T) {
 	})
 }
 
-// Hallazgo 8 de la ronda 3. R5 references §2.1.3.0.12: «To reference a contained
-// resource in a different entry within a Parameters or Bundle (or anywhere
-// else), the reference must include the containing resource. E.g.
-// Observation/123#pat»: la referencia de otro recurso al contenido `pat` de
-// `Observation/123`. `ParseReference` la clasifica como desconocida (una URL con
-// fragmento no es una referencia literal) y `Include` no la sigue: no incluye al
-// contenedor ni avisa del tipo de referencia. Pérdida conocida (ADR-013,
-// «Pérdidas conocidas»): el destino es el hijo contenido de otro recurso, y un
-// contenido no tiene identidad en el servidor. Se fija el comportamiento
-// actual; la especificación llevaría a incluir `Observation/123`.
-func TestKnownLossIncludeReferenceToAnotherContainersContained(t *testing.T) {
+// Hallazgo 8 de la ronda 3, cerrado por el plan 012, D3. R5 references §2.1.3.0.12:
+// «To reference a contained resource in a different entry within a Parameters or
+// Bundle (or anywhere else), the reference must include the containing resource.
+// E.g. Observation/123#pat»: la referencia de otro recurso al contenido `pat` de
+// `Observation/123`. En R5 `Include` la sigue e incluye al contenedor (política de
+// la ADR-012); R4 y R4B (§2.3.0.8: «never resolved outside the container
+// resource») no la entienden. El detalle (tipo del hijo, versión) está en
+// TestSpecFragmentInclude.
+func TestSpecIncludeReferenceToAnotherContainersContained(t *testing.T) {
 	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
 		w := newIncWorld(t, envFor(t, v, defs))
 		w.add(t, "Observation", "123", "", obs("123", `,"contained":[{"resourceType":"Patient","id":"pat"}]`))
@@ -991,7 +989,11 @@ func TestKnownLossIncludeReferenceToAnotherContainersContained(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		eq(t, "the container of the referenced contained resource is not included (known loss)", got, nil)
+		if isR5(v) {
+			eq(t, "the container of the referenced contained resource is included", got, []string{"Observation/123"})
+		} else {
+			eq(t, "R4 and R4B do not understand the form", got, nil)
+		}
 		// Control: una referencia literal a un recurso del servidor sí se incluye.
 		r2 := w.add(t, "Observation", "other2", "", obs("other2", subj("Patient/plain")))
 		got, _ = w.include(t, "Observation", []query.Identified{r2}, nil, nil, "_include", "Observation:subject")

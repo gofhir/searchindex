@@ -358,6 +358,11 @@ func referenceText(e searchindex.Reference, text bool) string {
 			url += "#" + fragment
 		}
 		return url
+	case e.Fragment != "":
+		// `Tipo/id#hijo`: la URL completa, para que dos hijos del mismo contenedor
+		// no colapsen (plan 012, D3); es la misma clave que daba el KindUnknown
+		// anterior.
+		return e.URL
 	case e.Type != "" && e.ID != "":
 		return e.Type + "/" + e.ID
 	}

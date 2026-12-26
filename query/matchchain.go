@@ -58,7 +58,7 @@ func (m *matcher) note(n Note) {
 
 // sub es el matcher de otro recurso, con la misma configuración y reglas.
 func (m *matcher) sub(res searchindex.Result, self *identity, c *container) *matcher {
-	return &matcher{res: res, base: m.base, rules: m.rules, cfg: m.cfg, self: self, container: c, current: m.current}
+	return &matcher{res: res, base: m.base, rules: m.rules, cfg: m.cfg, self: self, container: c, current: m.current, hmemo: m.memo()}
 }
 
 // eval juzga un filtro anidado: primero lo que Match juzga de todos los filtros
@@ -93,7 +93,13 @@ func (m *matcher) follow(key string, e searchindex.Reference, wanted func(typ st
 		return m.followContained(searchindex.Reference{Kind: searchindex.KindContained, ID: frag})
 	}
 	loc, ok := m.local(e)
-	if !ok || !wanted(loc.typ) {
+	if !ok || m.invalidQualified(loc) {
+		return target{}, false, nil
+	}
+	if loc.frag != "" {
+		return m.followFragment(key, e, loc, wanted)
+	}
+	if !wanted(loc.typ) {
 		return target{}, false, nil
 	}
 	if m.cfg.resources == nil {
@@ -117,6 +123,53 @@ func (m *matcher) follow(key string, e searchindex.Reference, wanted func(typ st
 	r := found.Resource
 	self := &identity{typ: r.Type, id: r.ID}
 	return target{typ: r.Type, m: m.sub(r.Result, self, &container{typ: r.Type, res: r.Result, self: self})}, true, nil
+}
+
+// invalidQualified dice si loc es una referencia calificada de un contenido a su
+// propio contenedor (o a un hermano suyo por el contenedor): R5 references
+// §2.1.3.0.12 pide `#` o `#id` y «it's never possible to point to the container
+// or a contained resource within it by absolute or versioned reference»; no se
+// resuelve (plan 012, D3).
+func (m *matcher) invalidQualified(loc locator) bool {
+	c := m.container
+	return m.rules.qualifiedContained && m.self != nil && m.self.contained &&
+		c != nil && c.self != nil && loc.typ == c.typ && loc.id == c.self.id
+}
+
+// followFragment lleva `Tipo/id#hijo` (R5 references §2.1.3.0.12) al contenido
+// hijo: lee el contenedor (con la versión que nombra, si la nombra) y sigue al
+// hijo, como una cadena sigue a un contenido (ADR-012).
+func (m *matcher) followFragment(key string, e searchindex.Reference, loc locator, wanted func(typ string) bool) (target, bool, error) {
+	if e.TargetType != "" && !wanted(e.TargetType) {
+		return target{}, false, nil
+	}
+	if m.cfg.resources == nil {
+		return target{}, false, fmt.Errorf("%w: %s/%s#%s", ErrNoResources, loc.typ, loc.id, loc.frag)
+	}
+	version := loc.version
+	if m.current {
+		version = ""
+	}
+	found, err := m.cfg.resources.Get(m.cfg.ctx, loc.typ, loc.id, version)
+	if err != nil {
+		return target{}, false, err
+	}
+	if !found.Exists {
+		return target{}, false, nil
+	}
+	if found.Fallback {
+		m.note(Note{Kind: NoteVersionFallback, Key: key, Type: loc.typ, ID: loc.id, Version: version})
+	}
+	r := found.Resource
+	if !r.Result.ContainedIndexed {
+		return target{}, false, fmt.Errorf("%w: the Result of %s/%s was indexed without its contained resources, #%s cannot be followed", ErrIndeterminate, loc.typ, loc.id, loc.frag)
+	}
+	ce, ok := r.Result.Contained[loc.frag]
+	if !ok || !wanted(ce.Type) {
+		return target{}, false, nil // colgante, o de un tipo que la cadena no busca
+	}
+	c := &container{typ: r.Type, res: r.Result, self: &identity{typ: r.Type, id: r.ID}}
+	return target{typ: ce.Type, m: m.sub(searchindex.Result{Index: ce.Index, Warnings: ce.Warnings}, &identity{typ: ce.Type, id: loc.frag, contained: true}, c)}, true, nil
 }
 
 // followContained resuelve `#id` dentro del recurso que contiene (D5b): `#` es

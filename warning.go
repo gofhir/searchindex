@@ -33,6 +33,10 @@ const (
 	reasonNoEntriesSuffix  = " produced no entries"
 	reasonNotLiteralPrefix = "not a valid literal reference: "
 	reasonCompositePrefix  = "composite component "
+	// reasonFragmentTarget: resolve() recibió una referencia a un contenido de otro
+	// recurso (`Tipo/id#hijo`); el resolvedor solo ve el texto y el tipo del hijo no
+	// sale de él (plan 012, D3). Un filtro `resolve() is X` no lo puede decidir.
+	reasonFragmentTarget = "reference to a contained resource of another resource: its type is not known from the text, so a type filter cannot decide it"
 )
 
 // reasonKinds es la clase de cada motivo fijo. TestWarningKinds comprueba que
@@ -59,7 +63,8 @@ var reasonKinds = map[string]WarningKind{
 	reasonSampledNoOrigin:   WarningNoValue,
 	// special near (plan 004)
 	reasonPositionIncomplete: WarningIncomplete,
-	reasonPositionOutOfRange: WarningNoValue, // fuera de WGS84: no casa, no hay nada perdido (plan 011b, D5)
+	reasonFragmentTarget:     WarningIncomplete, // el filtro de tipo pudo perder la entrada
+	reasonPositionOutOfRange: WarningNoValue,    // fuera de WGS84: no casa, no hay nada perdido (plan 011b, D5)
 }
 
 // kindOfReason clasifica un motivo. Los motivos con una parte variable (el

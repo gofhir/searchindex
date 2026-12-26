@@ -11,7 +11,37 @@ import "strings"
 // URL conserva siempre el texto original. Lo que no es una referencia literal
 // válida (condicional, ruta incompleta, id inválido) es KindUnknown.
 func ParseReference(ref string, isResource func(string) bool) Reference {
+	return parseReference(ref, isResource, false)
+}
+
+// ParseReferenceFor es ParseReference con las reglas de la versión de FHIR
+// (plan 012, D3; ADR-002 enmendada): en R5 una referencia puede nombrar un
+// contenido de otro recurso, `Tipo/id#hijo` y `Tipo/id/_history/v#hijo`, en su
+// forma relativa o con la URL absoluta; en R4 y R4B esas formas no se entienden
+// y la lectura es la de ParseReference. Una versión desconocida se lee como R4.
+//
+// Fragment es el hijo, y Type, ID y Version son los del contenedor. URL conserva
+// el texto original, con el fragmento; la localidad (este servidor u otro) la
+// decide quien consulta, con la base.
+func ParseReferenceFor(ref string, isResource func(string) bool, fhirVersion string) Reference {
+	return parseReference(ref, isResource, qualifiedContainedFor(fhirVersion))
+}
+
+func parseReference(ref string, isResource func(string) bool, qualified bool) Reference {
 	r := Reference{URL: ref, Kind: KindUnknown}
+	if qualified {
+		// §2.1.3.0.12: `Tipo/id#hijo`. Con un `?` no es una referencia literal; con
+		// `/` después del `#` (`#hijo/_history/v`) el fragmento no es un id: inválida.
+		if head, frag, ok := strings.Cut(ref, "#"); ok && head != "" && !strings.Contains(head, "?") && validID(frag) {
+			h := parseReference(head, isResource, false)
+			if h.ID != "" && h.Type != "" && (h.Kind == KindRelative || h.Kind == KindAbsolute) {
+				h.URL, h.Fragment = ref, frag
+				return h
+			}
+			// Sin la ruta Tipo/id, sigue por las reglas de siempre (una URN con
+			// fragmento, una URL absoluta, etc.).
+		}
+	}
 	switch {
 	case ref == "":
 		return r

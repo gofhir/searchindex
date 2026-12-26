@@ -55,9 +55,9 @@ type matcher struct {
 	container *container
 	// current: solo versiones actuales, la regla de los compartimentos (D7).
 	current bool
-	// hcache guarda el recorrido de una jerarquía por valor, dentro de un Match
-	// (plan 011b, D7).
-	hcache map[hierarchyKey]*hierarchySet
+	// hmemo guarda lo leído por las subidas de jerarquía dentro de un Match
+	// (plan 012, D1+D2); lo comparten los matchers de los destinos de una cadena.
+	hmemo *hierarchyMemo
 }
 
 // Match dice si un recurso, ya extraído, casa con la consulta (plan 010, D8):
@@ -532,8 +532,10 @@ func (m *matcher) subsumed(mod string, e searchindex.Token, v Value) (bool, erro
 // --- reference (R4 §3.1.1.4.12 y §3.1.1.4.13, R5 §3.2.1.5.11) ----------------
 
 // locator es la identidad de un recurso de este servidor: lo que una
-// referencia relativa y la absoluta equivalente tienen en común.
-type locator struct{ typ, id, version string }
+// referencia relativa y la absoluta equivalente tienen en común. Con frag es un
+// contenido de ese recurso (`Tipo/id#frag`, R5 §2.1.3.0.12): typ, id y version son
+// los del contenedor.
+type locator struct{ typ, id, version, frag string }
 
 // isBase dice si la URL es una de las base del servidor (opción Base).
 func (m *matcher) isBase(url string) bool {
@@ -551,7 +553,7 @@ func (m *matcher) isBase(url string) bool {
 func (m *matcher) local(r searchindex.Reference) (locator, bool) {
 	switch r.Kind {
 	case searchindex.KindRelative, searchindex.KindResource:
-		return locator{r.Type, r.ID, r.Version}, r.ID != ""
+		return locator{typ: r.Type, id: r.ID, version: r.Version, frag: r.Fragment}, r.ID != ""
 	case searchindex.KindAbsolute:
 		if r.Type == "" || r.ID == "" {
 			return locator{}, false
@@ -560,11 +562,14 @@ func (m *matcher) local(r searchindex.Reference) (locator, bool) {
 		if r.Version != "" {
 			tail += "/_history/" + r.Version
 		}
+		if r.Fragment != "" {
+			tail += "#" + r.Fragment
+		}
 		base, ok := strings.CutSuffix(r.URL, tail)
 		if !ok || !m.isBase(base) {
 			return locator{}, false
 		}
-		return locator{r.Type, r.ID, r.Version}, true
+		return locator{typ: r.Type, id: r.ID, version: r.Version, frag: r.Fragment}, true
 	}
 	return locator{}, false
 }
@@ -612,6 +617,10 @@ func (m *matcher) reference(mod, typeMod string, e searchindex.Reference, v Valu
 		// `#x` es también un canonical que es solo un fragmento (references.html,
 		// «Canonical Reference and Fragments»): casa con la entrada `#x`.
 		qu, qf = "", q.ID
+	case q.Kind == searchindex.KindAbsolute && q.Fragment != "":
+		// La URL absoluta con fragmento también se compara como un canonical con
+		// fragmento (la misma escritura casa contra las dos formas de entrada).
+		qu, qf = strings.TrimSuffix(q.URL, "#"+q.Fragment), q.Fragment
 	}
 	if mod == modBelow {
 		// R4 §3.1.1.4.13 y R5 §3.2.1.6.2: un canonical sin versión casa con
@@ -647,6 +656,11 @@ func (m *matcher) reference(mod, typeMod string, e searchindex.Reference, v Valu
 		eu, ev, ef := e.CanonicalParts()
 		return eu == qu && ef == qf && m.sameVersion(qv, ev)
 	case searchindex.KindAbsolute, searchindex.KindURN:
+		// Un contenido de otro recurso (`Tipo/id#hijo`) guarda la URL con el
+		// fragmento; el valor de una URL externa con fragmento es un canonical.
+		if e.Fragment != "" && q.Kind == searchindex.KindCanonical && q.Version == "" && q.Fragment != "" {
+			return e.URL == q.URL+"#"+q.Fragment
+		}
 		return e.URL == q.URL && e.Version == q.Version
 	}
 	return false
@@ -660,6 +674,7 @@ func (m *matcher) reference(mod, typeMod string, e searchindex.Reference, v Valu
 func (m *matcher) sameResource(q locator, qRelative bool, e locator, typeMod string) bool {
 	switch {
 	case q.id != e.id,
+		q.frag != e.frag, // el destino de `Tipo/id#hijo` es el hijo, no el contenedor
 		q.typ != "" && q.typ != e.typ,
 		typeMod != "" && typeMod != e.typ:
 		return false

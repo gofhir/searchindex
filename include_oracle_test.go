@@ -1,13 +1,17 @@
 package searchindex_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/rand"
+	"regexp"
 	"runtime"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -443,6 +447,255 @@ func (o *incOracle) forward(rng *rand.Rand, limit int) {
 	}
 }
 
+// typeFiltered dice si la parte de la expresión de un parámetro que corresponde a
+// typ (los términos de la unión que empiezan con `typ.`) filtra por el tipo del
+// destino con resolve(): un parámetro así no puede tipar al hijo de `Tipo/id#hijo`.
+// Una expresión con paréntesis se juzga entera.
+func typeFiltered(expr, typ string) bool {
+	if strings.ContainsAny(expr, "()") && !strings.Contains(expr, " | ") {
+		return strings.Contains(expr, "resolve()")
+	}
+	for _, term := range strings.Split(expr, " | ") {
+		if strings.HasPrefix(strings.TrimSpace(term), typ+".") && strings.Contains(term, "resolve()") {
+			return true
+		}
+	}
+	return false
+}
+
+// fragment (plan 012, D3): el destino de la arista de un recurso se reescribe como
+// contenido `c1` de otro recurso del servidor (`H/id#c1`, R5 references
+// §2.1.3.0.12), y `_include` incluye al contenedor si el hijo es de un tipo que el
+// parámetro declara y que `:Target` deja (política de la ADR-012). El esperado sale
+// de la declaración del parámetro y del JSON, sin Include. Un parámetro con filtro de
+// tipo en su expresión no puede tipar al hijo y no entra. En R4 y R4B la forma no
+// se entiende (§2.3.0.8): nada se incluye. El destino original, con su id, está en
+// la memoria como señuelo y nunca se incluye.
+func (o *incOracle) fragment(rng *rand.Rand, limit int) {
+	r5 := o.v.name == "R5"
+	nodes := o.nodesWithEdges(func(n *cNode) bool { return len(n.edges) > 0 })
+	rng.Shuffle(len(nodes), func(i, j int) { nodes[i], nodes[j] = nodes[j], nodes[i] })
+	for seq, n := range nodes {
+		if limit == 0 {
+			return
+		}
+		e := n.edges[0]
+		tg := o.w.nodes[e.typ+"/"+e.id]
+		if tg == nil || o.w.dups[tg.key()] || len(n.tainted) > 0 {
+			continue
+		}
+		var params []string // los parámetros que nombran a tg, y solo a tg
+		same := true
+		for _, f := range n.edges {
+			if f.typ != e.typ || f.id != e.id {
+				same = false
+			}
+			params = append(params, f.param)
+		}
+		if !same {
+			continue
+		}
+		h := o.w.fragmentHolder(n, tg)
+		if h == nil {
+			continue
+		}
+		oraw, hraw, hid, ok := fragmentRewrite(n, tg, h, 100000+seq, seq%2 == 1)
+		if !ok {
+			o.cov.skipped["fragment"]++
+			continue
+		}
+		n2 := &cNode{in: oracleInput{name: n.in.name, rt: n.typ, raw: oraw, leaves: n.in.leaves}, typ: n.typ, id: fmt.Sprintf("fn%d", 100000+seq), tainted: map[string]string{}}
+		hn := &cNode{in: oracleInput{name: h.in.name, rt: h.typ, raw: hraw, leaves: h.in.leaves}, typ: h.typ, id: hid, tainted: map[string]string{}}
+		// Directivas: el parámetro (con y sin :Target del hijo), un :Target de otro tipo
+		// declarado, y `*`.
+		sp, okp := paramOf(o.w.defs, n.typ, e.param)
+		if !okp || o.unsupported(n.typ, e.param) {
+			continue
+		}
+		variants := []incDir{{src: n.typ, code: e.param}, {src: n.typ, code: "*"}, {src: n.typ, code: e.param, ftarg: tg.typ}}
+		for _, t := range sp.Targets {
+			if t != tg.typ {
+				variants = append(variants, incDir{src: n.typ, code: e.param, ftarg: t})
+				break
+			}
+		}
+		d := variants[rng.Intn(len(variants))]
+		want := false
+		if r5 {
+			for _, p := range params {
+				psp, okq := paramOf(o.w.defs, n.typ, p)
+				if !okq || o.unsupported(n.typ, p) || !o.sel(d, n.typ, p) || typeFiltered(psp.Expression, n.typ) {
+					continue
+				}
+				if o.declOK(n.typ, p, tg.typ) && (d.ftarg == "" || d.ftarg == tg.typ) {
+					want = true
+				}
+			}
+		}
+		var wantList []string
+		if want {
+			wantList = []string{hn.typ + "/" + hn.id}
+		}
+		mem := query.NewMemoryResources()
+		version := ""
+		if seq%2 == 1 {
+			version = "1"
+		}
+		mem.Add(query.Identified{Type: hn.typ, ID: hn.id, Version: version, Result: o.w.result(o.t, hn)})
+		mem.Add(ident(o, tg))
+		o.run("fragment", n.typ, []*cNode{n2}, []incDir{d}, nil, wantList, false, mem, "")
+		limit--
+	}
+}
+
+// revFragment (plan 012, D4): `_revinclude` de un canonical con fragmento desde un
+// contenedor de otro tipo. La referencia canonical de un recurso (`U|v`) se reescribe
+// como `U|v#c1` (R4 y R4B §2.3.0.6, R5 §2.1.3.0.8: el destino es el hijo contenido
+// en el recurso `U|v`), y la página es un recurso canónico sintético de un tipo que el
+// parámetro NO declara como destino, con `U` y una versión que la referencia cubre o
+// no, que contiene `c1` de un tipo que el parámetro declara o no. El esperado sale de
+// la declaración del parámetro y de la regla de versión (escrita aparte): el
+// referente entra si la versión se cubre, el hijo es de un tipo del parámetro y de
+// `:Target`, y el parámetro lo sigue la directiva. Los tres tipos de backend (aristas
+// con fragmento, sin fragmento y `Edges` nil) dan lo mismo.
+func (o *incOracle) revFragment(rng *rand.Rand, limit int) {
+	r5 := o.v.name == "R5"
+	var canon []string
+	for ty, ok := range o.canonOK {
+		if ok && o.w.v.model.TypeOf(ty+".contained") != "" {
+			canon = append(canon, ty)
+		}
+	}
+	sort.Strings(canon)
+	nodes := o.nodesWithEdges(func(n *cNode) bool { return len(n.canons) == 1 })
+	rng.Shuffle(len(nodes), func(i, j int) { nodes[i], nodes[j] = nodes[j], nodes[i] })
+	for seq, n := range nodes {
+		if limit == 0 {
+			return
+		}
+		c := n.canons[0]
+		sp, ok := paramOf(o.w.defs, n.typ, c.param)
+		if !ok || o.unsupported(n.typ, c.param) || c.url == "" || len(n.tainted) > 0 || n.hasContained() {
+			continue
+		}
+		var children, others []string // tipos canónicos que el parámetro declara, y los que no
+		for _, ty := range canon {
+			if slices.Contains(sp.Targets, ty) {
+				children = append(children, ty)
+			} else {
+				others = append(others, ty)
+			}
+		}
+		if len(children) == 0 || len(others) == 0 {
+			o.cov.skipped["fragment reverse"]++
+			continue
+		}
+		ct := others[rng.Intn(len(others))]
+		childType := children[rng.Intn(len(children))]
+		if rng.Intn(4) == 0 {
+			childType = others[rng.Intn(len(others))] // un hijo que el parámetro no declara
+		}
+		old := c.url
+		if c.version != "" {
+			old += "|" + c.version
+		}
+		re := regexp.MustCompile(`("reference"\s*:\s*|:\s*)"` + regexp.QuoteMeta(old) + `"`)
+		raw := re.ReplaceAll(n.in.raw, []byte(`${1}"`+old+`#c1"`))
+		if bytes.Equal(raw, n.in.raw) {
+			o.cov.skipped["fragment reverse"]++
+			continue
+		}
+		var m map[string]json.RawMessage
+		if json.Unmarshal(raw, &m) != nil {
+			continue
+		}
+		m["id"] = json.RawMessage(strconv.Quote(fmt.Sprintf("rf%d", seq)))
+		raw, err := json.Marshal(m)
+		if err != nil {
+			continue
+		}
+		n2 := &cNode{in: oracleInput{name: n.in.name, rt: n.typ, raw: raw, leaves: n.in.leaves}, typ: n.typ, id: fmt.Sprintf("rf%d", seq), tainted: map[string]string{}}
+		version := []string{c.version, c.version + ".1", "9.9", ""}[rng.Intn(4)]
+		body := fmt.Sprintf(`{"resourceType":%q,"id":"synpage","url":%q`, ct, c.url)
+		if version != "" {
+			body += fmt.Sprintf(`,"version":%q`, version)
+		}
+		body += fmt.Sprintf(`,"contained":[{"resourceType":%q,"id":"c1"}]}`, childType)
+		pr, err := o.w.x.Extract(ct, []byte(body), nil)
+		if err != nil {
+			o.t.Fatal(err)
+		}
+		page := query.Identified{Type: ct, ID: "synpage", Result: pr}
+		variants := []incDir{{rev: true, src: n.typ, code: c.param}, {rev: true, src: n.typ, code: "*"}, {rev: true, src: n.typ, code: c.param, ftarg: childType}}
+		for _, t := range children {
+			if t != childType {
+				variants = append(variants, incDir{rev: true, src: n.typ, code: c.param, ftarg: t})
+				break
+			}
+		}
+		d := variants[rng.Intn(len(variants))]
+		covered := c.version == "" || version != "" && canonCovers(r5, c.version, version)
+		var want []string
+		if covered && slices.Contains(sp.Targets, childType) && (d.ftarg == "" || d.ftarg == childType) {
+			want = []string{n2.key()}
+		}
+		// El backend: con el fragmento, sin él, o sin aristas.
+		base := query.NewMemoryResources()
+		base.Add(ident(o, n2))
+		var res query.Resources = base
+		switch seq % 3 {
+		case 1:
+			res = stripsEdges{base, true}
+		case 2:
+			res = stripsEdges{base, false}
+		}
+		q, err := query.Parse(o.w.defs, o.w.x.Unsupported(), ct, []query.Param{{Key: d.key(), Value: d.value()}}, query.Location(time.UTC))
+		if err != nil {
+			if errors.Is(err, query.ErrInvalidValue) {
+				o.cov.rejected["fragment reverse"]++
+				continue
+			}
+			o.fail("fragment reverse %s %v: %v", n2.key(), d, err)
+			continue
+		}
+		got, err := query.Include(context.Background(), q, []query.Identified{page}, query.WithResources(res))
+		var gl []string
+		for _, g := range got {
+			gl = append(gl, g.Type+"/"+g.ID)
+		}
+		if err != nil || !slices.Equal(gl, want) {
+			o.fail("fragment reverse %s %s|%s page %s version %q child %s backend %d: %s=%s: %v %v, want %v", n2.key(), c.url, c.version, ct, version, childType, seq%3, d.key(), d.value(), gl, err, want)
+			continue
+		}
+		o.cov.cases["fragment reverse"]++
+		if len(gl) > 0 {
+			o.cov.nonEmpty["fragment reverse"]++
+		} else {
+			o.cov.empty["fragment reverse"]++
+		}
+		limit--
+	}
+}
+
+// stripsEdges es un MemoryResources que no informa el fragmento de las aristas
+// canonical: con keep, devuelve las aristas sin él; sin keep, `Edges` nil.
+type stripsEdges struct {
+	*query.MemoryResources
+	keep bool
+}
+
+func (s stripsEdges) ReferencingCanonical(ctx context.Context, rt, param, url, version string, partial bool) (query.Referrers, error) {
+	got, err := s.MemoryResources.ReferencingCanonical(ctx, rt, param, url, version, partial)
+	if !s.keep {
+		got.Edges = nil
+		return got, err
+	}
+	for i := range got.Edges {
+		got.Edges[i].Fragment = ""
+	}
+	return got, err
+}
+
 func (o *incOracle) nodesWithEdges(f func(*cNode) bool) []*cNode {
 	var out []*cNode
 	for _, k := range o.w.order {
@@ -871,6 +1124,8 @@ func TestIncludeOracle(t *testing.T) {
 			run("rings", func(r *rand.Rand) { o.ringCases(r) })
 			run("metamorphic", func(r *rand.Rand) { o.metamorphic(r, 200) })
 			run("canonical", func(r *rand.Rand) { o.canonical(r, 150) })
+			run("fragment", func(r *rand.Rand) { o.fragment(r, 400) })
+			run("fragment reverse", func(r *rand.Rand) { o.revFragment(r, 300) })
 			reportInclude(t, v.name, o.cov, time.Since(start))
 			for kind, floor := range includeFloors[v.name] {
 				if o.cov.nonEmpty[kind] < floor[0] || o.cov.empty[kind] < floor[1] {
@@ -889,7 +1144,23 @@ var includeFloors = func() map[string]map[string][2]int {
 		"iterate": {400, 22}, "iterate reverse": {95, 70}, "metamorphic permuted page": {160, 0},
 		"canonical": {120, 5}, "canonical reverse": {350, 15}, "ring": {100, 0}, "ring limited": {50, 0},
 	}
-	return map[string]map[string][2]int{"R4": m, "R4B": m, "R5": m}
+	// «fragment»: en R4 y R4B no se incluye nada (§2.3.0.8); los pisos son cerca del
+	// 80 % de lo medido el 26-12-2026 (R4 0/166, R4B 0/163, R5 127/54).
+	m4 := map[string][2]int{}
+	for k, v := range m {
+		m4[k] = v
+	}
+	m4["fragment"] = [2]int{0, 130}
+	// «fragment reverse» (plan 012, D4): medido el 26-12-2026, R4 238/62, R4B 242/58
+	// y R5 33/12 (pocos recursos con una sola referencia canonical en R5).
+	m4["fragment reverse"] = [2]int{190, 45}
+	m5 := map[string][2]int{}
+	for k, v := range m {
+		m5[k] = v
+	}
+	m5["fragment"] = [2]int{100, 40}
+	m5["fragment reverse"] = [2]int{26, 9}
+	return map[string]map[string][2]int{"R4": m4, "R4B": m4, "R5": m5}
 }()
 
 func reportInclude(t *testing.T, version string, c *incCounts, d time.Duration) {

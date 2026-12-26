@@ -32,6 +32,8 @@ type Set struct {
 	conflicts   []searchindex.Conflict
 	arrays      map[string]map[string]bool
 	bindings    map[string]string // ruta → sistema del binding required
+	// compartments: las CompartmentDefinition por canonical (plan 011, D8).
+	compartments map[string]searchindex.CompartmentDefinition
 }
 
 var _ searchindex.Definitions = (*Set)(nil)
@@ -93,6 +95,14 @@ func fromData(d *Data) (*Set, error) {
 		params:      make(map[string][]searchindex.SearchParameter, len(d.Params)),
 		arrays:      make(map[string]map[string]bool, len(d.ArrayPaths)),
 		bindings:    maps.Clone(d.BindingSystems),
+
+		compartments: make(map[string]searchindex.CompartmentDefinition, len(d.Compartments)),
+	}
+	for _, c := range d.Compartments {
+		if _, dup := s.compartments[c.URL]; dup {
+			return nil, fmt.Errorf("definitions: CompartmentDefinition %s twice", c.URL)
+		}
+		s.compartments[c.URL] = cloneCompartment(c)
 	}
 	for _, sp := range d.SearchParameters {
 		if _, dup := s.byURL[sp.URL]; dup {
@@ -204,7 +214,7 @@ func (s *Set) BindingSystem(path string) (string, bool) {
 
 // Equal informa si dos conjuntos tienen las mismas definiciones y se comportan
 // igual: la versión, los parámetros de cada tipo, los conflictos, el catálogo,
-// las rutas repetibles, los sistemas de bindings y los packages.
+// las rutas repetibles, los sistemas de bindings, las CompartmentDefinition y los packages.
 func (s *Set) Equal(o *Set) bool {
 	return s.version == o.version &&
 		slices.Equal(s.packages, o.packages) &&
@@ -213,7 +223,8 @@ func (s *Set) Equal(o *Set) bool {
 		reflect.DeepEqual(s.all, o.all) &&
 		reflect.DeepEqual(s.byURL, o.byURL) &&
 		reflect.DeepEqual(s.arrays, o.arrays) &&
-		reflect.DeepEqual(s.bindings, o.bindings)
+		reflect.DeepEqual(s.bindings, o.bindings) &&
+		reflect.DeepEqual(s.compartments, o.compartments)
 }
 
 // Conflicts implementa searchindex.Definitions: cada (tipo concreto, código)

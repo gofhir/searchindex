@@ -14,7 +14,7 @@ import (
 )
 
 // dataFormat es la versión del formato de Data. Load rechaza otra.
-const dataFormat = 3
+const dataFormat = 4
 
 // Data son las definiciones ya decididas de una versión FHIR, en el formato
 // que se embebe (comprimido) y que lee Load. Lo arma DataFromContext desde un
@@ -40,6 +40,10 @@ type Data struct {
 	// BindingSystems: ruta de un elemento → el único sistema de códigos del
 	// ValueSet de su binding required.
 	BindingSystems map[string]string `json:"bindingSystems"`
+	// Compartments son las CompartmentDefinition de los packages (plan 011,
+	// D8), una por canonical. DataFromContext no las trae: las agrega
+	// DataFromSet, que es lo que usa cmd/gendefs.
+	Compartments []searchindex.CompartmentDefinition `json:"compartments,omitempty"`
 	// Fingerprint es el SHA-256 del resto de Data, normalizado (ver
 	// Data.ComputeFingerprint). Load lo verifica.
 	Fingerprint string `json:"fingerprint"`
@@ -58,6 +62,8 @@ func (d *Data) normalized() Data {
 	sort.SliceStable(n.Conflicts, func(i, j int) bool { return conflictLess(n.Conflicts[i], n.Conflicts[j]) })
 	n.SearchParameters = slices.Clone(d.SearchParameters)
 	sort.SliceStable(n.SearchParameters, func(i, j int) bool { return n.SearchParameters[i].URL < n.SearchParameters[j].URL })
+	n.Compartments = slices.Clone(d.Compartments)
+	sort.SliceStable(n.Compartments, func(i, j int) bool { return n.Compartments[i].URL < n.Compartments[j].URL })
 	n.ArrayPaths = make(map[string][]string, len(d.ArrayPaths))
 	for t, paths := range d.ArrayPaths {
 		p := slices.Clone(paths)

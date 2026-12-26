@@ -461,8 +461,8 @@ func TestParseKeyDestinations(t *testing.T) {
 			"nonexistent", "x", // unknown
 			"birthdate:missing", "bogus", // error
 			"name", "a",
-			"generalPractitioner.name", "x", // cadena
-			"_has:Observation:patient:code", "x", // _has
+			"general-practitioner.name", "x", // cadena (011a)
+			"_has:Observation:patient:code", "x", // _has (011a)
 			"_count", "10", // control
 			"_sort", "family", // control
 			"gender:bogus", "male", // modificador
@@ -492,7 +492,8 @@ func TestParseKeyDestinations(t *testing.T) {
 				t.Errorf("key %d in several places: %s", pos, s)
 			}
 		}
-		if len(q.Filters) != 3 || len(q.Unknown) != 1 || len(q.Errors) != 7 {
+		// La cadena y el _has son filtros desde la 011a (ADR-012).
+		if len(q.Filters) != 5 || len(q.Unknown) != 1 || len(q.Errors) != 5 {
 			t.Errorf("filters %d unknown %d errors %d", len(q.Filters), len(q.Unknown), len(q.Errors))
 		}
 		if q.Unknown[0].Code != "nonexistent" || q.Unknown[0].Value != "x" {

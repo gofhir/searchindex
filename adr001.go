@@ -938,3 +938,49 @@ func decimalField(o *types.ObjectValue, field string) (decimal.Decimal, bool) {
 	}
 	return decimalOf(raw)
 }
+
+// --- recursos contenidos y compartimentos (plan 011a, ADR-012) -----------
+
+// Los nombres de la gramática de los recursos contenidos y de los
+// compartimentos. Son una excepción a la regla 5 con su ADR-012; cada uno tiene
+// su test (TestExtractContained*, TestCompartment*).
+const (
+	// containedElement es DomainResource.contained (R4 domainresource.html,
+	// R5 domainresource.html): los recursos contenidos, que Extract indexa por
+	// separado (D5b).
+	containedElement = "contained"
+	// idElement es Resource.id, con el que se refiere a un contenido (#id).
+	idElement = "id"
+
+	// CompartmentDefinitionType es el tipo de recurso que define un
+	// compartimento (R4 compartmentdefinition.html, R5 compartmentdefinition.html).
+	CompartmentDefinitionType = "CompartmentDefinition"
+	// CompartmentSelf es el valor de CompartmentDefinition.resource.param que
+	// los packages usan para «el recurso que define el compartimento»: `{def}`
+	// no aparece en el texto de la especificación, solo en las instancias
+	// (plan 011, §1.2).
+	CompartmentSelf = "{def}"
+	// PatientCompartmentURL es el canonical de la CompartmentDefinition núcleo
+	// del compartimento Patient. La regla de los pacientes enlazados de R4 y
+	// R4B (R4 §5.6.2: «When a patient is linked to another patient, all the
+	// records associated with the linked patient are in the compartment
+	// associated with the target of the link») es propia de ese compartimento y
+	// va por su canonical, no por su Code ni por la forma de sus filas (plan
+	// 011, D7).
+	PatientCompartmentURL = "http://hl7.org/fhir/CompartmentDefinition/patient"
+)
+
+// resourceTypeKey es la clave que discrimina todo recurso (json.html).
+const resourceTypeKey = "resourceType"
+
+// containedKey es la clave de los contenidos tal como aparece en el JSON, para
+// descartar sin leerlo un recurso que no los tiene.
+var containedKey = []byte(`"` + containedElement + `"`)
+
+// containedPath es la ruta del elemento de los contenidos de un tipo; el modelo
+// responde "" cuando el tipo no lo tiene (Bundle, Parameters).
+func containedPath(resourceType string) string { return resourceType + "." + containedElement }
+
+// jsonEscape es el inicio de un escape \uXXXX: una clave del JSON escrita con él
+// no aparece literal y el atajo de bytes no la ve.
+var jsonEscape = []byte(`\u`)

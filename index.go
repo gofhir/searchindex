@@ -12,6 +12,25 @@ type Result struct {
 	// Warnings son problemas del dato de este recurso: errores de evaluación y
 	// valores que no produjeron ninguna entrada. Nada se descarta en silencio.
 	Warnings []Warning
+	// Contained son los recursos contenidos (DomainResource.contained) indexados
+	// con los parámetros de su propio tipo, por su id local (el de `#id`). No
+	// están en Index: un contenido no es un resultado de búsqueda (R4
+	// §3.1.1.5.5), solo se sigue desde una cadena (plan 011, D5b).
+	Contained map[string]ContainedResource
+	// ContainedIndexed dice que Extract buscó los contenidos de este recurso. Un
+	// Result guardado antes del 011 no lo tiene: sin él, Contained vacío no
+	// prueba que el recurso no tenga contenidos y una referencia `#id` es
+	// indeterminada, no falsa.
+	ContainedIndexed bool
+}
+
+// ContainedResource es un recurso contenido, indexado como cualquier otro
+// recurso de su tipo (plan 011, D5b).
+type ContainedResource struct {
+	// Type es el tipo de recurso del contenido (resourceType).
+	Type     string
+	Index    Index
+	Warnings []Warning
 }
 
 // Warning describe un valor que no se pudo indexar en este recurso.

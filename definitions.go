@@ -82,3 +82,20 @@ type Component struct {
 	Definition string `json:"definition"` // canonical del SearchParameter del componente
 	Expression string `json:"expression"` // relativa a la expresión del composite
 }
+
+// CompartmentDefinition es un compartimento (R4 §3.1.1.2 y compartmentdefinition.html,
+// R5 §3.2.1.2.3): el tipo de recurso que lo define y, por cada tipo de recurso,
+// los parámetros de búsqueda que lo ponen en el compartimento (plan 011, D7).
+// Guarda el canonical con que se resolvió: la regla de los pacientes enlazados
+// depende de él, no de su Code ni de sus filas (dos CompartmentDefinition con
+// el mismo Code, la núcleo y la de ejemplo, no son el mismo compartimento).
+type CompartmentDefinition struct {
+	URL string `json:"url"`
+	// Code es el tipo de recurso que define el compartimento (CompartmentDefinition.code).
+	Code string `json:"code"`
+	// Params son, por tipo de recurso, los CompartmentDefinition.resource.param
+	// de su fila: un código de parámetro, una cadena (resource.param admite
+	// «chained parameters», R5 §5.7.4) o CompartmentSelf. Un tipo sin param no
+	// pertenece al compartimento y no tiene entrada.
+	Params map[string][]string `json:"params,omitempty"`
+}

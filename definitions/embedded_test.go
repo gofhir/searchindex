@@ -290,8 +290,8 @@ func TestEmbeddedMatchesLocks(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			c := openContext(t, name, nil)
-			got, err := definitions.FromContext(c)
+			fset, c := openSet(t, name)
+			got, err := definitions.FromSet(fset, c)
 			if err != nil {
 				t.Fatal(err)
 			}

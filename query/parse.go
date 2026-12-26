@@ -351,10 +351,11 @@ func (p *parser) reference(sp searchindex.SearchParameter, mod string, typed boo
 	case mod == modText || mod == modCodeText:
 		return stringValue(raw)
 	}
-	rv, err := searchindex.ParseReferenceValue(raw, isTypeName)
+	rv, err := searchindex.ParseReferenceValueFor(raw, isTypeName, p.version)
 	if err != nil {
 		return Value{}, err
 	}
+	rv.Reference = p.localFragment(rv.Reference)
 	switch {
 	case typed && !rv.IDOnly:
 		// §3.1.1.4.12: con :[type] el valor es solo el id («subject:Patient=123»).
@@ -381,11 +382,29 @@ func (p *parser) reference(sp searchindex.SearchParameter, mod string, typed boo
 		if err != nil {
 			return Value{}, fmt.Errorf("%w: :%s on %s: %q", err, mod, sp.Code, raw)
 		}
-		if t := rv.Reference.Type; t != "" && !slices.ContainsFunc(hs, func(h searchindex.Hierarchy) bool { return h.ResourceType == t }) {
+		// Con fragmento, Type es el del contenedor y el tipo del hijo no se conoce al
+		// leer: la elegibilidad la juzga Match (plan 012, D3).
+		if t := rv.Reference.Type; t != "" && rv.Reference.Fragment == "" && !slices.ContainsFunc(hs, func(h searchindex.Hierarchy) bool { return h.ResourceType == t }) {
 			return Value{}, fmt.Errorf("%w: :%s on %s: %s is not a hierarchy of %s: %q", ErrInvalidValue, mod, sp.Code, t, sp.Code, raw)
 		}
 	}
 	return Value{Reference: &rv}, nil
+}
+
+// localFragment lee como un contenido de otro recurso (`Tipo/id#hijo`, R5
+// §2.1.3.0.12) una URL absoluta con fragmento y sin versión cuya ruta es
+// `Tipo/id[/_history/v]` bajo una de las base del servidor; con otra base sigue
+// siendo un canonical con fragmento (plan 012, D3).
+func (p *parser) localFragment(r searchindex.Reference) searchindex.Reference {
+	if r.Kind != searchindex.KindCanonical || r.Fragment == "" || r.Version != "" || !searchindex.QualifiedContainedReferences(p.version) {
+		return r
+	}
+	h := searchindex.ParseReference(r.URL, isTypeName)
+	if h.Kind != searchindex.KindAbsolute || h.Type == "" || h.ID == "" || !p.isLocalAbsolute(h) {
+		return r
+	}
+	h.Fragment, h.URL = r.Fragment, r.URL+"#"+r.Fragment
+	return h
 }
 
 // isLocalAbsolute dice si la referencia es una URL absoluta cuya base es una de

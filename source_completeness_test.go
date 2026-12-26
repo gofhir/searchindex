@@ -225,7 +225,7 @@ func invalidSource(c srcCase, n rawNode) bool {
 		}
 		text, rtype = ref, str(n.obj, "type")
 	}
-	return readReference(text, rtype, c.model.IsResource).Kind == searchindex.KindUnknown
+	return readReferenceFor(text, rtype, c.model.IsResource, modelIsR5(c.model)).Kind == searchindex.KindUnknown
 }
 
 // completenessProblems aplica el oráculo a un par recurso-parámetro y devuelve cada
@@ -249,7 +249,7 @@ func completenessProblems(c srcCase) []string {
 	if c.sp.Type == "string" {
 		nodes = stringNodes(jsons)
 	} else {
-		nodes = rawNodes(jsons, c.model.IsResource)
+		nodes = rawNodesFor(jsons, c.model)
 	}
 	warned := func(i int) bool {
 		return slices.ContainsFunc(c.warnings, func(w searchindex.Warning) bool { return w.Value == c.results[i].text })

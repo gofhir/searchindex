@@ -396,6 +396,11 @@ func (x *Extractor) reference(val *types.ObjectValue, add func(Reference)) (outc
 	// Reference.type es una uri: un tipo de recurso o, para modelos lógicos,
 	// una URL absoluta (references.html §2.3.0.1). Solo un tipo de recurso
 	// del modelo completa Type.
+	if r.Fragment != "" && typ != "" && x.model.IsResource(typ) {
+		// `Tipo/id#hijo`: Type es el del contenedor y Reference.type, el del hijo
+		// (plan 012, D3).
+		r.TargetType = typ
+	}
 	if r.Type == "" && typ != "" && x.model.IsResource(typ) && r.Kind != KindContained && r.Kind != KindUnknown && r.Kind != KindDisplay {
 		r.Type = typ
 	}

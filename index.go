@@ -262,8 +262,16 @@ type Reference struct {
 	// Fragment es el fragmento de un canonical, sin el «#»: `url|1.0#vs1` es
 	// URL url, Version 1.0 y Fragment vs1 (references.html, «Canonical
 	// Reference and Fragments»; plan 011b, D6). Antes de la 011b el fragmento
-	// quedaba dentro de URL o de Version: CanonicalParts lee las dos formas.
-	Fragment         string `json:",omitempty"`
+	// quedaba dentro de URL o de Version: CanonicalParts lee las dos formas. En una
+	// referencia relativa o absoluta de R5 (`Observation/123#pat`) es el hijo
+	// contenido en el recurso que nombran Type e ID, y URL es el texto entero
+	// (plan 012, D3).
+	Fragment string `json:",omitempty"`
+	// TargetType es Reference.type de una referencia a un contenido de otro
+	// recurso (`Observation/123#pat`, solo R5): el tipo del hijo, que Type (el
+	// del contenedor) no da. Vacío si el recurso no lo trae o la referencia no
+	// tiene fragmento (plan 012, D3).
+	TargetType       string `json:",omitempty"`
 	IdentifierSystem string // Reference.identifier, para :identifier
 	IdentifierValue  string
 	// Display es Reference.display, que :text de R5 busca (§3.2.1.5.5.13;

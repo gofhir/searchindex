@@ -99,7 +99,7 @@ func (x *Extractor) composite(doc *fhirpath.Document, sp SearchParameter, loc *t
 		}
 		exprs[i] = expr
 	}
-	col, ok := x.evaluate(doc, sp, res, evalOpts)
+	col, ok := x.evaluate(doc, sp, res, evalOpts, nil)
 	if !ok {
 		return
 	}

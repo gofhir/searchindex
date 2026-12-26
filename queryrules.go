@@ -20,6 +20,13 @@ type versionRules struct {
 	// (R5 §3.2.1.7.1: «MAY include the text modifier»). R4 y R4B no lo dicen
 	// (§3.1.1.5.1); plan 011b, D3.
 	sortText bool
+	// qualifiedContained: una referencia puede nombrar un contenido de otro
+	// recurso, `Tipo/id#hijo` y `Tipo/id/_history/v#hijo` (R5 references
+	// §2.1.3.0.12: «the reference must include the containing resource. E.g.
+	// Observation/123#pat»). R4 y R4B (§2.3.0.8: «References to contained
+	// resources are never resolved outside the container resource») no la
+	// entienden. Plan 012, D3; ADR-002 y ADR-014.
+	qualifiedContained bool
 }
 
 // versionRulesByPrefix: por prefijo de FHIRVersion (R4 4.0.x, R4B 4.3.x, R5 5.0.x).
@@ -29,8 +36,21 @@ var versionRulesByPrefix = []struct {
 }{
 	{"4.0.", versionRules{exponentShift: true}},
 	{"4.3.", versionRules{exponentShift: true}},
-	{"5.0.", versionRules{fractionalSeconds: true, sortText: true}},
+	{"5.0.", versionRules{fractionalSeconds: true, sortText: true, qualifiedContained: true}},
 }
+
+// qualifiedContainedFor dice si la versión entiende `Tipo/id#hijo`; una versión
+// desconocida no (la lectura de R4).
+func qualifiedContainedFor(fhirVersion string) bool {
+	r, err := rulesFor(fhirVersion)
+	return err == nil && r.qualifiedContained
+}
+
+// QualifiedContainedReferences dice si la versión de FHIR entiende una
+// referencia a un contenido de otro recurso (`Observation/123#pat`, R5
+// references §2.1.3.0.12): el dato que usa ParseReferenceFor, para quien
+// consulta (plan 012, D3).
+func QualifiedContainedReferences(fhirVersion string) bool { return qualifiedContainedFor(fhirVersion) }
 
 // Prefixes son los prefijos de comparación (search-comparator; R4 §3.1.1.4.5,
 // R5 §3.2.1.5.6), en el orden de la especificación.

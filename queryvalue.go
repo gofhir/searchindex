@@ -357,6 +357,18 @@ type ReferenceValue struct {
 // ParseReferenceValue lee un valor de referencia. Una forma que
 // ParseReference no reconoce es un error: no se ensancha a otra cosa.
 func ParseReferenceValue(s string, isResource func(string) bool) (ReferenceValue, error) {
+	return parseReferenceValue(s, isResource, false)
+}
+
+// ParseReferenceValueFor es ParseReferenceValue con las reglas de la versión de
+// FHIR (ParseReferenceFor): en R5 `Tipo/id#hijo` es un contenido de otro
+// recurso (plan 012, D3). Una URL absoluta con fragmento se lee, como siempre,
+// como un canonical con fragmento: que sea de este servidor lo decide la base.
+func ParseReferenceValueFor(s string, isResource func(string) bool, fhirVersion string) (ReferenceValue, error) {
+	return parseReferenceValue(s, isResource, qualifiedContainedFor(fhirVersion))
+}
+
+func parseReferenceValue(s string, isResource func(string) bool, qualified bool) (ReferenceValue, error) {
 	if parts := escape.SplitPipe(s, 3); len(parts) > 1 {
 		// url|version de un canonical (R4 §3.1.1.4.13, R5 §3.2.1.6.2). La URL se
 		// valida con las mismas reglas que la forma sin versión.
@@ -377,7 +389,10 @@ func ParseReferenceValue(s string, isResource func(string) bool) (ReferenceValue
 	if validID(text) {
 		return ReferenceValue{Reference: Reference{Kind: KindRelative, ID: text, URL: text}, IDOnly: true}, nil
 	}
-	r := ParseReference(text, isResource)
+	// Una URL absoluta con fragmento sigue siendo, como valor, un canonical con
+	// fragmento (abajo): si es de este servidor lo decide quien consulta, con la
+	// base (Parse, plan 012, D3). Solo `Tipo/id#hijo` es una referencia calificada.
+	r := parseReference(text, isResource, qualified && !strings.Contains(text, "://"))
 	if r.Kind == KindUnknown && isURLWithQueryOrFragment(text) {
 		// Una URL absoluta con consulta o fragmento no es una referencia
 		// literal, pero sí un valor válido de un canonical: «Like other URIs,

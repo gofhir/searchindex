@@ -543,31 +543,51 @@ func specReferenceRows() []specRow {
 	}
 }
 
-// Un recurso contenido en otro recurso (R5 references.html §2.1.3.0.10: la
-// forma relativa `Organization/o1#gp1`) hoy se lee como unknown, sin tipo ni
-// id, y con la advertencia «not a valid literal reference»: la gramática de
-// ADR-002 no la conoce, y el oráculo la comparte. Este test documenta ese
-// comportamiento, no lo aprueba. Qué tipo e id indexar queda para un
-// incremento de reference (plan 004 §8.13, R12-2). La forma absoluta con
-// fragmento es inválida según la misma sección («never possible ... by
-// absolute or versioned reference»): unknown es lo correcto.
+// Un recurso contenido en otro recurso (R5 references.html §2.1.3.0.12: la forma
+// `Organization/o1#gp1`, que debe incluir al contenedor). Plan 012, D3: en R5 se
+// lee con el contenedor en Type e ID, el hijo en Fragment y la URL entera; la forma
+// absoluta del mismo texto se guarda tal cual y el servidor decide al consultar si
+// la base es suya. R4 y R4B (§2.3.0.8: «never resolved outside the container
+// resource») no la conocen: unknown, sin tipo ni id, con la advertencia «not a
+// valid literal reference». Antes de la 012 era unknown en las tres versiones
+// (plan 004 §8.13, R12-2).
 func TestSpecContainedInAnotherResourceIsUnknown(t *testing.T) {
-	for _, url := range []string{"Organization/o1#gp1", "http://example.org/fhir/Organization/o1#gp1"} {
-		for _, v := range versions {
-			t.Run(v.name+" "+url, func(t *testing.T) {
-				sp := searchindex.SearchParameter{URL: "urn:test:contained", Code: "ref", Type: "reference", Expression: "Patient.generalPractitioner"}
-				c := probeCase(t, v, sp, `{"resourceType":"Patient","generalPractitioner":[{"reference":"`+url+`"}]}`)
-				want := []searchindex.Reference{{Kind: searchindex.KindUnknown, URL: url}}
-				if got := c.index.References["ref"]; !reflect.DeepEqual(got, want) {
-					t.Fatalf("got %+v, want %+v", got, want)
-				}
-				if len(c.warnings) != 1 || !strings.Contains(c.warnings[0].Reason, "not a valid literal reference") {
-					t.Errorf("warnings: %+v", c.warnings)
-				}
-				if p := completenessProblems(c); len(p) != 0 {
-					t.Errorf("oracle rejects the documented reading: %v", p)
-				}
-			})
+	// Con Reference.type (§2.3.0.1) el hijo tiene tipo: en R5 va a TargetType y el
+	// Type sigue siendo el del contenedor; en R4 y R4B la referencia es unknown y
+	// no se completa.
+	for _, refType := range []string{"", "Group"} {
+		for _, url := range []string{"Organization/o1#gp1", "http://example.org/fhir/Organization/o1#gp1"} {
+			for _, v := range versions {
+				t.Run(v.name+" "+url+" "+refType, func(t *testing.T) {
+					sp := searchindex.SearchParameter{URL: "urn:test:contained", Code: "ref", Type: "reference", Expression: "Patient.generalPractitioner"}
+					typed := ""
+					if refType != "" {
+						typed = `,"type":"` + refType + `"`
+					}
+					c := probeCase(t, v, sp, `{"resourceType":"Patient","generalPractitioner":[{"reference":"`+url+`"`+typed+`}]}`)
+					want := []searchindex.Reference{{Kind: searchindex.KindUnknown, URL: url}}
+					if v.name == "R5" {
+						kind := searchindex.KindRelative
+						if strings.Contains(url, "://") {
+							kind = searchindex.KindAbsolute
+						}
+						want = []searchindex.Reference{{Kind: kind, Type: "Organization", ID: "o1", URL: url, Fragment: "gp1", TargetType: refType}}
+					}
+					if got := c.index.References["ref"]; !reflect.DeepEqual(got, want) {
+						t.Fatalf("got %+v, want %+v", got, want)
+					}
+					if v.name == "R5" {
+						if len(c.warnings) != 0 {
+							t.Errorf("warnings: %+v", c.warnings)
+						}
+					} else if len(c.warnings) != 1 || !strings.Contains(c.warnings[0].Reason, "not a valid literal reference") {
+						t.Errorf("warnings: %+v", c.warnings)
+					}
+					if p := completenessProblems(c); len(p) != 0 {
+						t.Errorf("oracle rejects the documented reading: %v", p)
+					}
+				})
+			}
 		}
 	}
 }

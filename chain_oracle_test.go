@@ -1237,6 +1237,136 @@ func (c *chainChecker) containedChains(t *testing.T) {
 	}
 }
 
+// fragmentRewrite (plan 012, D3): reescribe la arista de o hacia tg como una
+// referencia a un contenido de OTRO recurso, `H/hid#c1` (R5 references §2.1.3.0.12),
+// y arma ese contenedor con tg como su contenido `c1`. Con versioned la referencia
+// nombra la versión 1 del contenedor (`H/hid/_history/1#c1`). Devuelve el JSON del
+// origen y del contenedor, con ids nuevos para que no choquen con la población.
+func fragmentRewrite(o, tg, h *cNode, seq int, versioned bool) (oraw, hraw []byte, hid string, ok bool) {
+	if hasContainedKey(o.in.raw) || hasContainedKey(tg.in.raw) || h.hasContained() {
+		return nil, nil, "", false
+	}
+	child, okc := childOf(tg, "c1")
+	if !okc {
+		return nil, nil, "", false
+	}
+	hraw, okh := containerOf(h, child)
+	if !okh {
+		return nil, nil, "", false
+	}
+	hid = fmt.Sprintf("fh%d", seq)
+	var hm map[string]json.RawMessage
+	if json.Unmarshal(hraw, &hm) != nil {
+		return nil, nil, "", false
+	}
+	hm["id"] = json.RawMessage(strconv.Quote(hid))
+	hraw, err := json.Marshal(hm)
+	if err != nil {
+		return nil, nil, "", false
+	}
+	ref := h.typ + "/" + hid
+	if versioned {
+		ref += "/_history/1"
+	}
+	re := regexp.MustCompile(`("reference"\s*:\s*)"` + regexp.QuoteMeta(tg.typ+"/"+tg.id) + `"`)
+	oraw = re.ReplaceAll(o.in.raw, []byte(`${1}"`+ref+`#c1"`))
+	if bytes.Equal(oraw, o.in.raw) {
+		return nil, nil, "", false
+	}
+	var om map[string]json.RawMessage
+	if json.Unmarshal(oraw, &om) != nil {
+		return nil, nil, "", false
+	}
+	om["id"] = json.RawMessage(strconv.Quote(fmt.Sprintf("fn%d", seq)))
+	oraw, err = json.Marshal(om)
+	return oraw, hraw, hid, err == nil
+}
+
+// fragmentHolder: un recurso de la población, distinto de o y de tg, sin
+// contenidos propios, que se elige según el origen.
+func (w *chainWorld) fragmentHolder(o, tg *cNode) *cNode {
+	start := int(crc32.ChecksumIEEE([]byte("holder" + o.key() + tg.key())))
+	for i := 0; i < len(w.order) && i < 64; i++ {
+		n := w.nodes[w.order[(start+i)%len(w.order)]]
+		if n != nil && n != o && n != tg && !w.dups[n.key()] && !n.hasContained() && n.typ != tg.typ && w.v.model.TypeOf(n.typ+".contained") != "" {
+			return n
+		}
+	}
+	return nil
+}
+
+// fragmentCases es el tope de cadenas por un contenido de otro recurso, por versión.
+const fragmentCases = 400
+
+// fragmentChains (plan 012, D3): el destino de una arista se reescribe como
+// contenido `c1` de otro recurso del servidor y el origen lo referencia por
+// `H/id#c1`. En R5 la cadena sigue al contenido y el esperado sale del JSON del
+// contenido con los oráculos de fuente (como containedChains); con la versión 1 del
+// contenedor en la mitad de los casos. En R4 y R4B esa forma no se entiende
+// (§2.3.0.8) y nada casa. Un parámetro con filtro de tipo (`resolve() is X`) no
+// puede tipar al hijo: da indeterminado, que no cuenta.
+func (c *chainChecker) fragmentChains(t *testing.T) {
+	w := c.w
+	r5 := w.v.name == "R5"
+	count := 0
+	for _, ok := range w.order {
+		if count >= fragmentCases {
+			break
+		}
+		o := w.nodes[ok]
+		byParam := map[string][]cEdge{}
+		for _, e := range o.edges {
+			byParam[e.param] = append(byParam[e.param], e)
+		}
+		params := make([]string, 0, len(byParam))
+		for p := range byParam {
+			params = append(params, p)
+		}
+		sort.Strings(params)
+		for _, p := range params {
+			es := byParam[p]
+			tg := w.nodes[es[0].typ+"/"+es[0].id]
+			if len(es) != 1 || o.tainted[p] != "" || tg == nil || w.dups[tg.key()] {
+				continue
+			}
+			h := w.fragmentHolder(o, tg)
+			if h == nil {
+				c.cov.skips["fragment: no container"]++
+				continue
+			}
+			versioned := count%2 == 1
+			oraw, hraw, hid, okr := fragmentRewrite(o, tg, h, count, versioned)
+			if !okr {
+				c.cov.skips["fragment: the reference cannot be rewritten"]++
+				continue
+			}
+			o2 := &cNode{in: oracleInput{name: o.in.name, rt: o.typ, raw: oraw, leaves: o.in.leaves}, typ: o.typ, id: fmt.Sprintf("fn%d", count), tainted: map[string]string{}}
+			child, _ := childOf(tg, "c1")
+			cont := &cNode{in: oracleInput{name: tg.in.name + "#c1", rt: tg.typ, raw: child, leaves: tg.in.leaves}, typ: tg.typ, id: h.typ + "/" + hid + "#c1", tainted: map[string]string{}}
+			hn := &cNode{in: oracleInput{name: h.in.name, rt: h.typ, raw: hraw, leaves: h.in.leaves}, typ: h.typ, id: hid, tainted: map[string]string{}}
+			mem := query.NewMemoryResources()
+			version := ""
+			if versioned {
+				version = "1"
+			}
+			mem.Add(query.Identified{Type: hn.typ, ID: hn.id, Version: version, Result: w.result(t, hn)})
+			// Señuelo: el destino original, con el mismo id que el contenido nombrado en
+			// otra parte, no es el hijo.
+			mem.Add(query.Identified{Type: tg.typ, ID: tg.id, Result: w.result(t, tg)})
+			count++
+			bucket := "fragment " + o.typ + "." + p
+			for _, q := range w.pickQueries(cont, 4, o.key()+p+"f") {
+				exp := q.exp
+				if !r5 {
+					exp = triNo
+				}
+				key, val := q.params[0].Key, q.params[0].Value
+				c.run("chain fragment", o2, mem, []query.Param{{Key: p + ":" + tg.typ + "." + key, Value: val}}, exp, q.codes, bucket)
+			}
+		}
+	}
+}
+
 const guideCompartmentURL = "http://example.org/fhir/CompartmentDefinition/guide"
 
 // compartmentCandidates: hasta 3 recursos de typ que están en el compartimento
@@ -1330,7 +1460,7 @@ func TestChainOracle(t *testing.T) {
 				}
 			}
 			t.Logf("%s: %d resources (%d repeated ids dropped), %d local edges from %d resources, read in %s", v.name, len(w.nodes), len(w.dups), edges, withEdges, time.Since(start).Round(time.Millisecond))
-			for _, kind := range []string{"chains", "has", "contained", "contained search", "compartments"} {
+			for _, kind := range []string{"chains", "has", "contained", "fragment", "contained search", "compartments"} {
 				cov := newChainCoverage()
 				c := &chainChecker{t: t, w: w, cov: cov}
 				start := time.Now()
@@ -1341,6 +1471,8 @@ func TestChainOracle(t *testing.T) {
 					c.has(t)
 				case "contained":
 					c.containedChains(t)
+				case "fragment":
+					c.fragmentChains(t)
 				case "contained search":
 					c.containedSearch(t)
 				case "compartments":
@@ -1364,11 +1496,12 @@ func TestChainOracle(t *testing.T) {
 // _has 1070/1080/1288 y 748/756/920; compartimentos (con los 400 sintéticos encadenados) 475/478/561 y 2329/2328/3345.
 // Medido el 21-12-2026, `contained` (cadenas por un destino contenido, §6.8 y §6.11, con señuelos y sin destinos que ya tienen `contained`) 3448/3448, 3498/3501 y 3946/3950.
 // Medido el 24-12-2026, `contained search` (`MatchContained`, plan 011b D8; 600 recursos por versión, con y sin id): 2191/2587, 2189/2598 y 2184/2611.
+// Medido el 26-12-2026, `fragment` (cadenas por `Tipo/id#hijo`, plan 012 D3; 400 contenedores por versión): R4 0/1600, R4B 0/1604 (la forma no se entiende), R5 600/600 (y 396 indeterminadas por los parámetros con filtro de tipo).
 // Los pisos son cerca del 80 % de lo medido.
 var chainFloors = map[string]map[string][2]int{
-	"R4":  {"chains": {4000, 4400}, "has": {850, 600}, "contained": {2800, 2800}, "contained search": {1750, 2050}, "compartments": {380, 1800}},
-	"R4B": {"chains": {4000, 4500}, "has": {850, 600}, "contained": {2850, 2850}, "contained search": {1750, 2050}, "compartments": {380, 1800}},
-	"R5":  {"chains": {4500, 5000}, "has": {1000, 700}, "contained": {3250, 3250}, "contained search": {1750, 2050}, "compartments": {450, 2600}},
+	"R4":  {"chains": {4000, 4400}, "has": {850, 600}, "contained": {2800, 2800}, "fragment": {0, 1280}, "contained search": {1750, 2050}, "compartments": {380, 1800}},
+	"R4B": {"chains": {4000, 4500}, "has": {850, 600}, "contained": {2850, 2850}, "fragment": {0, 1280}, "contained search": {1750, 2050}, "compartments": {380, 1800}},
+	"R5":  {"chains": {4500, 5000}, "has": {1000, 700}, "contained": {3250, 3250}, "fragment": {480, 480}, "contained search": {1750, 2050}, "compartments": {450, 2600}},
 }
 
 func reportChainCoverage(t *testing.T, version, kind string, c *chainCoverage, d time.Duration) {

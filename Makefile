@@ -81,6 +81,15 @@ gendefs:
 bench:
 	scripts/bench.sh
 
+# Los benchmarks de BASE contra HEAD_REF en un droplet temporal de DigitalOcean,
+# que se destruye siempre (scripts/bench_do.py). Crea recursos que se pagan:
+# exige CONFIRM_CREATE=yes. Sus pruebas, sin red: scripts/bench_do_test.py.
+.PHONY: bench-do
+BASE ?= 7ff9a1b
+HEAD_REF ?= HEAD
+bench-do:
+	CONFIRM_CREATE=$(CONFIRM_CREATE) python3 -I scripts/bench_do.py run --base $(BASE) --head $(HEAD_REF)
+
 # Reporte de evidencia fechado (carta §3, «Estado generado»): commit, comandos y
 # su salida resumida, en docs/evidence/. El registro de cada incremento enlaza
 # el reporte; no copia cifras a mano.

@@ -242,3 +242,81 @@ P2 sigue siendo pérdida conocida (sin cambio de código): en R5 una consulta `u
 **Why it matters.** A server or library that resolves `url|version`, a `version` search or a version-aware `_include` follows the published SearchParameters, as the specification does not define another way to search by version. For these three types the version cannot be searched or resolved, even though the element exists and the resource is canonical. Reading the element directly is not an option for implementations that derive everything from the published definitions.
 
 **Proposal.** Add `ObservationDefinition`, `SpecimenDefinition` and `TestPlan` to the `base` of `CanonicalResource-version`, with `ObservationDefinition.version`, `SpecimenDefinition.version` and `TestPlan.version` in its expression (or publish one SearchParameter per type, as for other shared codes). Separately, say whether `EvidenceReport` and `MedicationKnowledge` are meant to be canonical resources without a business version.
+
+### 8.7 Code review, ronda 1 (Codex) (26-12-2026)
+
+12 hallazgos. **Aceptados con su sonda: 1 a 9, 11 y 12.** El **10 se rechaza**: ninguno de los 26 composites del núcleo de R5 usa `resolve()`, así que el fragmento no llega a un composite.
+
+| # | Hallazgo | Cambio |
+|---|---|---|
+| 1 | Con `Contenedor/id#hijo`, `:above` tomaba el tipo de la raíz del contenedor | El tipo es el del valor, o el del hijo elegible (`query/hierarchy.go`) |
+| 2 | La memoria de subidas confundía `Observation/box#ward` y `Encounter/box#ward` | La clave incluye el tipo del punto de partida |
+| 3 | El alcance inicial perdía la versión y la arista `#` releía el contenedor actual | `container.version` (`IdentityVersion` o la leída); `#` se resuelve en el `Result` que ya se tiene, también desde una entrada `#`. Sin versión conocida, no satisface una consulta versionada |
+| 4 | La forma calificada desde un contenido casaba como punto de partida de una jerarquía | `invalidQualified` antes de la igualdad y de subir |
+| 5 | Un padre colgante satisfacía cualquier versión pedida | Se nombra sin versión; queda indeterminado |
+| 6 | El tipo del hijo se leía de una versión de respaldo | `Fallback` → indeterminado, al tipar y al subir por `Tipo/id#hijo` |
+| 7 | Una arista sin fragmento y sin evidencia se admitía como común | Solo se admite si el índice tiene una referencia común con esa URL y versión |
+| 8 | El tope de nodos se juzgaba después del lote | Se juzga antes: el punto de partida y a lo más `n` nodos |
+| 9 | Un literal externo ignoraba el fragmento | Se compara la URL completa en los dos lados (`query/match.go`) |
+| 11 | Sin `Canonicals`, la búsqueda D4 se omitía en silencio | `NoteCanonicalNotResolved` (`query/include.go`) |
+| 12 | Los fixtures versionados de los oráculos no distinguían la versión actual | La actual (2) es el contenedor sin el hijo |
+
+**Cambios de aserciones a la vista.** `TestSpecHierarchyContainedEdgeToItsContainer` esperaba que la arista `#` de la copia juzgada subiera a los padres del recurso guardado como actual: ahora `#` es la versión juzgada (hallazgo 3), y el test lo dice así (se llega a sí misma, y desde `MatchContained` a los padres del contenedor). La frase de §8.6 «sin evidencia se admite solo como referencia común» queda reemplazada por el hallazgo 7.
+
+**Tests.** Las sondas pasaron a `query/hierarchy_walk_test.go`, `query/fragment_spec_test.go` y `query/revinclude_fragment_spec_test.go` como `TestSpec*` (3, 5, 7, 8 y 11 en R4, R4B y R5; las de `#hijo` solo en R5). El 6 suma el caso con `Reference.type`.
+
+**Mutaciones** (ids exactos, un worker; `docs/evidence/2026-12-26-1646-mutations.md` y `2026-12-26-1701-mutations.md`). Nuevas: R1f1 a R1f9, R1f11 y R1f12. Se reanclaron CH11, CH15, HI4, HU6, HU7, HU12, HU18, FR18 y RV9; HU10 ya no compilaba desde la fase 2 y se corrigió. Con las de `hierarchy` y RV10, RV11 y RV16, las 40 quedan detectadas (HU10 y HU12 en el segundo reporte; en el primero no compilaban).
+
+**Mutaciones completas sobre lo publicado (`7cf1f5b`, 26-12-2026; `docs/evidence/2026-12-26-1620-mutations.md`):** 634 juzgadas y 192 reutilizadas; dos sin detectar. HU10 no compilaba desde la fase 2 (`set.add` cambió de firma); la ronda 1 la reancló y se detecta. R3a3 (las aristas de `MemoryResources` pierden el fragmento) quedó sin detectar porque `Include` recupera el fragmento desde el índice del referente: el resultado no cambia, pero el backend de referencia incumple el contrato de `Canonicals`. Se agregó `TestSpecMemoryResourcesCanonicalEdgesCarryTheFragment`, que la detecta. Correcciones de la ronda 1 copiadas al repo desde la copia de verificación: `make check` y `make check-packages` rc=0.
+
+### 8.8 Code review, ronda 2 (Codex) (26-12-2026)
+
+7 hallazgos, cada uno con su sonda con el esperado fijado antes de correrla. **Las siete fallaron: los siete se confirman y se corrigen.**
+
+| # | Sonda (obtenido → esperado) | Cambio |
+|---|---|---|
+| 1 | `:above=box/_history/2` sobre el `#` de la versión 1: `true` → `false` (R4, R4B, R5) | Con `:above`, `#` es el contenedor en la versión juzgada; sin versión conocida no satisface una consulta que pide una (`query/hierarchy.go`) |
+| 2 | `location:below=Observation/box#ward` desde `#room`: `false` → `true` (R5) | Un contenido alcanzado por una arista en un contenedor con identidad es el nodo `Tipo/id#hijo`; el `#id` del que parte la subida no |
+| 3 | Consulta versionada con un contenedor `_history/1` que no existe: `false` → indeterminado (R5) | La regla de «arista versionada que no se resuelve, no se sigue» no vale con fragmento: el hijo es desconocido |
+| 4 | Literal externo con `_history` y fragmento, igual a sí mismo: `false` → `true`; `:below`: `false` → `true` (R5) | La versión del `_history` va en la URL; `:below` externo compara la URL completa (`query/match.go`) |
+| 5 | `#` en una cadena sin `Identity`: `false` → indeterminado (R4, R4B, R5) | Se sube desde el `Result` que se tiene; sin un camino probado, indeterminado |
+| 6 | El test del hallazgo 3 de la ronda 1 no tenía un positivo fijado | `TestSpecHierarchyContainerIsTheJudgedVersion` exige `:below=box/_history/1` → `true`; la mutación R2f6 (sin la versión en el alcance `#`) lo hace fallar |
+| 7 | Dos hijos de un contenedor lo leían dos veces: 3 lecturas → 2 (R5; en R4 y R4B la forma no se entiende y el escenario no existe) | `getMemo` pide cada recurso una vez por lote |
+
+**Tests.** Las sondas pasaron a `query/hierarchy_walk_test.go` y `query/fragment_spec_test.go` como `TestSpec*`; ninguna aserción anterior cambió.
+
+**Mutaciones** (ids exactos, un worker; `docs/evidence/2026-12-26-1930-mutations.md`): R2f1 a R2f7 y R1f1 a R1f9, R1f11 y R1f12, las 18 detectadas. R1f9, HU11, HU12, HU13 y FR18 se reanclaron; `docs/evidence/2026-12-26-1924-mutations.md` tiene HU11, HU12, HU13 y FR18 detectadas.
+
+### 8.9 Code review, ronda 3 (Codex) y decisión del usuario (27-12-2026)
+
+La ronda 3, la última, no convergió: 4 hallazgos, ninguno con una respuesta incorrecta. **Decisión del usuario (27-12-2026): «Corregir sin ronda 4».** Sondas con el esperado fijado antes de correrlas:
+
+| # | Hallazgo | Sonda (obtenido → esperado) | Cambio |
+|---|---|---|---|
+| 1 (medio) | Un `#` con versión fijada exige un backend aunque basta la igualdad | R4, R4B y R5: `ErrNoResources` → un contenido que casa, sin error. Confirmado | La versión juzgada se aplica a `#` antes de la igualdad y de subir (`query/hierarchy.go`) |
+| 2 (medio) | Sin `Identity`, un negativo que se puede probar sale `ErrIndeterminate` | R5: indeterminado → `false`; también con una arista del mismo parámetro que vuelve al contenedor. Confirmado | Con `:below`, si el valor nombra un contenido de un recurso de otro tipo, el recorrido completo prueba `false`; volver al contenedor del que parte la subida es un ciclo. `:above` no cambia (ADR-014) |
+| 3 (bajo) | Falta el test del contenedor inexistente con versión | La sonda pasa; la mutación que revierte solo la mitad `!fd.Exists` de R2f3 deja verde el test anterior y hace fallar el caso nuevo. Era cobertura | Caso nuevo en `TestSpecFragmentHierarchyPinnedMissingContainerIsIndeterminate` |
+| 4 (bajo) | El test de hermanos no cubre dos límites | Las sondas pasan; con la guarda `level > 0` quitada o sin la versión del contenedor del hermano, el test anterior queda verde y los casos nuevos fallan. Era cobertura | Casos nuevos en `TestSpecFragmentHierarchySiblingIsAMember` (el `#room` de partida y la versión 1 contra la 2) |
+
+**Tests.** Las sondas pasaron a `TestSpecHierarchyAboveHashEqualityNeedsNoResources`, `TestSpecHierarchyHashWithoutIdentityProvesAnotherType` y los dos tests de fragmentos; ninguna aserción anterior cambió.
+
+**Mutaciones** (ids exactos, un worker; `docs/evidence/2026-12-27-0908-mutations.md`): R3f1 (deshace el arreglo 1), R3f2 y R3f2b (las dos partes del 2), R3f3, R3f4a, R3f4b, R2f, R2f1 a R2f7 y R1f1 a R1f9, R1f11 y R1f12: 24 detectadas; R2f1 no compilaba en ese reporte tras el reanclaje y, corregida, se detecta en `docs/evidence/2026-12-27-0949-mutations.md`. R2f1 se reancló.
+
+**Fuera de los 4 hallazgos, sin corregir:** sin `Identity`, una subida que parte de un `#id` contenido y llega a su arista `#` sigue siendo indeterminada, aunque el `Result` del contenedor está a mano. Es conservador (nunca un `false` falso).
+
+### 8.10 Cierre (27-12-2026)
+
+**Verificación sobre el código final** (con las correcciones de la ronda 3): `make check` y `make check-packages` terminaron con código 0.
+
+**Mutaciones.** No hay una corrida completa sobre el código final. La evidencia son dos corridas, sin mutaciones sin detectar:
+
+- La completa anterior a la ronda 3: [2026-12-26-2010](../evidence/2026-12-26-2010-mutations.md).
+- Las que tocan `query/hierarchy.go`, el único archivo de producción que cambió después: [2026-12-27-1140](../evidence/2026-12-27-1140-mutations.md). Incluye las seis nuevas de la ronda 3.
+
+Se empezó otra completa sobre el código final y se cortó, con el acuerdo del usuario, para no repetir horas de trabajo: llegó a 370, todas fuera de `query/` y todas detectadas; no dejó reporte. Lo que queda sin repetir con el código final son las demás mutaciones de `query/` y las que no alcanzó.
+
+**Code review.** Tres rondas de Codex (§8.7 a §8.9). La tercera no convergió; el usuario decidió corregir sin una cuarta, así que las correcciones de esa ronda no tienen revisión de Codex.
+
+**Benchmark.** Pendiente: la máquina estaba cargada con otras corridas y las cifras no servirían.
+
+**Queda abierto:** el caso conservador de §8.9 y la observación a HL7 de §8.6, en borrador y sin publicar.

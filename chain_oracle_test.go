@@ -1282,6 +1282,26 @@ func fragmentRewrite(o, tg, h *cNode, seq int, versioned bool) (oraw, hraw []byt
 	return oraw, hraw, hid, err == nil
 }
 
+// currentWithoutChild es la versión actual (2) del contenedor de una referencia a
+// la versión 1: el recurso original, sin el contenido nombrado. Quien lea la actual
+// en lugar de la que se nombró no encuentra al hijo.
+func (w *chainWorld) currentWithoutChild(t *testing.T, h *cNode, hid string) query.Identified {
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(h.in.raw, &m); err != nil {
+		t.Fatalf("%s: %v", h.key(), err)
+	}
+	m["id"] = json.RawMessage(strconv.Quote(hid))
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatalf("%s: %v", h.key(), err)
+	}
+	r, err := w.x.Extract(h.typ, raw, nil)
+	if err != nil {
+		t.Fatalf("%s: %v", h.key(), err)
+	}
+	return query.Identified{Type: h.typ, ID: hid, Version: "2", Result: r}
+}
+
 // fragmentHolder: un recurso de la población, distinto de o y de tg, sin
 // contenidos propios, que se elige según el origen.
 func (w *chainWorld) fragmentHolder(o, tg *cNode) *cNode {
@@ -1350,6 +1370,9 @@ func (c *chainChecker) fragmentChains(t *testing.T) {
 				version = "1"
 			}
 			mem.Add(query.Identified{Type: hn.typ, ID: hn.id, Version: version, Result: w.result(t, hn)})
+			if versioned {
+				mem.Add(w.currentWithoutChild(t, h, hn.id))
+			}
 			// Señuelo: el destino original, con el mismo id que el contenido nombrado en
 			// otra parte, no es el hijo.
 			mem.Add(query.Identified{Type: tg.typ, ID: tg.id, Result: w.result(t, tg)})

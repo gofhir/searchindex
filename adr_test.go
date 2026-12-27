@@ -222,6 +222,15 @@ var wantADRCitations = map[string][]string{
 		"TestSpecRevIncludeCanonicalFragmentEdgeIsVerifiedAgainstTheNamedResource", "TestSpecRevIncludeCanonicalFragmentKeepsCommonReferences",
 		"TestSpecRevIncludeCanonicalFragmentParseGates", "TestSpecRevIncludeCanonicalFragmentNeedsACanonicalPage", "TestSpecRevIncludeCanonicalFragmentNeedsTheContainedIndex",
 		"TestIncludeOracle", "make check-packages", "TestSpecCanonicalVersionParameterGap", "make check-packages", "make mutations",
+		"TestSpecFragmentHierarchyRootType", "TestSpecFragmentHierarchyMemoKeepsContainerType", "TestSpecHierarchyContainerIsTheJudgedVersion",
+		"TestSpecFragmentQualifiedSiblingFromContained", "TestSpecHierarchyDanglingParentIsNotThePinnedVersion", "TestSpecFragmentHierarchyFallbackContainerIsIndeterminate",
+		"TestSpecRevIncludeCanonicalFragmentUnverifiedEdgesAreNotAdmitted", "TestSpecHierarchyNodeBudgetBeforeBatch", "TestSpecFragmentExternalLiteral",
+		"TestSpecRevIncludeCanonicalFragmentWithoutCanonicalsIsNoted", "TestChainOracle", "TestIncludeOracle", "make mutations",
+		"TestSpecHierarchyAboveHashIsTheJudgedVersion", "TestSpecHierarchyHashWithoutIdentityIsIndeterminate", "TestSpecFragmentHierarchySiblingIsAMember",
+		"TestSpecFragmentHierarchyPinnedMissingContainerIsIndeterminate", "TestSpecFragmentExternalLiteralWithHistoryAndBelow", "TestSpecFragmentHierarchyReadsAContainerOnce",
+		"TestSpecHierarchyContainerIsTheJudgedVersion", "make mutations",
+		"TestSpecHierarchyAboveHashEqualityNeedsNoResources", "TestSpecHierarchyHashWithoutIdentityProvesAnotherType",
+		"TestSpecFragmentHierarchySiblingIsAMember", "TestSpecFragmentHierarchyPinnedMissingContainerIsIndeterminate", "make mutations",
 	},
 }
 

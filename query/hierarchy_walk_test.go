@@ -447,9 +447,9 @@ func TestSpecHierarchyOldResultWithContainedIsIndeterminate(t *testing.T) {
 }
 
 // Un contenido cuya arista es `#`: el contenedor mismo (R4 references
-// §2.3.0.8: «a reference to the container is "#"»). La entrada `#c` sube al
-// contenedor J (que está en el servidor) y de ahí a CarePlan/p, que está debajo
-// de la raíz: la única forma de llegar es por `#`.
+// §2.3.0.8: «a reference to the container is "#"»), en la versión que se juzga
+// (R5 §2.1.3.0.12, search §3.2.1.7.8.1; plan 012 §8.7). La entrada `#c` sube al
+// contenedor J que se juzga, no a la versión que el servidor tiene como actual.
 func TestSpecHierarchyContainedEdgeToItsContainer(t *testing.T) {
 	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
 		w := newWorld(t, envFor(t, v, defs))
@@ -458,17 +458,29 @@ func TestSpecHierarchyContainedEdgeToItsContainer(t *testing.T) {
 		}
 		w.add(t, "CarePlan", "root", "", plan("root", ""))
 		w.add(t, "CarePlan", "p", "", plan("p", `,"partOf":[{"reference":"CarePlan/root"}]`))
-		// Lo que se juzga es una copia de J cuyo único padre es `#c`; el J guardado
-		// en el servidor está debajo de p.
+		// El J guardado en el servidor está debajo de p; el que se juzga, no: su
+		// único padre es `#c`, cuyo padre es `#`.
 		w.add(t, "CarePlan", "J", "", plan("J", `,"partOf":[{"reference":"CarePlan/p"}]`))
 		j := plan("J", `,"contained":[{"resourceType":"CarePlan","id":"c","status":"active","intent":"plan","subject":{"reference":"Patient/p"},"partOf":[{"reference":"#"}]}],`+
 			`"partOf":[{"reference":"#c"}]`)
-		ok, err := w.match(t, "CarePlan", "J", j, nil, nil, "part-of:below", "CarePlan/root")
+		ok, err := w.match(t, "CarePlan", "J", j, nil, nil, "part-of:below", "CarePlan/J")
 		if err != nil || !ok {
-			t.Errorf("J is below root through #c and #: %v, %v", ok, err)
+			t.Errorf("J is below itself through #c and #: %v, %v", ok, err)
+		}
+		ok, err = w.match(t, "CarePlan", "J", j, nil, nil, "part-of:below", "CarePlan/root")
+		if err != nil || ok {
+			t.Errorf("the judged J has no parent besides itself: %v, %v; want false", ok, err)
+		}
+		// Desde el contenido (MatchContained), `#` sube a los padres del contenedor
+		// juzgado, sin leerlo del servidor.
+		c := plan("K", `,"partOf":[{"reference":"CarePlan/p"}],"contained":[{"resourceType":"CarePlan","id":"c","status":"active","intent":"plan","subject":{"reference":"Patient/p"},"partOf":[{"reference":"#"}]}]`)
+		q := mcQuery(t, w.e, "CarePlan", nil, "_contained", "true", "part-of:below", "CarePlan/root")
+		got, err := matchContained(t, w.e, c, "CarePlan", "K", q, query.WithResources(w.spy))
+		if err != nil || len(got) != 1 {
+			t.Errorf("#c is below root through # and the container: %d matches, %v", len(got), err)
 		}
 		// Sin una identidad para el contenedor, `#` no se puede seguir: indeterminado, no false.
-		q := w.e.parseQ(t, "CarePlan", nil, "part-of:below", "CarePlan/nowhere-near")
+		q = w.e.parseQ(t, "CarePlan", nil, "part-of:below", "CarePlan/nowhere-near")
 		ok, err = query.Match(w.e.extract(t, "CarePlan", j), q, query.WithResources(w.spy))
 		if ok || !errors.Is(err, query.ErrIndeterminate) {
 			t.Errorf("a contained edge to a container without identity: %v, %v; want false, ErrIndeterminate", ok, err)
@@ -497,6 +509,168 @@ func TestSpecHierarchySameContainedIDInTheSameLevel(t *testing.T) {
 		ok, err := w.match(t, "Procedure", "p", js, nil, nil, "based-on:below", "CarePlan/root")
 		if err != nil || !ok {
 			t.Errorf("E is below root through X2's #w: %v, %v", ok, err)
+		}
+	})
+}
+
+// El contenedor de una arista `#` es la versión juzgada, no la actual (R5
+// references §2.1.3.0.12 y search §3.2.1.7.8.1; R4 references §2.3.0.6): la
+// versión 1 solo llega a sí misma por `#w` y `#`; la 2 apunta a `CarePlan/new`.
+func TestSpecHierarchyContainerIsTheJudgedVersion(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		w := newWorld(t, envFor(t, v, defs))
+		v1 := res("CarePlan", "box", `"status":"active","intent":"plan","basedOn":[{"reference":"#w"}],"contained":[`+
+			`{"resourceType":"CarePlan","id":"w","status":"active","intent":"plan","basedOn":[{"reference":"#"}]}]`)
+		v2 := res("CarePlan", "box", `"status":"active","intent":"plan","basedOn":[{"reference":"CarePlan/new"}]`)
+		w.add(t, "CarePlan", "new", "", res("CarePlan", "new", `"status":"active","intent":"plan"`))
+		w.add(t, "CarePlan", "box", "1", v1)
+		w.add(t, "CarePlan", "box", "2", v2)
+		ok, err := w.match(t, "CarePlan", "box", v2, nil, nil, "based-on:below", "CarePlan/new")
+		expectVerdict(t, "control: version 2 itself", ok, err, "true")
+		ok, err = w.match(t, "CarePlan", "box", v1, nil, []query.MatchOption{query.IdentityVersion("1")}, "based-on:below", "CarePlan/new")
+		expectVerdict(t, "version 1", ok, err, "false")
+		// La entrada `#` del contenido juzgado sube desde el mismo contenedor.
+		q := mcQuery(t, w.e, "CarePlan", nil, "_contained", "true", "based-on:below", "CarePlan/new")
+		got, err := matchContained(t, w.e, v1, "CarePlan", "box", q, query.WithResources(w.spy), query.IdentityVersion("1"))
+		expectVerdict(t, "version 1, from the contained resource", len(got) > 0, err, "false")
+		// Positivo fijado: `#` es el contenedor en la versión 1, desde el recurso y
+		// desde su contenido.
+		ok, err = w.match(t, "CarePlan", "box", v1, nil, []query.MatchOption{query.IdentityVersion("1")}, "based-on:below", "CarePlan/box/_history/1")
+		expectVerdict(t, "the judged version itself", ok, err, "true")
+		q = mcQuery(t, w.e, "CarePlan", nil, "_contained", "true", "based-on:below", "CarePlan/box/_history/1")
+		got, err = matchContained(t, w.e, v1, "CarePlan", "box", q, query.WithResources(w.spy), query.IdentityVersion("1"))
+		expectVerdict(t, "the judged version itself, from the contained resource", len(got) > 0, err, "true")
+	})
+}
+
+// Una versión que el servidor no tiene no la satisface un padre colgante: sin
+// evidencia es indeterminado (R5 search §3.2.1.7.8.1; R4 §2.3.0.6; ADR-014).
+func TestSpecHierarchyDanglingParentIsNotThePinnedVersion(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		w := newWorld(t, envFor(t, v, defs))
+		w.add(t, "Location", "room", "", res("Location", "room", partOf("Location/nowhere")))
+		ok, err := w.match(t, "Procedure", "p", procedureAt("p", "Location/room"), nil, nil, "location:below", "Location/nowhere/_history/9")
+		expectVerdict(t, "pinned version of a missing parent", ok, err, "indeterminate")
+		ok, err = w.match(t, "Procedure", "p", procedureAt("p", "Location/room"), nil, nil, "location:below", "Location/nowhere")
+		expectVerdict(t, "the parent that is named, without a version", ok, err, "true")
+	})
+}
+
+// El tope de nodos se juzga antes de pedir cada lote: pasado, es indeterminado
+// (ADR-014, «Costo»).
+func TestSpecHierarchyNodeBudgetBeforeBatch(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		w := newWorld(t, envFor(t, v, defs))
+		plan := func(id, body string) string {
+			return res("CarePlan", id, `"status":"active","intent":"plan"`+body)
+		}
+		based := ""
+		for i, id := range []string{"l1", "l2", "l3", "l4"} {
+			w.add(t, "CarePlan", id, "", plan(id, ""))
+			if i > 0 {
+				based += ","
+			}
+			based += `{"reference":"CarePlan/` + id + `"}`
+		}
+		w.add(t, "CarePlan", "mid", "", plan("mid", `,"basedOn":[`+based+`]`))
+		w.add(t, "CarePlan", "unrelated", "", plan("unrelated", ""))
+		js := plan("c", `,"basedOn":[{"reference":"CarePlan/mid"}]`)
+		ok, err := w.match(t, "CarePlan", "c", js, nil, nil, "based-on:below", "CarePlan/unrelated")
+		expectVerdict(t, "control: default limits", ok, err, "false")
+		ok, err = w.match(t, "CarePlan", "c", js, nil, []query.MatchOption{query.WithIncludeLimit(16, 1)}, "based-on:below", "CarePlan/unrelated")
+		expectVerdict(t, "limit of one resource, five needed", ok, err, "indeterminate")
+		gets, _ := w.spy.calls()
+		if gets != 6 {
+			t.Errorf("%d gets, want 6: five of the first query and only the entry of the second", gets)
+		}
+	})
+}
+
+// Con `:above`, una entrada `#` es el contenedor en la versión que se juzga (R5
+// references §2.1.3.0.12, search §3.2.1.7.8.1; ADR-014): pedir los ancestros de
+// otra versión no casa con ella, y sin una versión conocida no satisface a una
+// consulta que pide una.
+func TestSpecHierarchyAboveHashIsTheJudgedVersion(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		e := envFor(t, v, defs)
+		w := newWorld(t, e)
+		box := res("Location", "box", `"contained":[{"resourceType":"Location","id":"c","partOf":{"reference":"#"}}]`)
+		w.add(t, "Location", "box", "1", box)
+		w.add(t, "Location", "box", "2", res("Location", "box", ""))
+		judged := []query.MatchOption{query.IdentityVersion("1")}
+		for _, c := range []struct {
+			name, key, value, want string
+			opts                   []query.MatchOption
+		}{
+			{"above another version", "partof:above", "Location/box/_history/2", "false", judged},
+			{"above the judged version", "partof:above", "Location/box/_history/1", "true", judged},
+			{"above a version, judged version unknown", "partof:above", "Location/box/_history/1", "false", nil},
+			{"below the judged version", "partof:below", "Location/box/_history/1", "true", judged},
+		} {
+			q := mcQuery(t, e, "Location", nil, "_contained", "true", c.key, c.value)
+			got, err := matchContained(t, e, box, "Location", "box", q, append(c.opts, query.WithResources(w.spy))...)
+			expectVerdict(t, c.name, len(got) > 0, err, c.want)
+		}
+	})
+}
+
+// Sin Identity no se sabe qué recurso nombra `#` (R5 references §2.1.3.0.12): un
+// camino probado desde el contenedor gana; lo que no se prueba no se niega, porque
+// el contenedor puede ser el que la consulta nombra (ADR-014).
+func TestSpecHierarchyHashWithoutIdentityIsIndeterminate(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		e := envFor(t, v, defs)
+		w := newWorld(t, e)
+		w.add(t, "CarePlan", "root", "", res("CarePlan", "root", `"status":"active","intent":"plan"`))
+		plan := func(parent string) string {
+			return res("CarePlan", "c", `"status":"active","intent":"plan","basedOn":[{"reference":"#child"}],`+parent+`"contained":[`+
+				`{"resourceType":"CarePlan","id":"child","status":"active","intent":"plan","partOf":[{"reference":"#"}]}]`)
+		}
+		for _, c := range []struct{ name, key, parent, want string }{
+			{"below, nothing proven", "based-on:CarePlan.part-of:below", "", "indeterminate"},
+			{"below, the container is below the root", "based-on:CarePlan.part-of:below", `"partOf":[{"reference":"CarePlan/root"}],`, "true"},
+			{"above", "based-on:CarePlan.part-of:above", "", "indeterminate"},
+		} {
+			q := e.parseQ(t, "CarePlan", nil, c.key, "CarePlan/root")
+			ok, err := query.Match(e.extract(t, "CarePlan", plan(c.parent)), q, query.WithResources(w.spy))
+			expectVerdict(t, c.name, ok, err, c.want)
+		}
+	})
+}
+
+// Sin Resources, `#` en la versión juzgada es ella misma: la igualdad exacta basta
+// (R5 references §2.1.3.0.12, search §3.2.1.6.3; ADR-014, «Igualdad primero»).
+func TestSpecHierarchyAboveHashEqualityNeedsNoResources(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		e := envFor(t, v, defs)
+		box := res("Location", "box", `"contained":[{"resourceType":"Location","id":"c","partOf":{"reference":"#"}}]`)
+		q := mcQuery(t, e, "Location", nil, "_contained", "true", "partof:above", "Location/box/_history/1")
+		got, err := matchContained(t, e, box, "Location", "box", q, query.IdentityVersion("1"))
+		expectVerdict(t, "the judged version", len(got) == 1, err, "true")
+	})
+}
+
+// Sin Identity, lo que el contenedor no puede ser se niega: un contenido de una
+// Observation no es el CarePlan que contiene ni su hijo, y el recorrido del
+// contenedor está completo, también si vuelve a él (R5 references §2.1.3.0.12,
+// search §3.2.1.6.3; ADR-014).
+func TestSpecHierarchyHashWithoutIdentityProvesAnotherType(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		if !isR5(v) {
+			return
+		}
+		e := envFor(t, v, defs)
+		for _, c := range []struct{ name, parent, value, want string }{
+			{"a child of an Observation", "", "Observation/other#target", "false"},
+			{"the edge back to the container is a cycle", `"partOf":[{"reference":"#child"}],`, "Observation/other#target", "false"},
+			{"a child of a CarePlan may be the container's", "", "CarePlan/other#target", "indeterminate"},
+		} {
+			w := newWorld(t, e)
+			plan := res("CarePlan", "c", `"status":"active","intent":"plan","basedOn":[{"reference":"#child"}],`+c.parent+`"contained":[`+
+				`{"resourceType":"CarePlan","id":"child","status":"active","intent":"plan","partOf":[{"reference":"#"}]}]`)
+			q := e.parseQ(t, "CarePlan", nil, "based-on:CarePlan.part-of:below", c.value)
+			ok, err := query.Match(e.extract(t, "CarePlan", plan), q, query.WithResources(w.spy))
+			expectVerdict(t, c.name, ok, err, c.want)
 		}
 	})
 }

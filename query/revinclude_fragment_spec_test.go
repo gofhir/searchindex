@@ -28,6 +28,30 @@ const (
 	vs2URL = "http://example.org/fhir/ValueSet/vs2"
 )
 
+// El contrato de Canonicals.ReferencingCanonical (plan 012, D4): cada arista
+// trae el fragmento y la versión que nombra el referente. `Include` recupera el
+// fragmento desde el índice cuando falta, así que este test es el que fija que
+// MemoryResources, el backend de referencia de los tests, lo llene. Los
+// canonicals con fragmento valen en las tres versiones (R4 §2.3.0.6, R5
+// §2.1.3.0.8).
+func TestSpecMemoryResourcesCanonicalEdgesCarryTheFragment(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		w := newIncWorld(t, envFor(t, v, defs))
+		w.add(t, "QuestionnaireResponse", "a", "", qr("a", vsURL+"|2.0#q"))
+		w.add(t, "QuestionnaireResponse", "b", "", qr("b", vsURL+"|2.0"))
+		got, err := w.mem.ReferencingCanonical(context.Background(), "QuestionnaireResponse", "questionnaire", vsURL, "2.0", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var edges []string
+		for _, e := range got.Edges {
+			edges = append(edges, e.From.ID+"|"+e.Version+"#"+e.Fragment)
+		}
+		slices.Sort(edges)
+		eq(t, "edges", edges, []string{"a|2.0#q", "b|2.0#"})
+	})
+}
+
 func vsWithContained(id, url, contained string) string {
 	return res("ValueSet", id, `"status":"active","url":"`+url+`","version":"2.0","contained":[`+contained+`]`)
 }
@@ -289,6 +313,64 @@ func TestSpecRevIncludeCanonicalFragmentNeedsTheContainedIndex(t *testing.T) {
 			t.Fatal(err)
 		}
 		eq(t, "page without indexed contents", got, nil)
+		if !slices.Contains(w.noteKinds(), query.NoteCanonicalNotResolved) {
+			t.Errorf("notes %v, want NoteCanonicalNotResolved", w.noteKinds())
+		}
+	})
+}
+
+// Un `_revinclude` verifica a quién nombra cada referente con una arista sin
+// fragmento: otra URL o versión no es de la página (R5 search §3.2.1.7.8.1, R4
+// references §2.3.0.6).
+func TestSpecRevIncludeCanonicalFragmentUnverifiedEdgesAreNotAdmitted(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		w := newIncWorld(t, envFor(t, v, defs))
+		q := w.add(t, "Questionnaire", "q1", "", res("Questionnaire", "q1", `"status":"active","url":"`+qURL+`","version":"2.0","contained":[`+childQuestionnaire+`]`))
+		a := w.add(t, "QuestionnaireResponse", "a", "", qr("a", qURL+"|2.0"))
+		b := w.add(t, "QuestionnaireResponse", "b", "", qr("b", "http://example.org/fhir/Questionnaire/other"))
+		c := w.add(t, "QuestionnaireResponse", "c", "", qr("c", qURL+"|3.0#item1"))
+		back := fixedReferrers{MemoryResources: w.mem, refs: []query.Identified{a, b, c}}
+		got, err := w.include(t, "Questionnaire", []query.Identified{q}, back, nil, "_revinclude", "QuestionnaireResponse:questionnaire")
+		if err != nil {
+			t.Fatal(err)
+		}
+		eq(t, "only the referrer of U|2.0", got, []string{"QuestionnaireResponse/a"})
+	})
+}
+
+// fixedReferrers devuelve siempre los mismos referentes, con aristas sin fragmento.
+type fixedReferrers struct {
+	*query.MemoryResources
+	refs []query.Identified
+}
+
+func (f fixedReferrers) ReferencingCanonical(context.Context, string, string, string, string, bool) (query.Referrers, error) {
+	out := query.Referrers{Resources: f.refs}
+	for _, r := range f.refs {
+		out.Edges = append(out.Edges, query.Edge{From: r})
+	}
+	return out, nil
+}
+
+// Sin Canonicals, el referente de un hijo de la página no se puede buscar: se
+// avisa (R4 references §2.3.0.6, R5 §2.1.3.0.8).
+func TestSpecRevIncludeCanonicalFragmentWithoutCanonicalsIsNoted(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		w := newIncWorld(t, envFor(t, v, defs))
+		const u = "http://example.org/fhir/Questionnaire/inside"
+		vs := w.add(t, "ValueSet", "vs", "", vsWithContained("vs", vsURL, `{"resourceType":"Questionnaire","id":"q","status":"active","url":"`+u+`"}`))
+		w.add(t, "QuestionnaireResponse", "r", "", qr("r", vsURL+"|2.0#q"))
+		full, err := w.include(t, "ValueSet", []query.Identified{vs}, nil, nil, "_revinclude", "QuestionnaireResponse:questionnaire")
+		if err != nil {
+			t.Fatal(err)
+		}
+		eq(t, "control: with Canonicals", full, []string{"QuestionnaireResponse/r"})
+		back := struct{ query.Resources }{w.mem}
+		got, err := w.include(t, "ValueSet", []query.Identified{vs}, back, nil, "_revinclude", "QuestionnaireResponse:questionnaire")
+		if err != nil {
+			t.Fatal(err)
+		}
+		eq(t, "without Canonicals", got, nil)
 		if !slices.Contains(w.noteKinds(), query.NoteCanonicalNotResolved) {
 			t.Errorf("notes %v, want NoteCanonicalNotResolved", w.noteKinds())
 		}

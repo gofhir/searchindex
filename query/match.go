@@ -93,7 +93,7 @@ func Match(res searchindex.Result, q Query, opts ...MatchOption) (bool, error) {
 		}
 		m.self = id
 	}
-	m.container = &container{typ: q.ResourceType, res: res, self: m.self}
+	m.container = &container{typ: q.ResourceType, res: res, self: m.self, version: m.cfg.identVersion}
 	if q.Contained == ContainedTrue {
 		// «true: search and return only contained resources» (R4 §3.1.1.5.5,
 		// R5 §3.2.1.7.8.4): un recurso que no es contenido no se devuelve.
@@ -631,7 +631,8 @@ func (m *matcher) reference(mod, typeMod string, e searchindex.Reference, v Valu
 			eu, ev, ef := e.CanonicalParts()
 			return eu == qu && ef == qf && (qv == "" || searchindex.CanonicalVersionCovers(qv, ev))
 		case searchindex.KindAbsolute:
-			return e.URL == qu && qv == "" && qf == ""
+			// Fuera de este servidor no hay jerarquía: la URL literal completa.
+			return withFragment(e.URL, e.Fragment) == withFragment(qu, qf) && qv == ""
 		}
 		return false
 	}
@@ -656,14 +657,21 @@ func (m *matcher) reference(mod, typeMod string, e searchindex.Reference, v Valu
 		eu, ev, ef := e.CanonicalParts()
 		return eu == qu && ef == qf && m.sameVersion(qv, ev)
 	case searchindex.KindAbsolute, searchindex.KindURN:
-		// Un contenido de otro recurso (`Tipo/id#hijo`) guarda la URL con el
-		// fragmento; el valor de una URL externa con fragmento es un canonical.
-		if e.Fragment != "" && q.Kind == searchindex.KindCanonical && q.Version == "" && q.Fragment != "" {
-			return e.URL == q.URL+"#"+q.Fragment
-		}
-		return e.URL == q.URL && e.Version == q.Version
+		// La URL completa, con el fragmento, en los dos lados: el índice guarda
+		// la URL entera y el valor de una URL externa puede llevarlo aparte.
+		// La versión de un `_history` va en la URL: la consulta que la lee como
+		// canonical con fragmento no la repite en Version.
+		return withFragment(e.URL, e.Fragment) == withFragment(q.URL, q.Fragment) && (q.Version == "" || e.Version == q.Version)
 	}
 	return false
+}
+
+// withFragment es la URL con su fragmento, lo lleve ya o no.
+func withFragment(url, fragment string) string {
+	if fragment == "" || strings.HasSuffix(url, "#"+fragment) {
+		return url
+	}
+	return url + "#" + fragment
 }
 
 // sameResource compara dos identidades de este servidor. Con :[type], el tipo

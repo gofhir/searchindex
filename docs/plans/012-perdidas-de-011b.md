@@ -317,6 +317,10 @@ Se empezó otra completa sobre el código final y se cortó, con el acuerdo del 
 
 **Code review.** Tres rondas de Codex (§8.7 a §8.9). La tercera no convergió; el usuario decidió corregir sin una cuarta, así que las correcciones de esa ronda no tienen revisión de Codex.
 
-**Benchmark.** Pendiente: la máquina estaba cargada con otras corridas y las cifras no servirían.
+**Benchmark.** [2026-12-27-1356](../evidence/2026-12-27-1356-bench-do.md), con `make bench-do`: `7ff9a1b` (antes del 012) contra `3c4a2e4` (el contenido de `main` tras el PR #9), en un droplet temporal de CPU compartida.
+
+- **Tiempos de `Extract`, `Parse` y `Match`:** ninguna diferencia distinguible. El ruido entre rondas es grande, así que esto descarta un empeoramiento grande, no uno chico.
+- **Memoria:** `Match` reserva 16 bytes más por operación, con las mismas asignaciones. El resto, sin cambios relevantes.
+- **Jerarquías:** `BenchmarkHierarchy` compara los dos recorridos dentro de la versión nueva. Subir evita el caso caro de muchos descendientes y cuesta más en una jerarquía profunda cuando la respuesta es negativa.
 
 **Queda abierto:** el caso conservador de §8.9 y la observación a HL7 de §8.6, en borrador y sin publicar.

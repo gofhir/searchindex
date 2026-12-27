@@ -573,6 +573,11 @@ func (m *matcher) includeLevel(specs []IncludeSpec, frontier []Identified) ([]Id
 					direct := (len(sp.Targets) == 0 || slices.Contains(sp.Targets, r.Type)) && (s.Target == "" || r.Type == s.Target)
 					url, version := canonicalOf(r)
 					canonical := url != "" && hasCanonical && slices.Contains(s.CanonicalTypes, r.Type)
+					// Sin Canonicals, el referente de un hijo de la página (D4) no se
+					// puede buscar: se avisa, no se omite en silencio.
+					if !direct && !hasCanonical && url != "" && slices.Contains(s.CanonicalTypes, r.Type) && len(s.canonicalTargets(sp)) > 0 {
+						notifyCanonical(s.Key, url, version)
+					}
 					if !direct && !canonical {
 						continue
 					}
@@ -717,14 +722,9 @@ func (m *matcher) runGroup(g *batchGroup, s IncludeSpec, cands map[incKey]Identi
 					// Una arista sin fragmento es ambigua: puede venir de `Edges` nil
 					// (sintetizada) o de un backend que no lo llena. Se verifica con
 					// las referencias del parámetro en el índice del referente.
-					var verified bool
-					frags, plain, verified = canonicalEdgeFragments(e.From, c.req)
-					if !verified {
-						// Sin evidencia en el índice es una referencia sin fragmento: se
-						// admite si la página es destino del parámetro; si solo valen las
-						// de fragmento, no queda nada que verificar y no se admite.
-						plain = true
-					}
+					// Sin una referencia en el índice que nombre esa URL y versión, no
+					// se admite.
+					frags, plain = canonicalEdgeFragments(e.From, c.req)
 				}
 				if plain && !c.fragOnly {
 					cands[keyOf(e.From)] = e.From
@@ -774,10 +774,10 @@ func (m *matcher) runGroup(g *batchGroup, s IncludeSpec, cands map[incKey]Identi
 }
 
 // canonicalEdgeFragments lee, del índice de un referente, las referencias
-// canonical de la solicitud: los fragmentos de las que nombran un hijo, si
-// alguna es sin fragmento (plain) y si hubo evidencia (verified: al menos una
-// referencia que casa con la URL y la versión pedidas).
-func canonicalEdgeFragments(from Identified, req CanonicalReferrersRequest) (frags []string, plain, verified bool) {
+// canonical de la solicitud (las que casan con la URL y la versión pedidas):
+// los fragmentos de las que nombran un hijo, y si alguna es sin fragmento
+// (plain).
+func canonicalEdgeFragments(from Identified, req CanonicalReferrersRequest) (frags []string, plain bool) {
 	for _, e := range from.Result.Index.References[req.Param] {
 		if e.Kind != searchindex.KindCanonical {
 			continue
@@ -786,14 +786,13 @@ func canonicalEdgeFragments(from Identified, req CanonicalReferrersRequest) (fra
 		if !canonicalVersionMatches(eu, ev, req.URL, req.Version, req.Partial) {
 			continue
 		}
-		verified = true
 		if frag == "" {
 			plain = true
 		} else {
 			frags = append(frags, frag)
 		}
 	}
-	return frags, plain, verified
+	return frags, plain
 }
 
 // canonicalVersionMatches dice si una referencia canonical (url y versión) es

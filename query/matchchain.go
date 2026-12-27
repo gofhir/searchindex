@@ -24,6 +24,8 @@ type container struct {
 	typ  string
 	res  searchindex.Result
 	self *identity
+	// version es la versión de res, si se conoce.
+	version string
 }
 
 // Identity es la identidad del recurso que se juzga. La da quien llama: no se
@@ -122,7 +124,7 @@ func (m *matcher) follow(key string, e searchindex.Reference, wanted func(typ st
 	}
 	r := found.Resource
 	self := &identity{typ: r.Type, id: r.ID}
-	return target{typ: r.Type, m: m.sub(r.Result, self, &container{typ: r.Type, res: r.Result, self: self})}, true, nil
+	return target{typ: r.Type, m: m.sub(r.Result, self, &container{typ: r.Type, res: r.Result, self: self, version: r.Version})}, true, nil
 }
 
 // invalidQualified dice si loc es una referencia calificada de un contenido a su
@@ -168,7 +170,7 @@ func (m *matcher) followFragment(key string, e searchindex.Reference, loc locato
 	if !ok || !wanted(ce.Type) {
 		return target{}, false, nil // colgante, o de un tipo que la cadena no busca
 	}
-	c := &container{typ: r.Type, res: r.Result, self: &identity{typ: r.Type, id: r.ID}}
+	c := &container{typ: r.Type, res: r.Result, self: &identity{typ: r.Type, id: r.ID}, version: r.Version}
 	return target{typ: ce.Type, m: m.sub(searchindex.Result{Index: ce.Index, Warnings: ce.Warnings}, &identity{typ: ce.Type, id: loc.frag, contained: true}, c)}, true, nil
 }
 
@@ -247,7 +249,7 @@ func (m *matcher) has(f Filter) (bool, error) {
 	var errs []error
 	for _, x := range refs.Resources {
 		xs := &identity{typ: x.Type, id: x.ID}
-		sub := m.sub(x.Result, xs, &container{typ: x.Type, res: x.Result, self: xs})
+		sub := m.sub(x.Result, xs, &container{typ: x.Type, res: x.Result, self: xs, version: x.Version})
 		ok, err := sub.eval(h.Next)
 		if err != nil {
 			errs = append(errs, err)

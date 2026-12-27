@@ -542,6 +542,9 @@ func (o *incOracle) fragment(rng *rand.Rand, limit int) {
 			version = "1"
 		}
 		mem.Add(query.Identified{Type: hn.typ, ID: hn.id, Version: version, Result: o.w.result(o.t, hn)})
+		if version != "" {
+			mem.Add(o.w.currentWithoutChild(o.t, h, hn.id))
+		}
 		mem.Add(ident(o, tg))
 		o.run("fragment", n.typ, []*cNode{n2}, []incDir{d}, nil, wantList, false, mem, "")
 		limit--

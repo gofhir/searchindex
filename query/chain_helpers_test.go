@@ -143,3 +143,11 @@ func targetTypes(f query.Filter) []string {
 }
 
 var _ = definitions.R4
+
+// expectVerdict compara el veredicto de un (match, error) con el esperado.
+func expectVerdict(t testing.TB, name string, ok bool, err error, want string) {
+	t.Helper()
+	if got := verdict(ok, err); got != want {
+		t.Errorf("%s: got %s (match=%v, err=%v), want %s", name, got, ok, err, want)
+	}
+}

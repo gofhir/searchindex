@@ -53,6 +53,10 @@ func newHierarchySet() *hierarchySet {
 	return &hierarchySet{members: map[string]bool{}, pinned: map[string]bool{}}
 }
 
+// name suma un nodo que se nombra pero del que no se sabe la versión: no
+// satisface a una consulta que pide una.
+func (s *hierarchySet) name(typ, id, frag string) { s.members[nodeKey(typ, id, frag)] = true }
+
 // add suma un nodo del recorrido.
 func (s *hierarchySet) add(typ, id, version, frag string) {
 	k := nodeKey(typ, id, frag)
@@ -115,8 +119,19 @@ func (m *matcher) hierarchical(f Filter, e searchindex.Reference, v Value) (bool
 		return m.hierarchicalContained(f, e, ql, versioned)
 	}
 	el, ok := m.entryLocator(e)
-	if !ok {
+	self := e.Kind == searchindex.KindContained // `#`: el contenedor, que se juzga
+	if self && !ok {
+		return m.hierarchicalUnidentified(f, ql, versioned)
+	}
+	// R5 §2.1.3.0.12: la forma calificada desde un contenido hacia su contenedor o
+	// un hermano es inválida: no casa ni se sube desde ella.
+	if !ok || e.Kind != searchindex.KindContained && m.invalidQualified(el) {
 		return false, nil
+	}
+	// `#` es el contenedor en la versión juzgada: la igualdad exacta la ve sin
+	// leer nada. Una consulta sin versión compara el recurso, como siempre.
+	if self && versioned {
+		el.version = m.container.version
 	}
 	// El tipo que juzga la jerarquía: el de la entrada, o el del hijo si nombra un
 	// contenido de otro recurso (Reference.type, la restricción del parámetro, o
@@ -149,26 +164,71 @@ func (m *matcher) hierarchical(f Filter, e searchindex.Reference, v Value) (bool
 		var set *hierarchySet
 		var typ, id, version, frag string
 		if f.Modifier == modBelow {
-			set = m.climb(f, h, hop{typ: el.typ, id: el.id, version: el.version, frag: el.frag}, versioned)
+			from := hop{typ: el.typ, id: el.id, version: el.version, frag: el.frag}
+			if e.Kind == searchindex.KindContained {
+				// `#` es el contenedor que ya se tiene, en la versión juzgada: no se
+				// vuelve a leer (la lectura daría la actual).
+				from = hop{typ: el.typ, id: el.id, scope: m.containerScope()}
+			}
+			set = m.climb(f, h, from, versioned)
 			typ, id, version, frag = etyp, ql.id, ql.version, ql.frag
 			if ql.frag != "" {
 				typ = ql.typ
 			}
 		} else {
-			start := hop{typ: el.typ, id: ql.id, version: ql.version, root: true}
+			// El tipo de la raíz es el del valor, o el elegible (el del hijo) con un
+			// valor de solo id; nunca el del contenedor de la entrada.
+			start := hop{typ: etyp, id: ql.id, version: ql.version, root: true}
 			if ql.frag != "" {
 				start = hop{typ: ql.typ, id: ql.id, version: ql.version, frag: ql.frag, root: true}
 			}
 			set = m.climb(f, h, start, versioned)
 			typ, id, version, frag = el.typ, el.id, el.version, el.frag
 		}
-		if set.has(typ, id, version, frag, versioned) {
+		// Con `:above`, el `#` de un recurso sin versión conocida no satisface a
+		// una consulta que pide una.
+		unknown := self && f.Modifier != modBelow && versioned && version == ""
+		if !unknown && set.has(typ, id, version, frag, versioned) {
 			return true, nil
 		}
 		if set.err != nil {
 			errs = append(errs, set.err)
 		}
 	}
+	return false, errors.Join(errs...)
+}
+
+// hierarchicalUnidentified juzga una entrada `#` cuando no se sabe qué recurso
+// es el contenedor (sin Identity): con `:below` se sube desde el Result que ya se
+// tiene y un camino probado gana. Sin él, `:below` es false si el valor nombra un
+// contenido de un recurso de otro tipo (el contenedor no puede ser el destino);
+// lo demás, y `:above`, no se puede negar.
+func (m *matcher) hierarchicalUnidentified(f Filter, ql locator, versioned bool) (bool, error) {
+	typ := m.container.typ
+	edges := edgesOf(f.Hierarchy, typ)
+	if len(edges) == 0 || ql.frag == "" && ql.typ != "" && ql.typ != typ {
+		return false, nil
+	}
+	var errs []error
+	if f.Modifier == modBelow {
+		for _, h := range edges {
+			set := m.climb(f, h, hop{typ: typ, scope: m.containerScope()}, versioned)
+			lt := typ
+			if ql.frag != "" {
+				lt = ql.typ
+			}
+			if set.has(lt, ql.id, ql.version, ql.frag, versioned) {
+				return true, nil
+			}
+			if set.err != nil {
+				errs = append(errs, set.err)
+			}
+		}
+		if ql.typ != "" && ql.typ != typ {
+			return false, errors.Join(errs...)
+		}
+	}
+	errs = append(errs, fmt.Errorf("%w: %s: the container that # names has no identity", ErrIndeterminate, f.Key))
 	return false, errors.Join(errs...)
 }
 
@@ -184,10 +244,7 @@ func (m *matcher) hierarchicalContained(f Filter, e searchindex.Reference, ql lo
 	if !ok {
 		return false, nil // una referencia colgante
 	}
-	sc := &hierarchyScope{res: &c.res, key: "@", typ: c.typ}
-	if c.self != nil && !c.self.contained && c.self.id != "" {
-		sc.id, sc.known = c.self.id, true
-	}
+	sc := m.containerScope()
 	var errs []error
 	for _, h := range edgesOf(f.Hierarchy, ce.Type) {
 		if ql.frag == "" && ql.typ != "" && ql.typ != h.ResourceType {
@@ -206,6 +263,17 @@ func (m *matcher) hierarchicalContained(f Filter, e searchindex.Reference, ql lo
 		}
 	}
 	return false, errors.Join(errs...)
+}
+
+// containerScope es el alcance del recurso que contiene, con la versión que se
+// juzga (IdentityVersion, o la leída al seguir una cadena).
+func (m *matcher) containerScope() *hierarchyScope {
+	c := m.container
+	sc := &hierarchyScope{res: &c.res, key: "@", typ: c.typ, ver: c.version, judged: true}
+	if c.self != nil && !c.self.contained && c.self.id != "" {
+		sc.id, sc.known = c.self.id, true
+	}
+	return sc
 }
 
 // childType es el tipo del hijo que nombra una entrada `Tipo/id#hijo`: lo decide
@@ -227,6 +295,9 @@ func (m *matcher) childType(f Filter, e searchindex.Reference, el locator) (stri
 	}
 	if !got[0].Exists {
 		return "", fmt.Errorf("%w: %s: %s/%s does not exist, so the type of #%s is unknown", ErrIndeterminate, f.Key, el.typ, el.id, el.frag)
+	}
+	if got[0].Fallback {
+		return "", fmt.Errorf("%w: %s: version %s of %s/%s does not exist, so the type of #%s is unknown", ErrIndeterminate, f.Key, el.version, el.typ, el.id, el.frag)
 	}
 	r := got[0].Resource.Result
 	if !r.ContainedIndexed {
@@ -256,10 +327,12 @@ type hierarchyScope struct {
 	typ, id string
 	ver     string
 	known   bool // typ, id y ver son los de un recurso del servidor
+	judged  bool // es el contenedor que se está juzgando, no uno leído en la subida
 }
 
 // hop es un paso de la subida: un recurso del servidor (typ, id, version: lo que
-// se pide con Get) o un contenido (scope y cid). root marca la raíz de la
+// se pide con Get), un contenido (scope y cid) o el contenedor ya leído (scope
+// sin cid: la arista `#`). root marca la raíz de la
 // consulta (`:above`); los demás pasos salen de datos (la entrada y las
 // aristas de los recursos).
 type hop struct {
@@ -287,6 +360,7 @@ type hierarchyMemo struct {
 
 type climbKey struct {
 	typ, param, id, version, frag string
+	from                          string // el tipo del punto de partida (el del contenedor, con frag)
 	root, versioned               bool
 }
 
@@ -302,14 +376,13 @@ func (m *matcher) getMemo(reqs []GetRequest) ([]Found, error) {
 	memo := m.memo()
 	out := make([]Found, len(reqs))
 	var missing []GetRequest
-	var at []int
-	for i, r := range reqs {
-		if f, ok := memo.gets[r]; ok {
-			out[i] = f
+	asked := map[GetRequest]bool{} // dos hijos de un contenedor lo piden una vez
+	for _, r := range reqs {
+		if _, ok := memo.gets[r]; ok || asked[r] {
 			continue
 		}
+		asked[r] = true
 		missing = append(missing, r)
-		at = append(at, i)
 	}
 	got, err := getMany(m.cfg.ctx, m.cfg.resources, missing)
 	if err != nil {
@@ -317,7 +390,9 @@ func (m *matcher) getMemo(reqs []GetRequest) ([]Found, error) {
 	}
 	for j, f := range got {
 		memo.gets[missing[j]] = f
-		out[at[j]] = f
+	}
+	for i, r := range reqs {
+		out[i] = memo.gets[r]
 	}
 	return out, nil
 }
@@ -335,14 +410,18 @@ func (m *matcher) getMemo(reqs []GetRequest) ([]Found, error) {
 //     tiene y la consulta es versionada, no se sigue (R5 §3.2.1.7.8.1); sin
 //     versión en la consulta, se sigue la actual con NoteVersionFallback;
 //   - un padre que no existe se nombra (es miembro) pero no se pueden leer sus
-//     padres: sin un camino probado, indeterminado;
+//     padres: sin un camino probado, indeterminado; sin evidencia de su versión,
+//     no satisface a una consulta que pide una;
+//   - `#` es el contenedor que ya se tiene, en su versión: no se vuelve a leer;
+//   - el hijo de una versión del contenedor que no existe (`Tipo/id#hijo`) es
+//     desconocido: no se lee de la actual, indeterminado;
 //   - la raíz de la consulta con una versión que no existe no se lee en su
 //     lugar la actual: indeterminado (no se leen los padres de otra versión);
 //   - una advertencia incomplete en el parámetro de un nodo del camino:
 //     indeterminado si ningún camino se probó;
 //   - un tope alcanzado: indeterminado, y lo alcanzado antes sigue valiendo.
 func (m *matcher) climb(f Filter, h searchindex.Hierarchy, start hop, versioned bool) *hierarchySet {
-	key := climbKey{h.ResourceType, h.Param, start.id, start.version, start.frag, start.root, versioned}
+	key := climbKey{h.ResourceType, h.Param, start.id, start.version, start.frag, start.typ, start.root, versioned}
 	if start.scope == nil {
 		if s, ok := m.memo().climb[key]; ok {
 			return s
@@ -359,18 +438,24 @@ func (m *matcher) climbNew(f Filter, h searchindex.Hierarchy, start hop, version
 	iterations, maxNodes := m.cfg.limits()
 	set := newHierarchySet()
 	visited := map[string]bool{}
+	asked := map[string]bool{} // los pasos ya pedidos, para el tope de nodos
 	var incomplete error
 	incompletef := func(format string, args ...any) {
 		incomplete = fmt.Errorf("%w: %s: "+format, append([]any{ErrIndeterminate, f.Key}, args...)...)
 	}
 	frontier := []hop{start}
 	for level := 0; len(frontier) > 0; level++ {
-		if level > iterations || len(visited) > maxNodes {
-			set.err = fmt.Errorf("%w: %s: the hierarchy exceeds the limit (%d levels, %d resources)", ErrIndeterminate, f.Key, iterations, maxNodes)
-			return set
-		}
 		if len(frontier) > 1 {
 			frontier = dedupeHops(frontier)
+		}
+		// El tope se juzga antes de pedir el lote: el punto de partida y hasta
+		// maxNodes nodos más.
+		for _, hp := range frontier {
+			asked[hp.key()] = true
+		}
+		if level > iterations || len(asked)-1 > maxNodes {
+			set.err = fmt.Errorf("%w: %s: the hierarchy exceeds the limit (%d levels, %d resources)", ErrIndeterminate, f.Key, iterations, maxNodes)
+			return set
 		}
 		var reqs []GetRequest
 		for _, hp := range frontier {
@@ -405,12 +490,14 @@ func (m *matcher) climbNew(f Filter, h searchindex.Hierarchy, start hop, version
 						continue
 					}
 					if !sc.known || sc.typ != h.ResourceType {
-						if !sc.known {
+						// Volver al contenedor del que parte la subida es un ciclo: sus
+						// aristas ya se siguieron, aunque no tenga identidad.
+						if !sc.known && !(start.scope == sc && start.cid == "") {
 							incompletef("the container of a contained resource has no identity")
 						}
 						continue
 					}
-					next = append(next, hop{typ: sc.typ, id: sc.id, version: sc.ver})
+					next = append(next, hop{typ: sc.typ, id: sc.id, scope: sc})
 				default:
 					loc, ok := m.local(e)
 					if !ok {
@@ -440,6 +527,20 @@ func (m *matcher) climbNew(f Filter, h searchindex.Hierarchy, start hop, version
 		}
 		fi := 0
 		for _, hp := range frontier {
+			if hp.scope != nil && hp.cid == "" {
+				// El contenedor, ya leído.
+				sc := hp.scope
+				if sc.judged && sc.ver == "" {
+					set.name(sc.typ, sc.id, "")
+				} else {
+					set.add(sc.typ, sc.id, sc.ver, "")
+				}
+				if !visited[sc.key] {
+					visited[sc.key] = true
+					expand(*sc.res, sc, false)
+				}
+				continue
+			}
 			if hp.scope != nil {
 				sc := hp.scope
 				if !sc.res.ContainedIndexed {
@@ -449,6 +550,16 @@ func (m *matcher) climbNew(f Filter, h searchindex.Hierarchy, start hop, version
 				ce, ok := sc.res.Contained[hp.cid]
 				if !ok || ce.Type != h.ResourceType {
 					continue // colgante, o de otro tipo: no es de la jerarquía
+				}
+				// Alcanzado por una arista, en un contenedor con identidad, es el nodo
+				// `Tipo/id#hijo` (R5 §2.1.3.0.12). El `#id` del que parte la subida
+				// (nivel 0) no lo es.
+				if level > 0 && sc.known {
+					if sc.ver == "" {
+						set.name(sc.typ, sc.id, hp.cid)
+					} else {
+						set.add(sc.typ, sc.id, sc.ver, hp.cid)
+					}
 				}
 				n := sc.key + "#" + hp.cid
 				if visited[n] {
@@ -461,11 +572,14 @@ func (m *matcher) climbNew(f Filter, h searchindex.Hierarchy, start hop, version
 			fd := found[fi]
 			fi++
 			if !fd.Exists {
-				if !hp.root && versioned && hp.version != "" {
+				if !hp.root && versioned && hp.version != "" && hp.frag == "" {
 					continue // la versión que nombra no se resuelve (R5 §3.2.1.7.8.1)
 				}
-				set.add(hp.typ, hp.id, hp.version, hp.frag)
-				if !hp.root {
+				if hp.root {
+					set.add(hp.typ, hp.id, hp.version, hp.frag)
+				} else {
+					// Lo nombra una referencia, pero no hay evidencia de su versión.
+					set.name(hp.typ, hp.id, hp.frag)
 					incompletef("%s/%s does not exist, so what is above it is unknown", hp.typ, hp.id)
 				}
 				continue
@@ -477,7 +591,13 @@ func (m *matcher) climbNew(f Filter, h searchindex.Hierarchy, start hop, version
 					incompletef("version %s of %s/%s does not exist, so what is above it is unknown", hp.version, hp.typ, hp.id)
 					continue
 				}
-				if versioned && hp.version != "" {
+				if versioned && hp.version != "" && hp.frag == "" {
+					continue
+				}
+				if hp.frag != "" {
+					// El hijo de una versión que no existe no se lee de otra.
+					set.name(hp.typ, hp.id, hp.frag)
+					incompletef("version %s of %s/%s does not exist, so #%s is unknown", hp.version, hp.typ, hp.id, hp.frag)
 					continue
 				}
 			}

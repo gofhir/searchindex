@@ -606,3 +606,214 @@ func TestSpecFragmentOldAndNewResults(t *testing.T) {
 		}
 	})
 }
+
+// La raíz `Location/room` es un Location, sea cual sea el contenedor de la
+// entrada (R5 references §2.1.3.0.12 y search §3.2.1.6.3).
+func TestSpecFragmentHierarchyRootType(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		if !isR5(v) {
+			return
+		}
+		w := newWorld(t, envFor(t, v, defs))
+		w.add(t, "Observation", "box", "", obs("box", `,"contained":[{"resourceType":"Location","id":"ward"}]`))
+		w.add(t, "Location", "room", "", res("Location", "room", partOf("Observation/box#ward")))
+		js := res("Procedure", "p", `"status":"completed","subject":{"reference":"Patient/p"},"location":{"reference":"Observation/box#ward","type":"Location"}`)
+		ok, err := w.match(t, "Procedure", "p", js, nil, nil, "location:above", "Location/room")
+		expectVerdict(t, "above room", ok, err, "true")
+
+		w.add(t, "Location", "box", "", res("Location", "box", `"contained":[{"resourceType":"Location","id":"ward"}]`))
+		w.add(t, "Location", "room2", "", res("Location", "room2", partOf("Location/box#ward")))
+		js = res("Procedure", "p2", `"status":"completed","subject":{"reference":"Patient/p"},"location":{"reference":"Location/box#ward"}`)
+		ok, err = w.match(t, "Procedure", "p2", js, nil, nil, "location:above", "Location/room2")
+		expectVerdict(t, "control: container of the root's type", ok, err, "true")
+	})
+}
+
+// `Observation/box#ward` y `Encounter/box#ward` son recursos distintos (R5
+// references §2.1.3.0.12): la memoria de subidas no los confunde.
+func TestSpecFragmentHierarchyMemoKeepsContainerType(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		if !isR5(v) {
+			return
+		}
+		w := newWorld(t, envFor(t, v, defs))
+		w.add(t, "Location", "top", "", res("Location", "top", ""))
+		w.add(t, "Observation", "box", "", obs("box", `,"contained":[{"resourceType":"Location","id":"ward"}]`))
+		w.add(t, "Encounter", "box", "", res("Encounter", "box", `"status":"completed","contained":[{"resourceType":"Location","id":"ward","partOf":{"reference":"Location/top"}}]`))
+		loc := func(refs ...string) string {
+			s := ""
+			for i, r := range refs {
+				if i > 0 {
+					s += ","
+				}
+				s += `{"location":{"reference":"` + r + `","type":"Location"}}`
+			}
+			return res("Encounter", "e", `"status":"completed","location":[`+s+`]`)
+		}
+		for _, c := range []struct {
+			name string
+			refs []string
+		}{
+			{"control: only the child of Encounter", []string{"Encounter/box#ward"}},
+			{"Observation first", []string{"Observation/box#ward", "Encounter/box#ward"}},
+			{"Encounter first", []string{"Encounter/box#ward", "Observation/box#ward"}},
+		} {
+			ok, err := w.match(t, "Encounter", "e", loc(c.refs...), nil, nil, "location:below", "Location/top")
+			expectVerdict(t, c.name, ok, err, "true")
+		}
+	})
+}
+
+// Un contenido nombra a su hermano con `#id`; la forma calificada
+// `Encounter/q#ward` es inválida y no se resuelve (R5 references §2.1.3.0.12),
+// tampoco como punto de partida de una jerarquía.
+func TestSpecFragmentQualifiedSiblingFromContained(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		if !isR5(v) {
+			return
+		}
+		for _, c := range []struct{ name, ref, want string }{
+			{"control: local form", "#ward", "true"},
+			{"qualified form", "Encounter/q#ward", "false"},
+		} {
+			e := envFor(t, v, defs)
+			w := newWorld(t, e)
+			w.add(t, "Location", "top", "", res("Location", "top", ""))
+			enc := res("Encounter", "q", `"status":"completed","contained":[`+
+				`{"resourceType":"Procedure","id":"p","status":"completed","subject":{"reference":"Patient/p"},"location":{"reference":"`+c.ref+`"}},`+
+				`{"resourceType":"Location","id":"ward","partOf":{"reference":"Location/top"}}]`)
+			w.add(t, "Encounter", "q", "", enc)
+			prov := res("Provenance", "pr", `"recorded":"2026-01-01T00:00:00Z","target":[{"reference":"Encounter/q#p"}]`)
+			ok, err := w.match(t, "Provenance", "pr", prov, nil, nil, "target:Procedure.location:below", "Location/top")
+			expectVerdict(t, c.name+" (chain)", ok, err, c.want)
+
+			q := mcQuery(t, e, "Procedure", nil, "_contained", "true", "location:below", "Location/top")
+			got, err := matchContained(t, e, enc, "Encounter", "q", q, query.WithResources(w.mem))
+			expectVerdict(t, c.name+" (MatchContained)", len(got) > 0, err, c.want)
+		}
+	})
+}
+
+// El tipo y los padres del hijo no se leen de otra versión del contenedor: si la
+// nombrada no existe, es indeterminado (R5 search §3.2.1.7.8.1; plan 012 §3,
+// completitud), con o sin Reference.type.
+func TestSpecFragmentHierarchyFallbackContainerIsIndeterminate(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		if !isR5(v) {
+			return
+		}
+		const entry = "Observation/v/_history/1#loc"
+		for _, c := range []struct{ name, child, ref string }{
+			{"current child is a Patient", `{"resourceType":"Patient","id":"loc"}`, subj(entry)},
+			{"current child is a Location without parent", `{"resourceType":"Location","id":"loc"}`, subj(entry)},
+			{"current child is below the root, typed reference", `{"resourceType":"Location","id":"loc","partOf":{"reference":"Location/someRoot"}}`, subjType(entry, "Location")},
+		} {
+			w := newWorld(t, envFor(t, v, defs))
+			w.add(t, "Location", "someRoot", "", res("Location", "someRoot", ""))
+			w.add(t, "Observation", "v", "2", obs("v", `,"contained":[`+c.child+`]`))
+			ok, err := w.match(t, "Observation", "o", obs("o", c.ref), nil, nil, "subject:below", "Location/someRoot")
+			expectVerdict(t, c.name, ok, err, "indeterminate")
+		}
+	})
+}
+
+// Una URL externa casa literalmente, fragmento incluido (R5 search §3.2.1.5.11).
+func TestSpecFragmentExternalLiteral(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		if !isR5(v) {
+			return
+		}
+		const u = "https://elsewhere.org/fhir/Observation/x"
+		for _, c := range []struct{ name, entry, value, want string }{
+			{"control: equal with fragment", u + "#pat", u + "#pat", "true"},
+			{"query with fragment, entry without", u, u + "#pat", "false"},
+			{"entry with fragment, query without", u + "#pat", u, "false"},
+		} {
+			w := newWorld(t, envFor(t, v, defs))
+			ok, err := w.match(t, "Observation", "o", obs("o", subj(c.entry)), nil, nil, "subject", c.value)
+			expectVerdict(t, c.name, ok, err, c.want)
+		}
+	})
+}
+
+// Un contenido al que se llega por una arista `#id`, dentro de un contenedor del
+// servidor, es el nodo `Tipo/id#hijo` (R5 references §2.1.3.0.12, search
+// §3.2.1.6.3; ADR-014): se lo puede nombrar en los dos sentidos. No es el recurso
+// suelto del mismo id.
+func TestSpecFragmentHierarchySiblingIsAMember(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		if !isR5(v) {
+			return
+		}
+		w := newWorld(t, envFor(t, v, defs))
+		w.add(t, "Observation", "box", "", obs("box", `,"contained":[{"resourceType":"Location","id":"room","partOf":{"reference":"#ward"}},{"resourceType":"Location","id":"ward"}]`))
+		w.add(t, "Location", "ward", "", res("Location", "ward", ""))
+		eq(t, "below the sibling", verdicts(t, w, "location:below", "Observation/box#ward", "Observation/box#room"), []string{"true"})
+		eq(t, "above the child, entry the sibling", verdicts(t, w, "location:above", "Observation/box#room", "Observation/box#ward"), []string{"true"})
+		eq(t, "below the standalone resource", verdicts(t, w, "location:below", "Location/ward", "Observation/box#room"), []string{"false"})
+		// El `#room` del que parte la subida no es el nodo `Procedure/p#room`.
+		p := res("Procedure", "p", `"status":"completed","subject":{"reference":"Patient/p"},"contained":[{"resourceType":"Location","id":"room"}],"location":{"reference":"#room"}`)
+		ok, err := w.match(t, "Procedure", "p", p, nil, nil, "location:below", "Procedure/p#room")
+		expectVerdict(t, "the starting #room", ok, err, "false")
+		// El hermano es un nodo de la versión del contenedor que se leyó (R5 search
+		// §3.2.1.7.8.1), y de ninguna otra.
+		w.add(t, "Observation", "old", "1", obs("old", `,"contained":[{"resourceType":"Location","id":"room","partOf":{"reference":"#ward"}},{"resourceType":"Location","id":"ward"}]`))
+		w.add(t, "Observation", "old", "2", obs("old", ""))
+		const room = "Observation/old/_history/1#room"
+		eq(t, "below the sibling of that version", verdicts(t, w, "location:below", "Observation/old/_history/1#ward", room), []string{"true"})
+		eq(t, "below the sibling of another version", verdicts(t, w, "location:below", "Observation/old/_history/2#ward", room), []string{"false"})
+	})
+}
+
+// El hijo de una versión del contenedor que no existe es desconocido, aunque la
+// consulta nombre una versión (R5 search §3.2.1.7.8.1; ADR-014): indeterminado.
+func TestSpecFragmentHierarchyPinnedMissingContainerIsIndeterminate(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		if !isR5(v) {
+			return
+		}
+		w := newWorld(t, envFor(t, v, defs))
+		w.add(t, "Observation", "box", "2", obs("box", `,"contained":[{"resourceType":"Location","id":"room"}]`))
+		w.add(t, "Location", "site", "3", res("Location", "site", ""))
+		eq(t, "pinned", verdicts(t, w, "location:below", "Location/site/_history/3", "Observation/box/_history/1#room"), []string{"indeterminate"})
+		// También si el contenedor no existe en ninguna versión.
+		eq(t, "no container at all", verdicts(t, w, "location:below", "Location/site/_history/3", "Observation/absent/_history/1#room"), []string{"indeterminate"})
+	})
+}
+
+// Una URL externa con `_history` y fragmento casa con la misma escritura, también
+// con `:below`, y sin el fragmento no (R5 search §3.2.1.5.11 y §3.2.1.6.3).
+func TestSpecFragmentExternalLiteralWithHistoryAndBelow(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		if !isR5(v) {
+			return
+		}
+		w := newWorld(t, envFor(t, v, defs))
+		const s = "https://elsewhere.org/fhir/Observation/x/_history/1#pat"
+		ok, err := w.match(t, "Observation", "o", obs("o", subj(s)), nil, nil, "subject", s)
+		expectVerdict(t, "history and fragment", ok, err, "true")
+		const l = "https://elsewhere.org/fhir/Location/x"
+		eq(t, "below the same literal", verdicts(t, w, "location:below", l+"#pat", l+"#pat"), []string{"true"})
+		eq(t, "below without the fragment", verdicts(t, w, "location:below", l, l+"#pat"), []string{"false"})
+	})
+}
+
+// Dos hijos del mismo contenedor se leen con una sola lectura de él (ADR-014,
+// «Costo»: cada recurso una vez por Match).
+func TestSpecFragmentHierarchyReadsAContainerOnce(t *testing.T) {
+	eachVersion(t, func(t *testing.T, v ver, defs searchindex.Definitions) {
+		if !isR5(v) {
+			return
+		}
+		w := newWorld(t, envFor(t, v, defs))
+		plan := func(id, body string) string { return res("CarePlan", id, `"status":"active","intent":"plan"`+body) }
+		w.add(t, "CarePlan", "o", "", plan("o", `,"contained":[{"resourceType":"CarePlan","id":"a","status":"active","intent":"plan"},{"resourceType":"CarePlan","id":"b","status":"active","intent":"plan"}]`))
+		w.add(t, "CarePlan", "mid", "", plan("mid", `,"basedOn":[{"reference":"CarePlan/o#a"},{"reference":"CarePlan/o#b"}]`))
+		w.add(t, "CarePlan", "unrelated", "", plan("unrelated", ""))
+		ok, err := w.match(t, "CarePlan", "c", plan("c", `,"basedOn":[{"reference":"CarePlan/mid"}]`), nil, nil, "based-on:below", "CarePlan/unrelated")
+		expectVerdict(t, "not below", ok, err, "false")
+		if gets, _ := w.spy.calls(); gets != 2 {
+			t.Errorf("%d gets, want 2 (mid and o, once each)", gets)
+		}
+	})
+}

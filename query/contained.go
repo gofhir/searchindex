@@ -80,8 +80,10 @@ func (c ContainedMatch) Identified() Identified {
 	return Identified{Type: c.Type, Result: c.Result, Contained: &ref}
 }
 
-// IdentityVersion es la versión del contenedor que MatchContained devuelve en
-// cada coincidencia (ContainedRef.ContainerVersion). Sin ella queda vacía.
+// IdentityVersion es la versión del recurso juzgado (o del contenedor, en
+// MatchContained, que la devuelve en ContainedRef.ContainerVersion). Con ella, una
+// subida de jerarquía que llega a ese recurso sabe qué versión es; sin ella, no
+// casa con una consulta que pide una.
 func IdentityVersion(version string) MatchOption {
 	return func(c *matchConfig) { c.identVersion = version }
 }
@@ -129,7 +131,7 @@ func MatchContained(r searchindex.Result, q Query, opts ...MatchOption) ([]Conta
 	if !r.ContainedByPosition {
 		return nil, fmt.Errorf("%w: the Result was indexed without its contained resources by position; index it again", ErrIndeterminate)
 	}
-	ctr := &container{typ: m.cfg.ident.typ, res: r, self: &identity{typ: m.cfg.ident.typ, id: m.cfg.ident.id}}
+	ctr := &container{typ: m.cfg.ident.typ, res: r, self: &identity{typ: m.cfg.ident.typ, id: m.cfg.ident.id}, version: m.cfg.identVersion}
 	ref := ContainedRef{ContainerType: ctr.typ, ContainerID: ctr.self.id, ContainerVersion: m.cfg.identVersion}
 
 	type child struct {

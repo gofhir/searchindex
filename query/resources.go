@@ -77,7 +77,8 @@ type Referrers struct {
 // Edge es una referencia de un recurso a otro: quién la escribe y la versión
 // que nombra (vacía si no nombra ninguna). Fragment es el fragmento de un
 // canonical (`url|v#frag`: el hijo contenido del destino); vacío en las demás
-// referencias, y en una implementación que no lo informa, que no se filtra.
+// referencias, y en una implementación que no lo informa. Una arista de
+// canonical sin fragmento se verifica contra el índice del referente.
 type Edge struct {
 	From     Identified
 	Version  string
